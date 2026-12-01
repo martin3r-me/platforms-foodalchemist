@@ -427,6 +427,8 @@ class FoodAlchemistServiceProvider extends ServiceProvider
              */
             PlatformCore::registerModule([
                 'key'        => 'foodalchemist', // Eindeutiger Schlüssel
+                'maturity'   => 'v1',
+                'frozen'     => true,
                 'title'      => 'Food Alchemist', // Anzeige-Name
                 'routing'    => config('foodalchemist.routing'),
                 'guard'      => config('foodalchemist.guard'),
