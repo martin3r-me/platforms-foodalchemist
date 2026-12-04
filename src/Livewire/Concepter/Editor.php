@@ -1148,6 +1148,42 @@ class Editor extends Component
         return $zeilen;
     }
 
+    /**
+     * Gramm je Portion der Zutaten in der Darreichung einer Konzept-Position (gleiche Rechnung wie der
+     * Portions-EK der Darreichung): eigene Menge > Referenz der Form; weggelassene Zeilen separat.
+     * Zeilen ohne Gramm-Basis fehlen in der Liste und zeigen weiter ihre Rezeptmenge.
+     *
+     * @return array{0: array<int, float>, 1: array<int, true>}
+     */
+    private function slotZutatenJePortion(\Platform\FoodAlchemist\Models\FoodAlchemistConceptSlot $slot, $team): array
+    {
+        $dar = app(\Platform\FoodAlchemist\Services\Rezept\DarreichungResolver::class)->fuerSlot($slot);
+        $recipe = $slot->dish;
+        if ($dar === null || $recipe === null) {
+            return [[], []];
+        }
+        $proEinheit = app(\Platform\FoodAlchemist\Services\Rezept\DarreichungService::class)
+            ->standardProEinheit($recipe, $team, (int) $dar->id);
+        $deltas = $dar->deltas()->get()->keyBy('recipe_ingredient_id');
+        $anzahl = (float) ($dar->unit_count ?: 1);
+        $gramm = [];
+        $weg = [];
+        foreach ($proEinheit as $ingId => $zeile) {
+            $delta = $deltas->get($ingId);
+            if ($delta?->omitted) {
+                $weg[(int) $ingId] = true;
+
+                continue;
+            }
+            $g = $delta?->quantity_override_g !== null ? (float) $delta->quantity_override_g : (float) $zeile['masse_g'];
+            if ($g > 0) {
+                $gramm[(int) $ingId] = round($g * $anzahl, 1);
+            }
+        }
+
+        return [$gramm, $weg];
+    }
+
     public function render(ConceptService $concepts, \Platform\FoodAlchemist\Services\Concepter\AufbauKandidatenService $aufbau, ConcepterAggregateService $agg, ConcepterBewertungService $bewertung, KalkulationService $kalk, SalesRecipeService $sales)
     {
         $team = $this->team();
@@ -1292,13 +1328,20 @@ class Editor extends Component
                 $paare = $zutaten->map(fn ($z) => $z->gp_id !== null ? ['gp', (int) $z->gp_id] : ['recipe', (int) $z->referenced_recipe_id])
                     ->filter(fn ($p) => $p[1] !== 0)->values()->all();
                 $ersatz = app(\Platform\FoodAlchemist\Services\GpStamm\ComponentEquivalentService::class)->ersatzHinweise($team, $paare);
-                $slotZutaten = $zutaten->map(function ($z) use ($ersatz) {
+                // 04.12.: Mengen der Darreichung dieser Position zeigen (Gramm je Portion inkl. eigener Mengen
+                // und Weglassungen), nicht die Rohmengen des Rezepts — sonst ändert ein Darreichungswechsel nichts.
+                [$jePortionG, $weggelassen] = $this->slotZutatenJePortion($zSlot, $team);
+                $slotZutaten = $zutaten->map(function ($z) use ($ersatz, $jePortionG, $weggelassen) {
                     $key = $z->gp_id !== null ? 'gp:' . $z->gp_id : 'recipe:' . $z->referenced_recipe_id;
+                    $zahl = fn (float $v) => rtrim(rtrim(number_format($v, 2, ',', '.'), '0'), ',');
+                    $menge = isset($weggelassen[$z->id]) ? 'weggelassen'
+                        : (isset($jePortionG[$z->id]) ? $zahl($jePortionG[$z->id]) . ' g'
+                            : trim(($z->quantity !== null ? $zahl((float) $z->quantity) : '') . ' ' . ($z->unit?->slug ?? '')));
 
                     return [
                         'id' => $z->id,
                         'name' => $z->gp?->name ?? $z->referencedRecipe?->name ?? $z->display_name ?? $z->raw_text ?? '—',
-                        'menge' => trim(($z->quantity !== null ? rtrim(rtrim(number_format((float) $z->quantity, 2, ',', '.'), '0'), ',') : '') . ' ' . ($z->unit?->slug ?? '')),
+                        'menge' => $menge,
                         'swap_locked' => (bool) $z->swap_locked,
                         'ersatz' => isset($ersatz[$key]) ? $ersatz[$key]->name : null,
                         'peek_recipe_id' => $z->referenced_recipe_id,
