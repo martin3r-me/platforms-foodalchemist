@@ -83,3 +83,25 @@ it('rechnet den Konzept-Cache nach dem Darreichungswechsel neu', function () {
 
     expect((float) $this->konzept->refresh()->ek_per_person_cache)->toBeGreaterThan((float) $vorher);
 });
+
+/**
+ * 04.12.2026 (Dominique): Menge „0,33" mit deutschem Komma ergab „Menge muss größer als 0 sein" ((float) "0,33" = 0),
+ * und die Meldung blieb nach der korrigierten Eingabe stehen.
+ */
+it('speichert eine Menge mit deutschem Komma und räumt eine alte Meldung ab', function () {
+    $feld = "slotForm.{$this->slot->id}.unit_vocab_id";
+    $lw = Livewire::test(Editor::class)->call('oeffnen', 'concepts', $this->konzept->id)
+        ->set("slotForm.{$this->slot->id}.quantity", '0')->call('mengeSpeichern', $this->slot->id)
+        ->assertHasErrors($feld);
+
+    $lw->set("slotForm.{$this->slot->id}.quantity", '0,33')->call('mengeSpeichern', $this->slot->id)
+        ->assertHasNoErrors($feld)->assertDontSee('Menge muss größer als 0 sein.');
+
+    expect((float) $this->slot->fresh()->quantity)->toBe(0.33);
+});
+
+it('meldet Text statt Zahl als „keine Zahl", nicht als „größer als 0"', function () {
+    Livewire::test(Editor::class)->call('oeffnen', 'concepts', $this->konzept->id)
+        ->set("slotForm.{$this->slot->id}.quantity", 'abc')->call('mengeSpeichern', $this->slot->id)
+        ->assertHasErrors("slotForm.{$this->slot->id}.unit_vocab_id")->assertSee('Menge muss eine Zahl sein.');
+});
