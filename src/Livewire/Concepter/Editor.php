@@ -612,10 +612,26 @@ class Editor extends Component
     public function mengeSpeichern(int $slotId): void
     {
         $f = $this->slotForm[$slotId] ?? [];
-        $quantity = ($f['quantity'] ?? '') !== '' && $f['quantity'] !== null ? (float) $f['quantity'] : null;
         $unit = ($f['unit_vocab_id'] ?? '') !== '' ? (int) $f['unit_vocab_id'] : null;
-        try { app(ConceptService::class)->setSlotMengeEinheit($this->team(), $slotId, $quantity, $unit); } catch (\RuntimeException $e) { $this->reloadSlotForm(); $this->addError('slotForm.' . $slotId . '.unit_vocab_id', $e->getMessage()); return; }   // 17.11.: Einheit rechnet nicht → Meldung am Feld
+        $feld = 'slotForm.' . $slotId . '.unit_vocab_id';
+        try {
+            // 04.12.: „0,33" ist eine deutsche Eingabe, keine 0 — (float) "0,33" ergab 0 und damit „Menge muss größer als 0 sein".
+            $quantity = \Platform\FoodAlchemist\Services\Position\PositionValidierung::menge(self::dezimal($f['quantity'] ?? null));
+            app(ConceptService::class)->setSlotMengeEinheit($this->team(), $slotId, $quantity, $unit);
+        } catch (\RuntimeException $e) { $this->reloadSlotForm(); $this->addError($feld, $e->getMessage()); return; }   // 17.11.: Einheit rechnet nicht → Meldung am Feld
+        $this->resetErrorBag($feld);   // eine korrigierte Eingabe nimmt die alte Meldung mit
         $this->dispatch('concepter-gespeichert', id: $this->id);
+    }
+
+    /** Eingabe „0,33" / „0.33" / „1.000,5" → Zahl-Text mit Punkt; leer → null, sonst unverändert (die Prüfung meldet Unsinn). */
+    private static function dezimal(mixed $roh): ?string
+    {
+        $t = trim((string) ($roh ?? ''));
+        if ($t === '') {
+            return null;
+        }
+
+        return str_contains($t, ',') ? str_replace(['.', ','], ['', '.'], $t) : $t;
     }
 
     public function slotRaus(int $slotId): void
