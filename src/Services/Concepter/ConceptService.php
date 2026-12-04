@@ -510,6 +510,7 @@ class ConceptService
         $slot = $this->ownedSlot($team, $slotId);
         \Platform\FoodAlchemist\Services\Position\PositionValidierung::darreichung($darreichungId, $slot->recipe_id, 'dieser Position');
         $slot->update(['presentation_id' => $darreichungId]);
+        $this->refreshCache($slot->concept);   // 04.12.: EK/VK der neuen Form in den Konzept-Cache (wie Menge/Einheit)
 
         return $slot->refresh();
     }
