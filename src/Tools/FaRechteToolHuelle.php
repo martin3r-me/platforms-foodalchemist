@@ -150,9 +150,16 @@ class FaRechteToolHuelle implements ToolContract, ToolMetadataContract
 
         // Pflichtfelder: der MCP-Weg (execute-Tool, Adapter) ruft execute() direkt auf und umgeht die Schema-Prüfung des Core-ToolExecutors. Ohne diese
         // Prüfung wirft ein Tool mit fehlendem `id` „Undefined array key“. Gleiche Regel wie der Core (fehlt oder null = fehlt), nach den Rechte-Prüfungen.
+        // Live-Test 18.12.2026: die ID heißt je Tool `id` oder `<objekt>_id` — beide Namen gelten, das Tool bekommt seinen eigenen.
+        $alias = self::idAlias($this->getName(), $this->getSchema());
+        if ($alias !== null && ! isset($arguments[$alias[0]]) && isset($arguments[$alias[1]])) {
+            $arguments[$alias[0]] = $arguments[$alias[1]];
+            unset($arguments[$alias[1]]);
+        }
         $fehlend = array_values(array_filter((array) ($this->getSchema()['required'] ?? []), fn ($feld) => ! isset($arguments[$feld])));
         if ($fehlend !== []) {
-            return ToolResult::error("Validierung fehlgeschlagen für Tool '".$this->getName()."':\n".implode("\n", array_map(fn ($f) => "- Feld '{$f}' ist erforderlich", $fehlend)), 'VALIDATION_ERROR');
+            return ToolResult::error("Validierung fehlgeschlagen für Tool '".$this->getName()."':\n".implode("\n", array_map(
+                fn ($f) => "- Feld '{$f}' ist erforderlich".($alias !== null && $alias[0] === $f ? " (alternativ '{$alias[1]}')" : ''), $fehlend)), 'VALIDATION_ERROR');
         }
 
         // #1002: KI-Tools laufen per MCP extern (Auftrag statt OpenAI-Call), in Transaktion mit Rollback bis zur Antwort
@@ -170,5 +177,40 @@ class FaRechteToolHuelle implements ToolContract, ToolMetadataContract
         }
 
         return $this->innen()->execute($arguments, $context);
+    }
+
+    /**
+     * Zweiter Name für die Pflicht-ID eines Tools: `id` ⇄ `<objekt>_id` (Liste OBJEKT_IDS).
+     * Nur wenn das Tool genau einen der beiden Namen kennt und ihn verlangt — sonst kein Alias.
+     *
+     * @return array{0: string, 1: string}|null [eigener Name, angenommener zweiter Name]
+     */
+    /** Tool-Gruppe → der ID-Name, den die übrigen Tools für dieses Objekt verwenden. Nur echte, verbreitete Namen. */
+    public const OBJEKT_IDS = [
+        'recipes' => 'recipe_id', 'verkaufsrezepte' => 'recipe_id', 'concepts' => 'concept_id', 'gps' => 'gp_id',
+        'foodbooks' => 'foodbook_id', 'foodbook' => 'foodbook_id', 'formats' => 'format_id', 'angebote' => 'angebot_id',
+        'konfiguratoren' => 'konfigurator_id', 'pakete' => 'paket_id', 'suppliers' => 'supplier_id', 'outlets' => 'outlet_id',
+    ];
+
+    public static function idAlias(string $toolName, array $schema): ?array
+    {
+        $teile = explode('.', $toolName);
+        if (count($teile) < 3) {
+            return null;
+        }
+        $objektId = self::OBJEKT_IDS[$teile[1]] ?? null;
+        if ($objektId === null) {
+            return null;
+        }
+        $props = (array) ($schema['properties'] ?? []);
+        $pflicht = (array) ($schema['required'] ?? []);
+        if (in_array('id', $pflicht, true) && ! array_key_exists($objektId, $props)) {
+            return ['id', $objektId];
+        }
+        if (in_array($objektId, $pflicht, true) && ! array_key_exists('id', $props)) {
+            return [$objektId, 'id'];
+        }
+
+        return null;
     }
 }

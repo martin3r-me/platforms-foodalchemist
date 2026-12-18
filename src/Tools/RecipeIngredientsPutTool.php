@@ -155,7 +155,8 @@ class RecipeIngredientsPutTool extends FoodAlchemistTool implements ToolContract
                 'n_ingredients_total' => $recipe->n_ingredients_total, 'n_ingredients_unmapped' => $recipe->n_ingredients_unmapped,
             ],
         ] + ($hatZutaten && $vorherOhneZutaten   // „Anlegen heißt Anreichern": das zutatenlos angelegte Rezept startet mit den ersten Zutaten
-            ? $this->anreicherungStarten($context, $team, (int) $recipe->id, (bool) $recipe->is_sales_recipe, $arguments) : []),
+            ? $this->anreicherungStarten($context, $team, (int) $recipe->id, (bool) $recipe->is_sales_recipe, $arguments)
+            : ($hatZutaten ? $this->laufHinweis((int) $recipe->id) : [])),
             $team, (int) $recipe->id, (bool) $recipe->is_sales_recipe));
     }
 
@@ -197,5 +198,30 @@ class RecipeIngredientsPutTool extends FoodAlchemistTool implements ToolContract
                 'Setze bei Zutaten-ID 812 den Garverlust auf 12 Prozent',
             ],
         ];
+    }
+
+    /**
+     * Live-Test 18.12.2026: eine Zutaten-Änderung während einer laufenden Anreicherung lässt deren offene Fragen mit neuem Kontext neu entstehen —
+     * die bisherigen Antworten passen nicht mehr. Kein Umbau, ein Hinweis: erst alle Zutaten setzen, dann weiter beantworten.
+     *
+     * @return array{lauf_hinweis?: array<string, mixed>}
+     */
+    private function laufHinweis(int $recipeId): array
+    {
+        $offen = \Illuminate\Support\Facades\DB::table('foodalchemist_ki_auftraege')
+            ->whereIn('target_table', KiAuftraegeGetTool::REZEPT_ZIELE)->where('target_id', $recipeId)
+            ->where('status', 'offen')->where('laeuft_ab_at', '>', now())
+            ->get(['feature', 'lauf_key']);
+        if ($offen->isEmpty()) {
+            return [];
+        }
+
+        return ['lauf_hinweis' => [
+            'offene_fragen' => $offen->count(),
+            'features' => $offen->pluck('feature')->unique()->values()->all(),
+            'hinweis' => 'Für dieses Rezept läuft noch eine Anreicherung mit offenen Fragen. Die Zutaten-Änderung führt dazu, dass betroffene Fragen '
+                .'mit dem neuen Stand neu gestellt werden; bisherige Antworten dazu verfallen. Am besten zuerst alle Zutaten setzen, dann mit '
+                .'foodalchemist.planung_kaskade.WEITER weiter beantworten.',
+        ]];
     }
 }

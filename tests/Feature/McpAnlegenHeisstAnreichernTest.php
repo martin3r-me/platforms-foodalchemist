@@ -102,3 +102,20 @@ it('verkaufsrezepte.POST aus einem Basisrezept startet die Anreicherung des Geri
         ->and($res->data['anreicherung']['status'] ?? null)->toBe('gestartet', json_encode($res->data['anreicherung'] ?? null))
         ->and(FoodAlchemistCascadeRun::count())->toBe($vorher + 1);
 });
+
+it('Zutaten-Änderung während offener Fragen: Hinweis statt stillem Neufragen; ohne offene Fragen kein Hinweis', function () {
+    $id = ($this->post)(['zutaten' => $this->zutaten, 'anreichern' => false])->data['recipe']['id'];
+    $put = fn () => $this->registry->get('foodalchemist.recipe_ingredients.PUT')->execute(['recipe_id' => $id, 'zutaten' => $this->zutaten], $this->mcp);
+    expect($put()->data)->not->toHaveKey('lauf_hinweis');
+
+    \Illuminate\Support\Facades\DB::table('foodalchemist_ki_auftraege')->insert([
+        'uuid' => 'h1', 'team_id' => $this->rootTeam->id, 'feature' => 'recipe.steps', 'messages_hash' => 'h1', 'messages' => '[]',
+        'lauf_key' => 'recipe-enrich:1:'.$id, 'target_table' => 'foodalchemist_recipe_steps', 'target_id' => $id,
+        'status' => 'offen', 'laeuft_ab_at' => now()->addHour(), 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $r = $put();
+    expect($r->success)->toBeTrue($r->error ?? '')
+        ->and($r->data['lauf_hinweis']['offene_fragen'])->toBe(1)
+        ->and($r->data['lauf_hinweis']['features'])->toBe(['recipe.steps'])
+        ->and($r->data['lauf_hinweis']['hinweis'])->toContain('zuerst alle Zutaten');
+});
