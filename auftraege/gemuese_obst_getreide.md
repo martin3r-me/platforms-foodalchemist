@@ -1,0 +1,23 @@
+Lies zuerst vollständig die Datei
+/Users/dbeutin/Library/Application Support/Claude/scratch-workspaces/88d5905c-4e39-4698-8faa-f3cd86edaba7/cf12cf4b-600c-488f-b5b6-ae9f8897155b/scratch-2026-11-12-7ee13a/lueckenauftrag.md
+und befolge sie genau (sie verweist auf weitere Dateien im selben Ordner). Hier steht nur dein Themenblock.
+
+THEMENBLOCK „Gemüse, Obst, Kräuter, Getreide, Teigwaren“. Lücken-Abschnitte: „WG 01 Gemüse“, „WG 02 Obst“, „WG 03 Kräuter“, „WG 07 Getreide & Hülsenfrüchte“, „WG 08 Teigwaren“.
+
+Deine Slugs (nur diese ändern; neue `-teil-N` dazu sind erlaubt):
+regelwerk-gp-833-gemuese-kartoffel-zuschnitt, regelwerk-gp-834-obst-kraeuter, regelwerk-gp-835-reis-mehl-teigwaren, regelwerk-gp-820-konservierungsart, regelwerk-gp-817-zugekauftes-pueree-mus-mark-v380, regelwerk-gp-111-derivate-konservierungs-derivate, regelwerk-gp-19-13-beispiele-warengruppen-01-05-v380 (NUR die Blöcke 01, 02, 03 – Block 04 gehört einem anderen Helfer; lies die Datei unmittelbar vor deinem PUT neu aus dem Wissensmodul und ändere nur deine Blöcke), regelwerk-gp-19-23-beispiele-warengruppen-06-11-v380 (NUR die Blöcke WG 07 und 08, gleiche Vorsicht).
+
+Hinweise:
+- Sortierung bei Obst und Gemüse (Kaliber mm, Gramm-Spannen, Stück je Kiste, „60 mm+“) ist nie Merkmal; nur Größenwörter bleiben. Lege die Größenwort-Liste fest (z. B. `klein`, `groß`, `Mini`, `Jumbo`, `fein`, `extra fein`) samt Abbildung (Junior → klein, Riesen → Jumbo, dick → groß, Baby → Mini; feste Namen wie Babyspinat bleiben).
+- „geschnitten X mm“ ohne Schnittform: nach der Ware auf `Streifen` bzw. `Ringe` abbilden, wenn eindeutig, sonst Prüfliste. Ungleiche Kanten (`Würfel 3 x 4 mm`) → Spanne `3-4 mm`. Farbmischung → `bunt`.
+- Mischungen: Gemüse-, Salat-, Pilz-, Kräuter-, Obst-, Beeren-, Microgreens-, Reis-/Getreide-/Hülsenfrucht-Mischungen folgen alle demselben Schema wie in regelwerk-gp-832-… Regel 5 (Gattung `…mischung`, bis zu 4 Zutaten, Zustand, Marke; Entscheid C9: alle Mischungen mit Marke). 832 selbst gehört einem anderen Helfer: verweise darauf und trage die Gattungen in wuensche/gattungsliste.md ein. „Mischung ohne Zutatenliste parken“ heißt: GP bleibt, „offen“ + Prüfliste.
+- Antipasti-Widerspruch (§11.1 gegen 832 Regel 6): Gemüse nur in Lake, Essig, Salz oder Öl ohne weitere Würzung bleibt in WG 01 (Konservierungs-Derivat, Konservierungsart als Pflichtangabe). Mit Kräutern, Knoblauch oder Marinade gewürzte Antipasti sind tischfertig gewürzte Ware: WG 13 mit Marke. In 111 so klarstellen.
+- Getrocknete/halbgetrocknete Tomaten: Name `Tomate getrocknet` bzw. `Tomate halbgetrocknet` als feste Namen prüfen und begründet vorschlagen (Zustand dann nach Lagerung/Konservierung); wenn nicht eindeutig ableitbar → Frage an Dominique.
+- Konservierungsart: Zutatenliste zählt als Beleg (Wasser + Zucker/Glukose → `in Sirup`; Saftaufguss → `im eigenen Saft`; Dunst ohne Zucker → `natur`). Mischaufguss und Mischlake (Wasser, Essig, Salz, Zucker): führende Zutat nach Wasser entscheidet, begründet festlegen. Püree und schwarzer Knoblauch tragen keine Konservierungsart. Vakuumiert gegarte, gekühlte Ware: Zustand `frisch` (Lagerung), ungekühlt haltbar: `konserviert`.
+- Hülsenfrucht-Konserven und TK-Getreide: `gegart` als üblicher Wert → wuensche/startliste_91.md.
+- Beeren-Plural auf alle Beeren ausdehnen (Preiselbeeren, Gojibeeren, Berberitzen; Sanddorn bleibt), Rosinen/Sultaninen/Korinthen und Maronen als Vorschlag in die Sammelware-Wunschliste (wuensche/sonstiges.md für regelwerk-gp-61-…-teil-2).
+- „100 % Frucht“ bei Püree = `ungezuckert`; Fruchtanteil nur unter 100 %.
+- Kressen: Sortenname hinter der Pflanze nur, wenn mehrere Sorten derselben Pflanze im Bestand sind. Essbare Blüten: frisch → WG 03, getrocknet → 10.1 (wuensche/heimat.md). Algen: WG 01. Edamame und grüne Hülsenfrüchte: begründeten Vorschlag (WG 01 frisch/TK als Gemüse), Heimat in die Wunschdatei.
+- Kandierte Früchte, Fruchtzubereitungen, Mus/Fruchtaufstrich, Obstkorb/Obstspieß, Avocado, Maronen, Zesten: Heimat und Marke begründet vorschlagen; echte Geschmacksfragen an Dominique.
+- Teigwaren: Format (Breite mm, GN) nie Merkmal. Gnocchi, Spätzle, Schupfnudeln, Knöpfle: Marke ja/nein ist nicht entschieden → Frage an Dominique. Fremdsprachige Füllungen: deutsche Zutat, Original ins Synonymfeld (Entscheid C6 analog). Pastanamen-Liste als Startliste.
+- Namenslisten (Gemüse, Obst, Kräuter, Getreide, Pasta): Vorschläge in wuensche/namensliste.md; Paare, bei denen beide Namen küchenüblich sind, als Frage.

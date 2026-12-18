@@ -1,0 +1,378 @@
+<title>Regelwerk-Entscheide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: eine Spalte wie ein Pass-Zettel; oben fester Balken mit Fortschritt, darunter Abschnitte mit Fragekarten. */
+:root{
+  --bg:#f1f4f2; --surface:#ffffff; --ink:#15201b; --muted:#5a6b63; --line:#d5ddd8;
+  --accent:#0d6b4e; --accent-ink:#ffffff; --accent-soft:#e2f1ea;
+  --rec:#9a5b00; --rec-soft:#fbeed6; --code:#eaf0ed;
+  --display:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0f1513; --surface:#171f1c; --ink:#e5ece8; --muted:#94a59c; --line:#2a3631;
+  --accent:#52c79c; --accent-ink:#06231a; --accent-soft:#17352b;
+  --rec:#e3a94f; --rec-soft:#3a2c12; --code:#1f2a26; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0f1513; --surface:#171f1c; --ink:#e5ece8; --muted:#94a59c; --line:#2a3631;
+  --accent:#52c79c; --accent-ink:#06231a; --accent-soft:#17352b;
+  --rec:#e3a94f; --rec-soft:#3a2c12; --code:#1f2a26; color-scheme:dark }
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.wrap{max-width:820px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;flex-direction:column;gap:8px;padding-block:10px}
+.bar-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.count{font-family:var(--display);font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
+.meter{flex:1 1 120px;height:8px;background:var(--line);border-radius:4px;overflow:hidden;min-width:80px}
+.meter i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+.state{font-size:13px;color:var(--muted)}
+.state.warn{color:var(--rec)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.chips a{flex:none;font-size:13px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;color:var(--ink);text-decoration:none;background:var(--bg);white-space:nowrap}
+.chips a b{font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+header.top{padding-block:28px 8px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(28px,6vw,40px);line-height:1.1;margin:0 0 10px;text-wrap:balance}
+.lede{max-width:62ch;color:var(--muted);margin:0 0 6px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-block:10px}
+button,.btn{font:inherit;font-size:14px;font-weight:500;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+label.toggle{display:inline-flex;gap:8px;align-items:center;font-size:14px}
+section.sec{padding-block:22px 6px}
+.sec-head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:6px}
+h2{font-family:var(--display);font-weight:700;font-size:22px;margin:0;text-wrap:balance}
+.sec-intro{color:var(--muted);max-width:66ch;margin:10px 0 4px;font-size:15px}
+.cards{display:flex;flex-direction:column;gap:12px;padding-top:12px}
+.q{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 14px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.q.done{border-color:var(--accent)}
+.q-head{display:flex;gap:10px;align-items:baseline}
+.qid{font-family:var(--mono);font-size:12px;color:var(--muted);flex:none;min-width:2.6em}
+h3{font-size:16px;font-weight:600;margin:0;text-wrap:balance}
+.q p{margin:0;font-size:15px;overflow-wrap:anywhere}
+.ex{color:var(--muted);font-size:14px}
+code{font-family:var(--mono);font-size:.88em;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.opts{display:flex;flex-direction:column;gap:6px;padding-top:2px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;min-width:0}
+.opt input{margin-top:4px;flex:none;accent-color:var(--accent)}
+.opt span{min-width:0;font-size:15px;overflow-wrap:anywhere}
+.opt .k{font-family:var(--mono);font-weight:500;margin-right:6px}
+.opt.sel{background:var(--accent-soft);border-color:var(--accent)}
+.tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--rec);background:var(--rec-soft);border-radius:4px;padding:1px 6px;margin-left:6px;white-space:nowrap}
+details.note summary{font-size:13px;color:var(--muted);cursor:pointer;width:max-content;max-width:100%}
+textarea{width:100%;min-height:64px;margin-top:6px;font:inherit;font-size:15px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical}
+.out{margin-block:24px 48px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}
+.out pre{margin:10px 0 0;font-family:var(--mono);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:var(--code);padding:10px;border-radius:8px}
+body.only-open .q.done{display:none}
+@media (prefers-reduced-motion: reduce){.meter i{transition:none}}
+</style>
+
+<div class="bar"><div class="wrap">
+  <div class="bar-row">
+    <span class="count" id="count">0 von 0 entschieden</span>
+    <span class="meter" aria-hidden="true"><i id="meter"></i></span>
+    <span class="state" id="state">Lade gespeicherte Antworten …</span>
+  </div>
+  <nav class="chips" id="chips" aria-label="Abschnitte"></nav>
+</div></div>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Regelwerk-Entscheide</h1>
+    <p class="lede">Prüfung von 6.792 Grundprodukten und 57 Rezepten gegen das Regelwerk, Stand 12.11.2026. Jede Karte ist eine Regelfrage, die der automatische Lauf heute nicht eindeutig beantworten kann.</p>
+    <p class="lede">Tippe je Frage eine Option an. Meine Empfehlung ist markiert. Je Abschnitt kannst du alle Empfehlungen auf einmal übernehmen und danach einzelne ändern. Deine Antworten werden gespeichert, Georg liest sie aus.</p>
+    <div class="tools">
+      <label class="toggle"><input type="checkbox" id="onlyopen"> Nur offene Fragen zeigen</label>
+    </div>
+  </header>
+  <main id="main"></main>
+  <div class="out">
+    <strong>Antworten als Text</strong>
+    <p class="lede">Falls das Speichern nicht klappt: kopieren und im Chat einfügen.</p>
+    <button id="copy" type="button">Antworten kopieren</button>
+    <pre id="outtext" tabindex="0"></pre>
+  </div>
+</div>
+
+<script>
+const S = [
+{id:"grundsaetze", t:"Grundsätze für alle Warengruppen", intro:"Diese Fragen wirken auf den ganzen Bestand. Wer sie entscheidet, beantwortet viele Einzelfragen der folgenden Abschnitte mit.", q:[
+["G1","Pflichtangabe steht nicht im Artikel","Viele Pflichtangaben sind aus den Lieferantenartikeln nicht belegbar: Konservierungsart bei rund 91 GPs, Flaschenmaterial bei 584 Getränke-GPs, Kochtyp, Zuschnittmaß, Stückgewicht.","`Ananas: Scheiben, konserviert` aus „Ananas Scheiben 3100ml“. `Coca-Cola: 1 l` neben `Coca-Cola: PET-Flasche 1 l`.",["Das GP bleibt ohne das Merkmal und bekommt ein Kennzeichen „offen“. Es wird nie mit GPs zusammengeführt, bei denen das Merkmal belegt ist.","Alle solchen GPs gehen auf die Prüfliste (mehrere hundert).","Je Ware einen Standardwert annehmen."],0],
+["G2","Zustand, wenn der Artikel nichts sagt","Außer bei TK ist der Zustand fast nie belegt. Convenience: 625 von 688 „frisch“ ohne Hinweis. Verarbeitetes Fleisch: 80 % der Artikel ohne Angabe. Hanos-Ware steht oft auf „trocken“, auch Mayonnaise.","`Tafelsenf: trocken, verzehrfertig`, `Toastbrot: trocken`, `Tofu: trocken, schnittfest`.",["Der Zustand folgt der Lagerung: gekühlt = frisch; ungekühlt haltbar und nicht trocken = konserviert; „trocken“ nur für rieselfähige oder harte Ware; TK nur mit Beleg oder bei reinen TK-Lieferanten.","Alles Unbelegte auf die Prüfliste (über 1.000 GPs).","Saucen, Pasten und Dressings bekommen wie Öle gar kein Zustandswort."],0],
+["G3","Woran erkennt der Lauf Rezepturware?","„Rezeptur aus mehreren Zutaten“ ist nicht entscheidbar. Alle 1.614 Convenience-GPs stehen auf „noch nicht bewertet“.","`Kartoffelkrokette: TK / (Aviko)` mit Marke, `Hähnchenschnitzel: paniert, gegart, TK` ohne.",["Gepflegte Gattungsliste (Ware → Rezepturware ja/nein). Startregel: natur gegart, geschnitten, püriert, vorfrittiert = nein; paniert, geformt (Krokette, Rösti, Kloß), gefüllt, in Sauce = ja. Ich lege die Liste als Entwurf vor.","Ganz WG 13 gilt als Rezepturware.","Einzelfall über die Zutatenliste, sonst Prüfliste."],0],
+["G4","Rezepturware ohne belegte Marke, mehrere Lieferanten am GP","751 Convenience-GPs haben keine Marken-Klammer, 128 davon tragen Artikel mehrerer Lieferanten. Bei Hanos, Chefs Culinar, Heiner Weiß und Delta steht die Marke fast nie im Artikel.","`Gulaschsuppe: TK` mit zwei offensichtlich verschiedenen Suppen. `Nudel Stick Teriyaki: TK, 20 g pro Stück` mit zwei offensichtlich gleichen Artikeln.",["Strikt je Lieferant trennen.","Zusammenlassen, wenn Bezeichnung und Stückgewicht übereinstimmen; die Marke darf vom belegten Artikel übernommen werden. Sonst teilen. Nie nur wegen des Gebindes teilen.","Immer zusammenlassen, ohne Klammer."],1],
+["G5","Was steht in der Marken-Klammer?","In der Klammer stehen heute Marken, Produktlinien und Fantasienamen durcheinander.","`/ (Mambonito)` statt D'Arta, `/ (Hi Taste)` neben `/ (Star Culinar)`, `/ (Fix und fertig)` statt Edna, `/ (Euro Mix)` statt Ardo.",["Immer der Hersteller bzw. die Dachmarke. Ein Fantasiename kommt nur dazu, wenn zwei GPs derselben Marke sonst gleich hießen: `/ (D'Arta, Mambonito)`.","Die genaueste Marke, die im Artikel steht (auch Linien).","Der Fantasiename statt der Marke, wie §6.6 es heute sagt."],0],
+["G6","Welche Eigenmarken der Händler gelten als echte Marke?","Du hast entschieden: Händler nie, Eigenmarke nur bei echtem Markennamen (Beispiel Star Culinar). Im Regelwerk und im Bestand stehen weitere Eigenmarken.","`/ (Base Culinar)` in mindestens 13 GPs, `/ (Hi Taste)` in 14, dazu Hanos Selektie, Optimahl, JT.",["Nur Star Culinar. Alle anderen Eigenmarken kommen raus.","Jede Eigenmarke mit eigenem Namen zählt (Star Culinar, Base Culinar, Hi Taste, Optimahl). Nie der Händlername selbst, auch nicht als Teil (Hanos Selektie fällt raus).","Ich lege dir die Liste aller Eigenmarken zur Einzelbestätigung vor."],1],
+["G7","Doppelnamen mit Schrägstrich","Über 300 GPs tragen Doppelnamen, teils gedreht, teils mit Waren, die nicht gleich sind. Das Regelwerk erlaubt sie in §6.2 und verbietet sie in §8.15/§14.","`Bratenjus / Bratensauce` neben `Bratensauce / Bratenjus`. `Schweinefilet / Schweinekopf: TK`. `Grana Padano / Parmesan`.",["Keine Doppelnamen. Der zweite Name wandert ins Synonymfeld und bleibt suchbar. Ausnahmen nur aus einer kurzen bestätigten Liste.","Doppelname erlaubt, wenn beide Namen gängig sind."],0],
+["G8","Ein fester Name je Ware","Dieselbe Ware läuft unter mehreren Namen. Ohne feste Liste kann der Lauf nicht zusammenführen.","Möhre 28 / Karotte 3 / Möhre-Karotte 5. Rote Bete 14 / Rote Beete 8. Porree / Lauch. Semerrolle / Falsches Filet. Pils / Pilsener.",["Ich erstelle je Bereich eine feste Namensliste als Entwurf (Gemüse, Teilstücke, Bier-Gattungen, Käse, Nüsse). Du bestätigst sie, der Lauf führt nur darüber zusammen.","Der Lauf entscheidet per KI, welche Namen dasselbe meinen."],0],
+["G9","Schreibweise zusammengesetzter Namen","Tierart und Gattung stehen in vier Schreibweisen.","`Rinder Sauerbraten`, `Rinder-Sauerbraten`, `Sauerbraten vom Rind`. `Lachs-Filet` / `Lachsfilet`. `Goudakäse` / `Gouda`. `Hackfleisch: frisch, Rind` / `Rinderhackfleisch`.",["Zusammengeschrieben ohne Bindestrich, Tierart vorn (`Rindersauerbraten`, `Lachsfilet`); kein „vom/von“; Bindestrich nur vor Fremdwort; Käse nur mit Sortennamen (`Gouda`).","Tier bzw. Gattung als Hauptwort, das Teilstück als Form dahinter (`Rind: Sauerbraten`)."],0],
+["G10","Sorte und Farbe: im Namen oder hinten?","Die Daten sind gespalten: Farbe 76-mal im Namen, 62-mal hinten. Die Beispiele im Regelwerk sagen `Paprika rot:`.","`Paprika gelb: Würfel 10 mm, frisch` gegen `Paprika: Würfel 10x10 mm, TK, gelb`.",["Sorte und Farbe gehören zum Namen (`Paprika rot`, `Kartoffel Linda`). Type, Kochtyp und Fettstufe stehen hinten.","Alles hinten als Angabe.","Alles in den Namen."],0],
+["G11","Sorte, Füllung, Belag bei Rezepturware","Bei rund 850 Convenience-GPs steht die Sorte im Namen vor dem Doppelpunkt, bei 90 dahinter.","`Pudding Vanille: frisch` gegen `Dessertcreme: Cheesecake, frisch`. `Quiche Ricotta Spinat` gegen `Mini-Quiche: Paprika, Feta`.",["Feste Gattungsliste, bei der die Sorte immer hinter dem Doppelpunkt steht: Eis, Sorbet, Pudding, Mousse, Quiche, Pesto, Dressing, Chutney, Hummus, Aufstrich, Wrap, Sandwich, Brötchen, Fruchtjoghurt, gefüllte Pasta. Feste Einwort-Namen wie Kartoffelsalat bleiben.","Sorte bleibt im Namen vor dem Doppelpunkt."],0],
+["G12","Wörter ohne Trennwirkung","Viele Namen tragen Wörter, die keine Ware unterscheiden: verzehrfertig/fertig (221), Topping/Dessert/Sauce (157), „gereift“ ohne Stufe (54), natur, roh, portioniert ohne Gewicht, Premium, „ganz“ bei unzerteilter Ware (128 von 402).","`Crunch Pistazie: trocken, Topping`. `Kalbsfrikadelle …: frisch, 13.1 warm`. `Mango: ganz, frisch` neben `Banane: frisch`.",["Alle streichen. „ganz“ nur, wenn es von derselben Ware auch ein Schnitt-GP gibt; „roh“ nur, wenn es ein gegartes Geschwister gibt.","Stehen lassen."],0],
+["G13","Festes Vokabular für Zuschnitt und Verarbeitung","Dasselbe wird verschieden geschrieben und steht in wechselnden Feldern.","Würfel / gewürfelt / würfelig. Scheiben / in Scheiben / geschnitten / Aufschnitt. Pulver / pulverförmig. Häufig genutzt, aber nicht im Vokabular: Stifte, Röschen, gerebelt, gepufft, geröstet, entsteint.",["Eine geschlossene Wortliste mit Abbildung der Varianten (gewürfelt → Würfel, in Scheiben → Scheiben, vorgegart → gegart). Ich lege sie als Entwurf vor.","Frei lassen."],0],
+["G14","Stückgewicht: Die 10-%-Regel kippt bei eng gestaffelten Gewichten","140 g und 150 g gelten als gleich, 150 g und 160 g auch, 140 g und 160 g nicht. Das Ergebnis hängt dann von der Reihenfolge ab. 23 solche Gruppen bei Fleisch und Fisch.","Patty 140 / 150 / 160 g. Rostbratwurst 22 / 25 / 30 g. Donut 55 g / 56 g getrennt.",["Festes Gewichtsraster (20, 25, 30, 40, 50, 65, 80, 100, 120, 140, 160, 180, 200, 250 g). Jeder Artikel geht zur nächsten Klasse.","Das älteste GP ist der Anker, ±10 % darum.","Gewicht exakt wie im Artikel, jedes ein eigenes GP."],0],
+["G15","Portionspackungen (Sticks, Portionsbutter, Ketchup-Portion)","Rund 35 GPs. Drei Behandlungen laufen nebeneinander; 7 GPs mischen Portion und Großgebinde.","`Ketchup: konserviert / (Heinz)` mit 100x17 ml und 1170 ml im selben GP. `Salz: trocken` mit 750x1 g Sticks.",["Eine Portionspackung ist immer ein eigenes GP mit Form (`Sticks`, `Portion`) und „x g pro Stück“. Keine eigene Unterkategorie.","Wie A, zusätzlich eine eigene Unterkategorie „Portionsware“.","Gleiches GP wie das Großgebinde."],0],
+["G16","Vegetarisch, Halal, MSC/ASC","Das Vokabular kennt diese Zusätze, die Namens-Syntax hat keinen Platz dafür. Vegetarisch steht in 34 GPs an vier verschiedenen Stellen, MSC/ASC in 32 Artikeln und keinem Namen.","`Mini Bao Bun: Gemüse, TK / (vegetarisch)`. `Maultasche vegetarisch`. `Börekstange …, Halal`.",["`(Vegetarisch)` und `(Halal)` werden eigene Klammern wie Bio und Vegan. MSC/ASC bleibt am Artikel.","Alle drei werden eigene Klammern.","Keine neuen Klammern, nur als Schlagwort am GP."],0],
+["G17","Vegan, Glutenfrei, Laktosefrei: wann in den Namen?","Die Klammern erzeugen Dubletten, wo sie nichts unterscheiden. Für Laktosefrei gibt es zusätzlich eine eigene Untergruppe 06.8.","`Olivenöl: extra vergine / (Bio)` neben `… / (Bio) / (Vegan)`. `Butter laktosefrei: frisch` gegen `Butterschmalz / (Laktosefrei)`.",["Nur dort, wo sie innerhalb der Ware unterscheiden (nie bei Öl, Essig, Getränken, Reis). `(Vegan)` nur mit Beleg im Artikel. Untergruppe 06.8 auflösen, Laktosefrei immer als Klammer.","Immer, wenn der Artikel es nennt."],0],
+["G18","Warengruppe: zählt die Ware oder der Garzustand?","Drei Stellen im Regelwerk widersprechen sich. Rund 130 gegarte Einzelzutaten liegen doppelt, einmal in Convenience, einmal in der Rohwaren-Gruppe.","`Kartoffel: gegart, geschälte, frisch` in 13.1 und in 01.2. `Hähnchenbrustfilet: gegart, TK, 100 g pro Stück` in 13.1 und 04.5.",["Die Ware bestimmt: Gegarte Einzelzutat bleibt bei Gemüse, Fleisch, Fisch. WG 13 enthält nur Rezepturware. Wurst, Schinken, Räucherware, gekochte Garnelen und Fischkonserven bleiben ohnehin.","Alles Gegarte geht nach WG 13."],0],
+["G19","Feste Heimat für Streitfälle","Gleiche Ware liegt in mehreren Gruppen: Zucker (3 Orte), Sirup (4), Cerealien (4), Texturgeber (2), Mehl (WG 07 statt 12.1), Eis (09.5 und 13.5), Margarine (06.6 und 14.3).","`Zucker Raffinade` in 12.4, `Vanillezucker` in 10.6, `Puderzucker` in 09.2. `Xanthan` in 10.1, `Pektin` in 12.2.",["Ich lege eine Tabelle Ware → Untergruppe als Entwurf vor. Vorschlag: Zucker und Honig 10.6, Mehl 12.1, Texturgeber 12.2, Eis 09.5, Margarine 06.6, Cerealien 07.2. Die Dublettenprüfung läuft immer über die ganze Warengruppe.","Nach Mehrheit im Bestand (Zucker bliebe dann in 12.4)."],0],
+["G20","Sortimente und Mischkartons","Rund 25 GPs enthalten mehrere Sorten in einem Karton.","`Mini-Quiche: TK, 18 g pro Stück, sortiert`. `Käseauswahl französisch: frisch, 6-fach sortiert`.",["Eigenes GP mit dem Wort „sortiert“. Nie mit Einzelsorten zusammenführen.","Nicht als GP führen, Artikel parken."],0],
+["G21","Artikel inaktiver Lieferanten","Handelshof Mönchengladbach ist inaktiv, hat aber 133 Artikel in Molkerei und 56 in Getränken. 53 GPs hängen nur an solchen Artikeln.","",["Sie zählen als Beleg für Merkmale, lösen aber keine Teilung aus.","Sie zählen nicht. GPs, die nur an inaktiven Artikeln hängen, kommen auf eine Liste zum Stilllegen."],1],
+["G22","Alte Fassungen und Beispiele","20 alte Fassungen sind neben den v380-Fassungen aktiv und widersprechen ihnen. Die Beispiele in §19 gelten laut §20 als verbindlich, sind aber vielfach veraltet (Dulcey, Zustand vorn, Marke im Namen).","Alte §5: „Getränke behalten die Marke im Namen“. Neue §5: `Pils: … / (Jever)`.",["Ich übernehme 6 Ergänzungen aus den alten Fassungen, deaktiviere die 20 alten, biege 31 Querverweise um und schreibe die Beispiele nach deinen Entscheiden neu.","Alte Fassungen bleiben aktiv und werden nur als „ersetzt“ markiert."],0],
+["G23","Vorläufige GPs ohne Warengruppe","10 GPs ohne Warengruppe und rund 35 vorläufige Zwillinge (IDs 14012–14046), meist ohne Syntax.","`Rote Äpfel`, `Ei, hartgekocht`, `Schweizer Hartkäse`.",["Sie gehen auf eine Restliste für dich.","Der Lauf sortiert sie automatisch ein."],0]
+]},
+{id:"fleisch-fisch", t:"Fleisch, Wurst, Fisch", intro:"WG 04 mit 614 GPs, WG 05 mit 177 GPs.", q:[
+["F1","Zustand bei Wurst, Schinken, Speck","Rund 170 GPs: 119 „frisch“, 17 „trocken“, nur 20 mit Behandlungswort. Gleiche Ware steht unter verschiedenen Zuständen.","`Salami: geschnitten, frisch` gegen `Salami: geschnitten, trocken`. `Parmaschinken: luftgetrocknet, frisch`.",["Feste Tabelle: Rohschinken und Salami → luftgetrocknet; Schwarzwälder, Bacon, Kassler, Mettenden → geräuchert; Kochschinken, Putenbrust-Aufschnitt, Pastrami → gepökelt; Brüh-, Koch-, Bratwurst → frisch. „trocken“ und Doppelzustände gibt es bei Fleisch nicht.","Nur was im Artikel steht; der Rest (rund 140 GPs) auf die Prüfliste."],0],
+["F2","Herkunft bei Fleisch","Drei Schreibweisen. 61 GPs haben Artikel aus Ländern außerhalb der EU, 41 davon ohne Herkunft im Namen, mindestens 24 mischen Herkünfte.","`Steakhüfte: ganz, frisch` mit Argentinien, Uruguay und USA. `Roastbeef: frisch, Argentinien`. `Rinderfilet … / (Brasilien)`.",["Belegte Herkunft erzwingt immer ein eigenes GP, auch Deutschland.","Eigene Klammer `/ (Land)` nur für Länder außerhalb der EU und nur bei rohen Teilstücken. Deutschland, EU und „regional“ bleiben neutral. Wurst und Hack nie.","Herkunft steht nur am Artikel."],1],
+["F3","Dry Aged","11 GPs, kein Artikel nennt die Reifetage. 5 der 11 sind Hack oder Wurst.","`Rinderbratwurst: frisch, 100 g pro Stück, Dry Aged`.",["Dry Aged steht vor dem Zustand, bei allen Waren.","Nur bei Teilstücken und Steaks; Tage nur, wenn belegt. Bei Hack und Wurst nur am Artikel."],1],
+["F4","Namen der Teilstücke","Rund 110 GPs heißen für dieselbe Ware verschieden.","Falsches Filet / Semerrolle. Striploin / Roastbeef. Onglet / Hanger Steak. Lammkrone / Lammcarée. Hähnchenkeule / Schenkel.",["Der deutsche Fachname führt, US- und Fremdnamen werden Synonym. Eigene Ware bleiben echte Abweichungen: Tomahawk, T-Bone, Short Rib, Flap.","Fremdnamen bleiben eigene GPs."],0],
+["F5","Gewicht bei gewachsener Ware (Filet, Keule, ganzer Fisch)","Das Regelwerk sagt einmal „Lachsfilet 150 g und 200 g sind zwei GPs“, einmal „lose Filets ohne Gewicht“.","`Wolfsbarschfilet: TK, 80-120 g pro Stück` gegen `Zanderfilet: mit Haut, frisch` (Artikel 120–170 g).",["Jede belegte Sortierung ist ein GP-Merkmal.","Nur Portionsgrößen bis etwa 600 g, als Spanne wie im Artikel. Größere Stücke bleiben ohne Gewicht.","Gewachsene Ware nie mit Gewicht, nur geschnittene Portionen."],1],
+["F6","Panierte Ware: roh oder vorgebraten","32 GPs; die Artikel sagen es fast nie.","`Fischstäbchen: TK, 30 g`. `Schweineschnitzel: TK, 180 g` aus „Schweineschnit.pan.“.",["Unbelegt bleibt in der Rohwaren-Gruppe, mit Kennzeichen „offen“.","Annahme: frisch paniert = roh (bleibt), TK paniert = vorgebraten (geht nach WG 13).","Alle panierte Ware ist Rezepturware und geht nach WG 13 (passt zu G3)."],2],
+["F7","Wurst: gebrüht oder roh","Von 146 Wurst-Artikeln nennen es 5.","`Bratwurst Salsiccia: frisch` mit je einem Artikel „gebrüht“ und „frische Bratwurst“.",["Je Sorte angenommen und nicht geschrieben (Bockwurst, Wiener, Weißwurst gebrüht; Salami, Mett roh). Nur bei Brat- und Grillwurst geschrieben, wenn belegt. „Frische Bratwurst“ heißt roh.","Immer Pflicht (rund 100 GPs ungeklärt)."],0],
+["F8","Marinierte und gewürzte Rohware, Patties","Rund 150 GPs. Die Marke ist nirgends belegt, der Geschmack steht in vier Feldern.","`Rinder-Hamburger-Patty: frisch, 140 g` mit gewürzter und ungewürzter Ware. `Putenschnitzel: mariniert, …` ohne Richtung.",["Keine Marke. Der Geschmack steht hinter dem Doppelpunkt, wenn belegt, sonst neutral „mariniert“. Bei Hackware trennt gewürzt/ungewürzt.","Rezepturware mit „Marke offen“ (rund 150 GPs offen)."],0],
+["F9","Wörter für Knochen, Haut, Parieren","„ganz“ 69-mal, „am Stück“ 12-mal, 144 Teilstücke ohne Formwort. Parierwörter stehen in 41 Artikeln, aber nur in 8 Namen.","`Roastbeef: ganz, frisch` gegen `Roastbeef vom Rind: ohne Knochen, frisch`.",["„ganz“ nur für ganzes Tier oder ganzen Fisch. Feste Liste: mit/ohne Knochen, mit Schwarte, mit/ohne Haut, pariert. Nicht belegt = ohne Angabe.","Parierung steht nur am Artikel."],0],
+["F10","Zuschnittmaß bei Fleisch","Das Regelwerk verlangt ein Maß; nur 10 von 86 Zuschnitt-GPs haben es im Artikel.","`Rindergulasch: geschnitten, frisch`, `Rindergulasch: 20x20 mm, TK`.",["Maß nur, wenn belegt. Ein Wort `Scheiben`. Gulasch und Geschnetzeltes sind der Name selbst, ohne „geschnitten“.","Maß bleibt Pflicht."],0],
+["F11","Fischfilet: Haut, Trim, Gräten, Glasur","Haut ist in 41 Artikeln genannt, im Namen nur bei 15 GPs.","`Kabeljaufilet / Loin: frisch` mit Artikeln „ohne Haut“ und „mit Haut“.",["`mit Haut` / `ohne Haut` ist GP-Merkmal, wenn belegt. Trim, Gräten und Glasur bleiben am Artikel.","Haut ist Pflicht; unbelegt auf die Prüfliste."],0],
+["F12","Garnelen","Acht Schreibweisen für das Kaliber, die Bezugsgröße ist geraten. „roh“ fehlt im Namen.","`Garnele: geschält, TK, 26/30 pro Pfund`, `…, Größe 8/12`, `…, Kaliber 13/15`.",["Kaliber nackt (`16/20`). Die Art (Black Tiger, Kaltwasser) steht am Namen. `roh` oder `gekocht` ist Pflicht.","Feste Konvention immer ausschreiben (Warmwasser pro lb, Kaltwasser pro kg)."],0],
+["F13","Fischart","Mindestens 10 von 19 Seelachs-GPs enthalten Alaska-Seelachs.","`Seelachs-Filets: frisch, 100 g` aus „Alaska-Seelachsfilet“.",["Die Handelsbezeichnung ist der Name: Alaska-Seelachs ist nicht Seelachs, Wildlachs nicht Lachs. Echte Synonyme (Goldbarsch = Rotbarsch) kommen zusammen.","Die Art ist nur ein Merkmal hinten."],0],
+["F14","Räucherfisch und gebeizter Fisch","Gleiche Ware unter zwei Namen; heiß- und kaltgeräuchert sind nicht getrennt.","`Lachs: geschnitten, Seite, geräuchert, TK` gegen `Räucherlachs: Geschnitten, Filet, TK`.",["Der Name ist der Fisch, `geräuchert` der Zustand; `heißgeräuchert` als Verarbeitung; gebeizt gilt als gepökelt.","`Räucherlachs` und `Stremellachs` bleiben eigene Namen."],0],
+["F15","Rasse, Fütterung, Ochse","24 GPs in drei Schreibweisen. 13 GPs heißen „Ochsen…“ neben „Rinder…“.","`Entenbrust Barbarie`, `Barberie Entenbrust`. `Ochsenbacke: ganz, frisch` aus „EU Rinderbacken“.",["Geschlossene Liste als Sorte am Namen: Wagyu, Black Angus, Iberico, Barbarie, Mais-. Alle anderen Rassen nur am Artikel. Ochse = Rind.","Jede belegte Rasse kommt in den Namen."],0],
+["F16","Wurst im Ring, Kaliber, große Stückgewichte","Das Regelwerk nennt `Blutwurst: im Ring, frisch, 800 g pro Stück` als Beispiel und verbietet Ring und Kaliber an anderer Stelle.","`Klosterschinken: ganz, frisch, ca. 3000 g pro Stück`. `Salami …, Kaliber 60`.",["Ring und Kaliber raus. Stückgewicht nur bis Portionsgröße.","Ring bleibt als Form erlaubt."],0],
+["F17","Untergruppen Fisch und Wurst","WG 05 gliedert nach Form und Zustand; 33 von 78 „Filet“-GPs sind eigentlich Portionen. 29 Wurst- und Schinken-GPs liegen außerhalb von 04.7.","",["WG 05 neu: Fisch / geräuchert und gebeizt / Konserven und Kaviar / Meeresfrüchte. 04.7 heißt „Wurst, Schinken, Pökelware, Aufschnitt“.","Untergruppen bleiben, mit fester Zuordnungsregel."],0]
+]},
+{id:"molkerei", t:"Molkerei, Eier, Ersatzprodukte", intro:"WG 06 mit 282 GPs, WG 14 mit 119 GPs.", q:[
+["M1","Käse: Reifegrad, Festigkeit, Pasteurisierung als Pflicht","Von 132 Käse-GPs trägt eines alle drei Angaben. Die Artikel nennen „Rohmilch“ 2-mal, „pasteurisiert“ nie.","`Raclette: frisch, Schnittkäse, pasteurisiert` aus „RACLETTE PURIFY“ (Wert ohne Beleg).",["Pflicht streichen: Festigkeit nie im Namen (folgt aus der Sorte), `Rohmilch` nur wenn belegt, Reifung nur als benannte Stufe.","Pflicht bleibt; rund 131 GPs gehen auf die Prüfliste.","Eine Sorten-Tabelle liefert Standardwerte."],0],
+["M2","Fettstufen als feste Klassen","Die Regel nennt nur Beispiele. 10 GPs mischen Werte, andere trennen dieselben Werte.","`Naturjoghurt: frisch, 3,8 % Fett` neben `Joghurt: frisch, 3,5 % Fett`. Gouda 45 % und 48 % zusammen, Bergkäse 45 % und 50 % getrennt.",["Geschlossene Klassentabelle, im Namen steht der Klassenwert: Milch/Joghurt mager, 1,5 %, 3,5 %; Sahne 10–15 %, 20 %, ab 30 %; Käse und Quark nach den Stufen der Käseverordnung.","Jeder exakte Wert ist ein eigenes GP.","Bei Käse Fett nur nennen, wenn es vom Üblichen der Sorte abweicht."],0],
+["M3","Sahne 30, 33 und 35 %","Heute drei GPs.","`Sahne: konserviert, 30 % Fett`, `… 33 % Fett`, `Schlagsahne: konserviert, 35,01 % Fett`.",["Eine Klasse „ab 30 %“.","Getrennt nach Wert."],0],
+["M4","Schreibweise der Fettstufe","Vier Schreibweisen im Regelwerk, drei im Bestand, zwei Positionen.","`Schlagsahne: 33 % Fett, frisch` gegen `Sahne: konserviert, 33 % Fett`. `Edamer: Scheiben, frisch, 40 %`.",["Immer hinter dem Zustand. `N % Fett` bei Milch, Sahne, Joghurt, Butter; `N % Fett i. Tr.` bei Käse, Quark, Frischkäse. Vollmilch und Schlagsahne werden Synonym.","Wie A, aber kurz `N %`.","Handelsname ohne Zahl (`Vollmilch`, `Schlagsahne`)."],0],
+["M5","Käse-Form","81 von 132 Käse-GPs haben keine Form. Im Bestand kommen Formen vor, die die Regel nicht kennt.","`Emmentaler: gereift, frisch` aus „EMMENTAL BLOCK“. `Brie de Meaux: Torte` neben `Brie de Meaux: Stück`.",["Ohne Hinweis gilt `am Stück`. Liste: am Stück (auch Laib, Torte, Block), Scheiben, gerieben, gehobelt, Würfel, Rolle, Kugel / Mini / Perle.","Ohne Hinweis auf die Prüfliste."],0],
+["M6","Molkerei-Zubereitungen mit eigener Rezeptur","Rund 60 GPs (Fruchtjoghurt, Kräuterquark, Obazda, Rührei, Sour Cream). Keines trägt eine Marke, mehrere haben schon verschiedene Hersteller.","`Sour Cream: frisch` mit Apostels, Base Culinar und Napuro. `Obazda / Obatzda: frisch, verzehrfertig`.",["Alles in WG 06 bleibt ohne Marke.","Alle Zubereitungen bekommen die Marke.","Geteilt: Fruchtjoghurt, Quarkdessert, Kräuterquark, Kräuterbutter ohne Marke. Obazda, Rührei, Dips, Joghurtdrink mit Marke und nach WG 13."],2],
+["M7","Geschützte Käsenamen","9 GPs mischen Artikel mit und ohne Schutzsiegel.","`Grana Padano / Parmesan` mit „Grana Padano DOP“ und „Formaggio Riserva“. `Pecorino` mit Romano und Sardo.",["Der Sortenname genügt als Beleg (Parmigiano Reggiano, Grana Padano, Comté, Feta, Roquefort …). Namenlose Ware heißt `Hartkäse`. Pecorino und Gorgonzola je Untersorte.","Geschützter Name nur mit Siegel im Artikel."],0],
+["M8","Reifung","54 GPs führen „gereift“ ohne Stufe. Stufen stehen in drei Schreibweisen.","`Grana Padano: gereift, 12 Monate` / `… 16 Monate` / `… gereift, frisch`.",["Bloßes „gereift“ entfällt. Reifung nur als benannte Stufe je Sorte (Parmigiano 12 / 24 / 36 Monate, Gouda jung / mittelalt / alt). Ohne Beleg ohne Angabe.","Dreistufung jung / gereift / lange gereift für alle Käse.","Jede Monatszahl ist ein eigenes GP."],0],
+["M9","Fruchtjoghurt, Quarkdessert","Der Geschmack steht bei 40 GPs im Namen, bei 14 dahinter.","`Fruchtjoghurt Erdbeere`, `Fruchtjoghurt: Kirsch`, `Joghurt Kirsche`.",["`Fruchtjoghurt: Erdbeere, …` und `Quarkdessert: Erdbeere, …`. „zuckerreduziert“ wird Merkmal, stichfest/gerührt bleibt am Artikel.","Streng `Joghurt: Erdbeere, …`."],0],
+["M10","Mozzarella, Burrata, Scheibenkäse: Stückgewicht","Burrata hat 6 GPs in drei Schreibweisen. Mozzarella 125 g und 250 g hängen zusammen.","`Burrata: TK, 125 g` gegen `Burrata: frisch, 50 g pro Stück`.",["Größenform `Kugel` / `Mini` / `Perle`. Gramm nur bei Burrata. Scheibenkäse nie mit Gramm.","Jedes Stückgewicht als „x g pro Stück“.","Gewicht nur am Artikel."],0],
+["M11","Eier: Haltungsform und Größe","4 GPs in drei Schreibweisen. Die Haltungsform steht in allen 12 Artikeln, aber nur in 2 Namen. Zwei Artikel sind Mischgröße M-L.","`Eier: frisch, Freilandhaltung`, `Hühner-Eier: Stück, frisch`.",["Haltungsform bleibt am Artikel (Kundenwunsch über den Leitartikel), Bio über die Klammer. `Größe M-L` ist ein eigener Wert. Der Name ist immer `Eier`.","Haltungsform wird Pflichtangabe mit eigenen GPs."],0],
+["M12","Flüssigei und gekochte Eier","`Vollei` und `Volleier`, `Eiklar / Eiweiß` und `Eiweiß` stehen nebeneinander; „pasteurisiert“ nur in 2 von 6 Namen.","`Eigelb: pasteurisiert, frisch, flüssig` gegen `Eigelb: frisch, flüssig / (Bio)`.",["`Vollei` / `Eigelb` / `Eiklar: pasteurisiert, frisch`, ohne „flüssig“. Gekochte Eier ohne Lake = frisch, in Lake = `konserviert, in Lake`.","„flüssig“ bleibt, „pasteurisiert“ entfällt."],0],
+["M13","Milchart (Kuh, Schaf, Ziege, Büffel)","25 Käse-GPs nennen die Tierart in vier Formen.","`Büffelmozzarella`, `Ricotta: frisch, Kuhmilch`, `Feta: frisch, aus Schaf- und Ziegenmilch`.",["Nur wenn sie vom Üblichen der Sorte abweicht, dann im Namen (`Büffelmozzarella`, `Ziegenfrischkäse`). „Kuhmilch“ entfällt.","Tierart immer als erste Angabe."],0],
+["M14","Butter","Die Pflicht-Fettstufe 82 % trennt nichts. Was die Küche unterscheidet, fehlt oder steht verstreut.","`Butter: frisch` mit „mild“ und „mildgesäuert“ zusammen. `Butter: Block, frisch`.",["Fett ist bei Butter nicht Pflicht. Pflicht wird die Buttersorte (Süßrahm / Sauerrahm / mildgesäuert), `gesalzen` als Geschmack, „Block“ entfällt.","82 % bleibt Pflicht und wird als Standard gesetzt.","Buttersorte bleibt am Artikel."],0],
+["V1","Ersatzprodukte: Wer bekommt die Marke?","Die Regel nennt nur Fleischersatz. Dort haben 33 von 64 GPs eine Marke, in den übrigen Untergruppen 0 von 55.","`Feta-Ersatz: frisch / (Vegan)` mit Vanozza und Violife. `Haferdrink: Barista, konserviert` aus „Oatly“.",["Ganz WG 14 außer Tofu, Tempeh, Seitan, Sojaschnetzel.","Wie A, aber reine Pflanzendrinks bleiben ohne Marke und werden über Basis, gesüßt/ungesüßt und Barista getrennt.","Nur Fleischersatz wie heute."],1],
+["V2","Kürzel und Codes als Marke","Das Feld Marke ist fast leer; bei EPOS stehen dort Dreibuchstaben-Codes. Echte Marken stehen als Kürzel in der Bezeichnung.","`Sonnenblumen-Hack: trocken / (SFF)`. „TK TVB No Hot Dog“ = The Vegetarian Butcher.",["Codes und Kürzel zählen erst, wenn sie in einer von dir bestätigten Kürzel-Liste stehen. Bis dahin „Marke offen“.","Der Lauf darf eindeutige Kürzel selbst auflösen."],0],
+["V3","Namen der Ersatzprodukte","Sieben Namensmuster. Bei 21 GPs unterscheidet nur die Klammer `(Vegan)` vom Original.","`Camembert: frisch / (Vegan)` neben dem echten Camembert. `Feta-Ersatz`, `Hartkäse-Alternative`, `Bratwurst vegan`, `Veganer Burger`.",["`Camembert-Alternative: Cashew, frisch / (bedda) / (Vegan)`. Drinks heißen `Haferdrink`, nie „-milch“.","`Camembert vegan: …`.","Originalname und nur die Klammer."],0],
+["V4","Was gehört in WG 14?","25 bis 30 GPs ersetzen nichts, sondern sind vegane Fertigware (Falafel, Pizza, Eis).","`Mini Pizza Margherita: TK / (Heisters) / (Vegan)` in WG 14.",["Nur echter Ersatz für Fleisch, Fisch, Milch, Käse, Ei. Vegane Fertigware geht in ihre Fach-Warengruppe und trägt `(Vegan)`.","Alles als vegan Ausgelobte nach WG 14."],0]
+]},
+{id:"convenience", t:"Convenience und Würzmittel", intro:"WG 13 mit 1.614 GPs, dazu Würzsaucen und Mischungen aus WG 01 und 10.", q:[
+["C1","Belegte Brötchen und Sandwiches","136 GPs in drei Namensformen. „1/2“ steht in 30 Artikeln, aber nur in 16 Namen.","`Brötchen: Gouda, halbiert, frisch, belegt / (Freshcompany)` gegen `Brötchen mit Gouda: frisch, ohne Garnitur / (Freshcompany)`.",["Gebäckart wie im Artikel als Name, Belag (höchstens 3) hinter dem Doppelpunkt, `belegt`. Halb und ganz sind zwei GPs. Garnitur ist kein Merkmal.","Immer `Brötchen` als Name."],0],
+["C2","Eis, Sorbet und die Einheit bei Kleineis","25 Eis-GPs liegen in 09.5, 13 in 13.5. Sorbet und Eis hängen teils zusammen. Von 48 Eis-Artikeln sind 45 in Litern geführt, keiner in Gramm.","`Eis Zitrone: TK / (Vegan)` mit „ZITRONEN SORBET“ und „ZITRONEN-EIS“. `Mini Milk Eis: TK, 10 g pro Stück` bei 35 ml im Artikel.",["`Sorbet` ist eine eigene Gattung. Alles Eis liegt in 09.5. Kleineis in „ml pro Stück“.","Sorbet ist eine Eis-Sorte; Kleineis in Gramm."],0],
+["C3","Pulver, Paste, Konzentrat","Die Angabe steht in drei Feldern, „flüssig“ 56-mal als Zusatz.","`Gemüsefond: konserviert, Konzentrat / (Knorr)`, `Rinderbrühe: Pulver, trocken / (Knorr)`, `Hühnerbrühe: gekörnte Konsistenz`.",["Ein Platz mit festen Wörtern: Pulver, Granulat, Paste, Konzentrat. „flüssig“ ist der Normalfall und entfällt.","So lassen."],0],
+["C4","Serviergefäß (Weckglas, Refill)","Rund 8 GPs, teils getrennt, teils zusammen.","`Cheesecake: … Weckglas` gegen `… Refill`.",["Das Gefäß ist Gebinde: ein GP.","Zwei GPs."],0],
+["C5","Lieferant ist teils Hersteller, teils Händler","108 GPs tragen `(Kluth)`. Bei 22 steht die Bezeichnung wortgleich auch bei Heiner Weiß, also wohl Fremdware.","`Grüner Bohnensalat … / (Kluth)` gegen `Bohnensalat: frisch, grün, cremig` (Heiner Weiß, gleicher Wortlaut).",["Die Rolle gilt je Lieferant und Warenart: Kluth ist Hersteller nur für eigene Schnitt- und Salatmischungen, sonst „Marke offen“.","Pauschal je Lieferant."],0],
+["C6","Fremdsprachige und Fantasie-Namen (Hanos)","Rund 40 GPs.","`Limburgs Zuurvlees Extra Gevuld`, `Waco Taco: trocken, Topping`.",["Deutsche Gattung als Name, Originalname ins Synonymfeld. Was sich nicht zuordnen lässt, auf die Prüfliste.","Lieferantenname bleibt."],0],
+["C7","Würzsaucen: Convenience oder Würzmittel?","Rund 100 Feinkostsaucen liegen in 13.3, Ketchup, Senf und Sojasauce dagegen in 10.2.","`Mayonnaise / (Heinz)` in 13.3, `Ketchup / (Heinz)` in 10.2.",["Kalte Würz- und Feinkostsaucen (Mayonnaise, Ketchup, Senf, Dressing, Teriyaki) nach WG 10. In 13.3 und 13.4 bleiben warme Saucen, Fonds und Suppen samt Pulver und Konzentrat.","Alles nach 13.3."],0],
+["C8","Würzmittel mit oder ohne Marke","In 10.2 tragen 24 von 53 GPs eine Marke, in 10.3 nur 1 von 39.","`Sojasauce / Sojasosse: konserviert, dunkel` mit 12 Artikeln gegen `Sojasauce … / (Kikkoman)`.",["Geschlossene Liste von Würzmitteln ohne Marke: Sojasauce, Fischsauce, Worcester, Mirin, Tomatenmark, Tahini, Miso, Sambal Oelek. Alles andere ist Rezepturware mit Marke.","Alles mit mehr als einer Zutat bekommt die Marke (rund 60 „Marke offen“)."],0],
+["C9","Gemüse- und Salatmischungen","Rund 70 GPs in fünf Namensmustern, nur 6 mit Klammer.","`Salatmischung: Eisbergsalat, Möhre, Radieschen, frisch / (Kluth)` und `Salatmix: frisch, mit Eisberg, Möhren und Radieschen`, beide Kluth.",["Standardmischungen aus einer festen Liste (Kaisergemüse, Leipziger Allerlei, Suppengemüse, Erbsen und Möhren) ohne Marke. Alle anderen `Gemüsemischung: Zutaten, Zustand / (Hersteller)` mit bis zu 4 Zutaten.","Alle Mischungen mit Marke.","Alle ohne Marke."],0],
+["C10","Gewürzte Gemüsekonserven","Mindestens 8 GPs zwischen Konserve und Rezepturware.","`Sauerkraut: gegart, verzehrfertig, konserviert / (Kühne)` gegen `Sauerkraut: konserviert`. Glas-Rotkohl. Rahmspinat.",["Tischfertig gewürzt oder mit Sauce = Rezepturware mit Marke in WG 13. Nur in Lake, Essig oder Salz bleibt bei Gemüse ohne Marke.","Alles bleibt bei Gemüse ohne Marke."],0]
+]},
+{id:"getraenke", t:"Getränke, Essig, Öl", intro:"WG 15 mit 687 GPs, WG 11 mit 76 GPs. Bei 273 Getränken wurde nur der Name umgestellt, die Felder dahinter nicht; das löst die Kurator-Session technisch.", q:[
+["D1","Gebinde-Wörter","Mehrweg/Einweg wird heute als Glas gelesen, auch bei PET und Dose. Beutel und Kanister fehlen. 154 Bier-GPs haben Fassware, nur 33 nennen „Fass“.","„COCA COLA ZERO LEMON PET MW“. `Capri Orange: 0,2 l` (Beutel). `Jägermeister: 20 ml`.",["Mehrweg/Einweg ist kein Material. `Beutel` und `Kanister` kommen dazu. Ab 5 l gilt bei Bier `Fass`. Unter 0,1 l wird in ml geschrieben.","So lassen."],0],
+["D2","Teilen und Zusammenführen bei Getränken","117 GPs tragen Artikel mit 2 bis 4 Füllmengen, 59 mit verschiedenen Marken. 60 Bier-GPs haben nur einen Gattungsnamen.","`Bier: flüssig, 5 vol-%` mit Leeuw Pils 20 l, Bud 30 cl und zwei weiteren Bieren.",["Schlüssel = Marke + Produkt + Gebinde + Füllmenge, über alle Lieferanten. Der Lauf teilt und führt automatisch zusammen.","Automatisch nur nach Füllmenge; Marken-Teilung als Vorschlag.","Alles auf die Prüfliste."],0],
+["D3","Getränke zum Kochen","34 Sammel-GPs ohne Marke und Gebinde, 4 mit „zum Kochen“. Streng nach Regel würden sie zerlegt, Rezepte verlören den einfachen „Rum“.","`Rum: 40 Vol%` mit vier Marken und Koch-Rum. `Weißwein: zum Kochen`.",["Eigene Klasse Kochgetränk: generisch, ohne Marke und Gebinde, in WG 10.2 (`Rum: 40 vol-%`). Markenware für die Bar bleibt als Marken-GP in WG 15.","Bleibt in WG 15 mit einem Kennzeichen, das die Gebinderegel aussetzt.","Streng nach Marke und Gebinde teilen."],0],
+["D4","Bier: Gattung oder Markenname","375 Bier-GPs mit 263 Namen. Dieselbe Brauerei in beiden Formen.","`La Trappe Tripel: …` neben `Bockbier: … / (La Trappe)`. Pils / Pilsener, Weizenbier / Weißbier / Wit.",["Geschlossene Gattungsliste. Brauerei + ein Gattungswort → `Pils: … / (Brauerei)`. Bier mit Fantasienamen behält ihn als Namen. In der Klammer steht nur die Brauerei.","Bier heißt immer `Marke Produkt`."],0],
+["D5","Alkoholgehalt (vol-%)","371 Namen tragen vol-%, bei 336 steht der Wert in keinem Artikel.","`Radler: 0,33 l / (Veltins)` neben `Radler: 2,5 vol-%, 0,33 l / (Veltins)`.",["Pflicht bei Wein, Bier und Spirituosen; ohne Beleg Prüfliste.","Pflicht nur bei Spirituosen und Kochgetränken. Bei Bier und Wein nur, wenn belegt; trennt nur bei zwei belegten Werten.","Nie im Namen."],1],
+["D6","Jahrgang bei Wein","25 Namen mit Jahrgang, nur 6 mit Jahreszahl im Artikel.","`Pinot Grigio … Jahrgang 2023 / (Bolla)` aus einem Artikel ohne Jahr.",["Kein GP-Merkmal. Ausnahme: Jahrgangsware mit Jahr in der Bezeichnung.","Pflicht; jedes Jahr ein neues GP."],0],
+["D7","Wein-Name","45 GPs in mindestens fünf Mustern.","`Gewürztraminer` mit 3 Weingütern. `Rotwein: trocken, 14,5 vol-%, … / (Quinta do Vesuvio)`.",["`Rebsorte [Herkunft]: Geschmack, Gebinde / (Weingut)`. Eine Cuvée heißt nach ihrem Cuvée-Namen.","`Weingut + Weinname` als Name.","Wie A, dazu die Farbe als Pflicht."],0],
+["D8","Alkoholfrei","20 GPs in vier Schreibweisen.","`Warsteiner alkoholfrei: flüssig, 0,0 vol-%` neben `Warsteiner alkoholfrei: 0,33 l`.",["`alkoholfrei` ist die erste Angabe hinter dem Doppelpunkt und trennt immer. „0,0“ nur mit Beleg.","Teil des Namens."],0],
+["D9","Untergruppen bei Getränken","„Aperitifs“ hat 0 GPs. Rund 25 Fehlablagen, etwa ein Crémant unter Heißgetränken.","",["Aperitifs streichen. Schaum-, Glüh- und Likörwein zu Wein, trinkfertiger Eistee zu Erfrischungsgetränken, Schorle zu Säften, Pflanzendrinks nach WG 14.","Aperitifs behalten und definieren."],0],
+["D10","TK und frisch bei Getränken","18 GPs sind TK oder frisch, im Namen ist das unsichtbar.","`Eiswürfel` (TK). `Grapefruitsaft` mit frisch gepresstem Saft und Tetra Pak zusammen.",["`TK` und `frisch` bleiben sichtbar und trennen. TK-Fruchtmix geht zu Obst.","Unterdrückt lassen."],0],
+["D11","Sirup: eine Heimat","Barsirupe derselben Hersteller liegen in vier Untergruppen.","`Grenadine-Sirup: 1 l / (Monin)` in 15.9, `Mandelsirup` in 10.7, `Zimtsirup` in 12.4.",["Alle Aroma- und Barsirupe nach 10.7, ohne Gebinde, Marke in der Klammer. 15.9 wird aufgelöst.","Alle nach 15.9, mit Gebinde und Füllmenge wie Getränke."],0],
+["D12","Saft, Nektar, Schorle","61 Saft-GPs; Nektar und Direktsaft, rot und weiß, klar und trüb liegen gemischt.","`Birnensaft` mit Nektar 50 % und Direktsaft. `Bananensaft` = Bananennektar.",["Der Name folgt der Verkehrsbezeichnung (Saft, Nektar, Schorle, Fruchtsaftgetränk). Direktsaft, naturtrüb und Farbe als Merkmal, wenn belegt.","Nur Saft gegen Nektar trennen.","Nichts trennen."],0],
+["D13","Kaffee","Röstgrad steht in 1 von 44 Namen. Die Darreichung ist uneinheitlich.","`Kaffee Espresso: trocken, Bohnen, ganze Bohne`. `Kaffee löslich / (Nescafe)` mit Classic und Gold.",["Pflicht wird die Darreichung: ganze Bohne, gemahlen, Pad, Kapsel, löslich. Röstgrad und Sorte nur, wenn belegt.","Röstgrad bleibt Pflicht (43 GPs auf die Prüfliste)."],0],
+["D14","Tee","25 GPs, nur 10 mit Angabe lose oder Beutel.","`Jasmintee: trocken` mit loser Ware und Beuteln.",["`lose` / `Beutel` trennt. Die Sorte steht im Namen, in der Klammer der Hersteller.","Beutelart ignorieren."],0],
+["O1","Essig: Zustandswort","Dreifacher Widerspruch im Regelwerk. 31 von 32 Essig-GPs haben keinen Zustand.","`Balsamicoessig: dunkel, flüssig`, `Rotweinessig: flüssig`, `Apfelessig`.",["Essig wie Öl ohne Zustandswort; „flüssig“ wird gestrichen.","Essig ist `konserviert`."],0],
+["O2","Öl: Güte","Nur 21 von 85 Öl-Artikeln nennen eine Güte. „mild“ und „hochwertig“ sind nicht messbar.","`Olivenöl: mild` enthält „OLIVENOEL NATIV EXTRA“. `Walnussöl` mit raffiniert und nativ gemischt.",["Bei Olivenöl ist die Güteklasse Pflicht, als `nativ extra`. Sonst `nativ` / `kaltgepresst`, `raffiniert`, `geröstet` nur mit Beleg. „mild“ und „hochwertig“ entfallen.","Ohne Angabe gilt bei Saatölen „raffiniert“.","Nicht trennen."],0],
+["O3","Frittieröl und Frittierfett","Flüssig, halbflüssig und fest liegen in einem GP.","`Frittierfett` mit halbflüssigem, festem und flüssigem Produkt.",["`Frittieröl`, `Frittierfett: halbflüssig`, `Frittierfett: fest` sind erlaubte Namen. Schmalz und feste Fette bekommen eine eigene Untergruppe.","Ein GP „Frittierfett“."],0],
+["O4","Aromatisierte Öle","Alle 13 GPs heißen `Xöl`; die Regel verlangt `Olivenöl: Knoblauch`.","`Knoblauchöl`, `Steinpilzöl`, `Olivenöl mit Zitrone`.",["Immer `Knoblauchöl`.","`Olivenöl: Knoblauch` nur, wenn das Basisöl belegt ist, sonst `Knoblauchöl`."],1],
+["O5","Essig: Säure und Balsamico","Säure steht in 16 von 53 Artikeln. Balsamico in drei Schreibweisen.","`Himbeeressig` mit 5 % und 2,5 % Säure. `Balsamico Essig: hell`.",["Säure ist kein Merkmal, außer bei Essenz. Feste Namen `Balsamico`, `Balsamico bianco`, `Balsamico Tradizionale`. Crema geht mit Marke nach WG 10.","Säure wird Pflicht."],0]
+]},
+{id:"gemuese-obst", t:"Gemüse, Obst, Kräuter", intro:"WG 01 mit 871, WG 02 mit 263, WG 03 mit 154 GPs.", q:[
+["P1","Konservierungsart: Schreibweisen","9 GPs tragen Angaben außerhalb der festen Liste.","`Borettaner Zwiebel: konserviert, in Balsamico`.",["Abbilden: in Balsamico → in Essig, in Saft → im eigenen Saft, süß-sauer → in Essig. Sauerkraut, Gewürzgurke und Mixed Pickles sind ausgenommen.","Die Liste um diese Wörter erweitern."],0],
+["P2","Kartoffel: Kochtyp und Sorte","29 von 54 Kartoffel-GPs tragen einen Kochtyp, 14 davon ohne Beleg. Fünf Schreibweisen.","`Kartoffel: Würfel 5 mm, frisch, vorwiegend festkochend` aus einem Artikel ohne Kochtyp.",["Kochtyp ist nur bei roher ganzer Ware Pflicht, sonst nur mit Beleg. Unbelegte Kochtypen kommen aus den Namen. Eine Sorte wird nur eigenes GP, wenn der Artikel sie nennt. `Kartoffel Drilling` ist feste Ware.","Kochtyp überall Pflicht; unbelegt auf die Prüfliste."],0],
+["P3","Zuschnittmaß bei Gemüse","353 Schnitt-GPs, 69 ohne Maß, rund 35 mit Spannen oder zwei Maßen.","`Möhre: Würfel, TK`, `Zucchini: Würfel 15x20 mm`, `Blumenkohl: röschen 15-35 mm`.",["Würfel mit einer Kantenlänge (`Würfel 10 mm`). Eine Lieferantenspanne wird übernommen. Ohne Maß ein eigenes GP. Röschen-Kaliber gilt als Maß.","Maß immer Pflicht."],0],
+["P4","Größenwörter","31 frische GPs tragen ein Größenwort, obwohl Kaliber laut Regel kein Merkmal ist.","`Mini-Möhre`, `Pak Choi mini`, `Möhre: frisch, dick`, `Gurke: frisch, krumm`.",["Mini und Baby sind eigene Ware, einheitlich `Mini-Möhre`. Dick, mittel, groß, krumm fallen weg.","Alles zusammenführen.","Alles behalten."],0],
+["P5","Fruchtpüree","52 GPs: 19 `Fruchtpüree Mango`, 25 `Mangopüree`. Nur 1 GP trägt den Fruchtanteil.","`Erdbeerpüree: 85 % Frucht, TK, gezuckert` und `Erdbeerpüree: TK` mit demselben Boiron-Artikel.",["Einheitlich `Mangopüree`. Fruchtanteil nur, wenn belegt. „ungezuckert“ ohne Prozent ist zulässig.","Fruchtanteil Pflicht (rund 40 GPs auf die Prüfliste)."],0],
+["P6","Trockenobst","Rund 32 GPs. Geschwefelt und ungeschwefelt liegen gemischt; Sulfit ist ein Allergen.","`Aprikose: getrocknet, trocken`.",["Nur der Zustand `trocken`. Geschwefelt/ungeschwefelt und gezuckert trennen, wenn belegt.","Schwefelung und Zucker bleiben am Artikel."],0],
+["P7","Reifegrad und Flugware","Rund 6 GPs.","`Banane: frisch, halbreif`, `Mango: frisch, Flugware`.",["Kein GP-Merkmal.","GP-Merkmal."],0],
+["P8","Kräuter: Bund, lose, Topf","„Bund“ wäre erlaubt, kein Kräuter-GP nutzt es. 8 GPs mischen Bund, Schale und Kiloware.","`Petersilie glatt: ganz, frisch` mit 10 Artikeln in allen Formen. `Thymian: im Topf, frisch`.",["Bund, lose und Schale sind ein GP. Topf und Tray (lebende Pflanze) sind ein eigenes GP `im Topf`.","Bund trennt."],0],
+["P9","Getrocknete Kräuter","29 liegen bei Kräutern, gemahlene und Lorbeer bei Gewürzen.","`Rosmarin: gerebelt, trocken` in WG 03, `Rosmarin: gemahlen, trocken` in WG 10.",["Alle getrockneten Kräuter nach 10.1; WG 03 nur frisch und TK. `gefriergetrocknet` trennt, wenn belegt.","Alle nach WG 03."],0],
+["P10","Kressen, Microgreens, Sprossen","Rund 45 GPs bei Kräutern, 5 bei Gemüse. Sechs Namensmuster, Handelsnamen als Name.","`Rettich-Microgreens` in 01.2, `Radieschen Microgreens` in 03.1. `Affilla-Kresse`.",["Alles nach 01.8 Sprossen und Keimlinge.","Kressen und Microgreens zu den Kräutern (03.1), Sprossen und Keimlinge nach 01.8. Name `Pflanze-Kresse` bzw. `Pflanze-Microgreens`."],1]
+]},
+{id:"trockenware", t:"Getreide, Teigwaren, Backwaren, Gewürze, Nüsse", intro:"WG 07, 08, 09, 10 und 12 mit zusammen 1.724 GPs.", q:[
+["T1","Reis: Was zählt als Sorte?","22 GPs. Verwendungstyp und Korntyp werden wie Sorten geführt.","`Risottoreis Arborio: trocken` enthält „Risotto Reis“ ohne Sorte.",["Sorte, Korntyp oder Verwendungstyp genügt (Basmati, Langkorn, Risotto). Botanische Sorte nur mit Beleg. `parboiled` und `Vollkorn` trennen.","Botanische Sorte ist Pflicht."],0],
+["T2","Mehl","12 Mehl-GPs liegen bei Getreide, in 12.1 Mehl nur zwei.","`Vollkornmehl: trocken` mit Roggen und Dinkel. `Mehl: trocken / (Bio)` ist Weizenvollkorn.",["Alle Mehle nach 12.1. Die Getreideart steht immer im Namen. Type oder `Vollkorn` ist nur bei Weizen, Dinkel und Roggen Pflicht.","Mehle bleiben bei Getreide; 12.1 wird gestrichen."],0],
+["T3","Hülsenfrüchte: Einzahl oder Mehrzahl","Bei Konserven 6-mal Mehrzahl, 6-mal Einzahl.","`Kichererbsen: konserviert`, `Weiße Bohne: konserviert`.",["Mehrzahl in jedem Zustand (Linsen, Kichererbsen, Kidneybohnen). Einzahl nur bei Frischgemüse.","Einzahl außer bei getrockneter Ware."],0],
+["T4","Gefüllte Pasta","58 GPs; die Füllung steht 51-mal im Namen. Dubletten durch die Reihenfolge der Füllung.","`Cannelloni mit Ricotta und Spinat: gefüllt, TK` / `Cannelloni: Ricotta, Spinat, TK` / `Cannelloni: Spinat, Ricotta, gefüllt, TK`.",["`Ravioli: Ricotta, Spinat, TK / (Hersteller)`, Füllung in der Reihenfolge des Artikels, „gefüllt“ entfällt. Eigene Untergruppe „Gefüllte Teigwaren“.","Die Füllung bleibt im Namen."],0],
+["T5","Pasta: Ei, Vollkorn, Formvarianten","7 Ei-GPs in drei Mustern. Fusilli unter vier Namen.","`Mienudel mit Ei`, `Ei-Penne`, `Vollkorn-Spaghetti` / `Vollkornspaghetti`, `Penne Rigate`.",["`mit Ei` ist Pflichtangabe (Allergen). Vollkorn bzw. Getreideart steht hinten. Rigate, Mezze und Stärke-Nummer sind kein Merkmal.","Die Vorsilben-Namen bleiben."],0],
+["T6","TK-Backwaren: Teigling, vorgebacken, fertig gebacken","343 TK-GPs; der Backgrad steht nur 5-mal ausgeschrieben, sonst in Kürzeln.","`Laugenbrezel: TK, 100 g pro Stück / (Fix und fertig)` aus „FF-Brezel“.",["`Teigling`, `vorgebacken`, `fertig gebacken` nur mit Beleg, dazu eine bestätigte Kürzelliste (FF, SG, BB). Verschiedene Backgrade werden nie zusammengeführt.","Backgrad ist Pflicht (rund 300 auf die Prüfliste).","Backgrad nie im GP."],0],
+["T7","Edna: Hersteller oder Händler?","89 der 124 Edna-GPs haben keine Klammer, 20 tragen die Linie `(Fix und fertig)`.","",["Hersteller: die Klammer heißt `(Edna)`.","Händler: keine Klammer."],0],
+["T8","Brot: Laibgewicht","109 Brote, 69 mit Gewicht. Geschnittene Laibe verlieren es. 19 „frische“ GPs hängen an TK-Artikeln.","`Dinkelvollkornbrot: frisch, 500 g pro Stück / (Puppe)` gegen `Dinkelvollkornbrot: geschnitten, frisch / (Puppe)`.",["Das Laibgewicht ist immer Stückgewicht, auch geschnitten. Ein TK-Hinweis im Artikel erzwingt den Zustand TK.","Gewicht nur bei Kleingebäck unter 400 g."],0],
+["T9","Gewürze, Salz, Nusspasten: neue Pflichtangaben","31 von 115 Gewürz-GPs ohne Mahlgrad. 20 Salz-GPs ohne feste Merkmale.","`Macis / Muskatblüte: trocken` mit ganzer und gemahlener Ware. `Zimt: gemahlen` mit Cassia und Ceylon.",["Jeweils Pflicht, wenn belegt: Gewürz mit Mahlgrad (ganz, gemahlen, geschrotet), Salz mit Art, Körnung und jodiert/unjodiert, Nusspaste mit Nussanteil.","Freiwillig lassen."],0],
+["T10","Nüsse: geröstet, gesalzen, gewürzt","13 geröstete oder gewürzte GPs, 5 mit Marke. Die Regel nennt geröstete Nüsse einmal als Rezepturware, einmal nicht.","`Erdnuss: geröstet, trocken, ungesalzen` gegen `Erdnuss: geröstet, gesalzen, trocken`.",["Nur geröstet bleibt ohne Marke. Gesalzen oder gewürzt ist Rezepturware mit Marke bei den Knabbereien (09.6).","Alle Nüsse ohne Marke."],0]
+]},
+{id:"basisrezepte", t:"Basisrezepte", intro:"Bestand heute: 56 Basisrezepte und 1 Gericht. Der Import des Kochbuchs 2026 bringt 1.334 Rezepte. Für einen automatischen Lauf reichen die Regeln noch nicht: Ein Name ohne Typ oder in Großbuchstaben geht heute durch alle Prüfungen.", q:[
+["R1","Kennzeichen für Zukauf","Das Regelwerk verlangt `(FF)` und `(HF, Basis)`. Der Code baut `(Zukauf)` und kennt FF/HF nicht. 7 Rezepte sind halbfertig, keines trägt einen Marker.","`Sauce: Hollandaise (FF, Konserve)` im Regelwerk.",["`(Zukauf)` für fertig Gekauftes; halbfertig steht nur im Feld, nicht im Namen. Das Regelwerk wird angepasst.","`(FF)` und `(HF, Basis)` wie im Regelwerk; der Code wird umgebaut.","`(Zukauf)` und zusätzlich `(HF)`."],0],
+["R2","Ab wann ist ein Rezept halbfertig?","„Wertgebende Zutat“ hat keine Schwelle. TK-Fruchtpüree ist laut Regelwerk Standard und würde jedes Rezept halbfertig machen.","`Chutney: Ananas (Curry)` mit 15 g Ingwerpaste auf 850 g.",["Nur wenn die Hauptkomponente oder etwa ein Viertel der Masse Fertigware ist. Ausnahmen: TK-Fruchtpüree, Senf, Tomatenmark.","Jede Fertigzutat zählt."],0],
+["R3","Fehlende Typen","Es fehlen Typen für gegartes Fleisch, Fisch, Gemüse-Komponenten, Füllungen, Gewürzmischungen, Kuchen, Pasta. `Fleisch` wird benutzt, steht aber nicht im Vokabular.","`Fleisch: Roastbeef (Weiderind)`, `Sous-Vide: Frikadellen`.",["Vokabular vor dem Import erweitern: Fleisch, Fisch, Geflügel, Gemüse, Füllung, Gewürzmischung, Buttermischung, Kuchen/Gebäck, Pasta, Topping. Unbekannter Typ → nicht umbenennen, Prüfliste.","Ein Sammeltyp `Komponente`.","Die Garmethode als Typ."],0],
+["R4","Eigenname, der selbst ein Typ ist","Das Vokabular führt Hollandaise, Beurre Blanc, Panna Cotta als Typ; die verbindlichen Beispiele schreiben sie als Bezeichnung.","`Sauce: Hollandaise`, `Schaumsauce: Beurre Blanc`, `Crème: Panna Cotta`.",["Immer Gattungstyp plus Eigenname (`Sauce: Hollandaise`). Die Eigennamen kommen aus dem Typ-Vokabular.","Der Eigenname ist der Typ (`Hollandaise: Klassisch`, `Risotto: Steinpilz`)."],0],
+["R5","Typwahl bei mehreren Möglichkeiten","„Präzisester Begriff“ ist kein Verfahren. Alle 11 Rezepte der Kategorie Frischkäse-Dip heißen `Aufstrich`.","`Pesto: Chimichurri`, `Pesto: Beef Jerky`, `Fond: Gurke` (kalt entsaftet).",["Jede Kategorie bekommt genau einen Typ. Für die Streitpaare (Fond/Brühe/Sud, Aufstrich/Dip, Püree/Creme, Dressing/Vinaigrette) gibt es eine Abgrenzung mit prüfbaren Merkmalen.","Die KI wählt; bei Unsicherheit Prüfliste."],0],
+["R6","Typ und Hauptgruppe widersprechen sich","Mindestens 4 von 56 Rezepten. Sechs Typen stehen in zwei Gruppen.","`Aufstrich: Bacon Jam` in der Kategorie Chutney.",["Der Typ führt, das Rezept wird umgehängt. Bei Typen in zwei Gruppen Prüfliste.","Die Hauptgruppe führt, der Name wird angepasst.","Nur ein Hinweis."],0],
+["R7","Wann sind zwei Rezepte dasselbe?","Die Regel hält Gleichnamige nur auseinander. Ein Kriterium zum Zusammenführen fehlt; der Code hat drei verschiedene Schlüssel.","`Fond: Gurke` / `Fond: Gurke (gebunden)`. `Aufstrich: Rucola` / `Pesto: Rucola`.",["Gleiche Kochbuch-Zeile oder gleicher Name mit gleichen Zutaten → Vorschlag zum Zusammenführen. Gleicher Name mit anderen Zutaten → Variante in Klammer. Der Zähler `(2)` entfällt.","Immer ein Zähler.","Nie automatisch, nur markieren."],0],
+["R8","Darf der Lauf Rezepte umbenennen?","Der Workflow verbietet Umbenennen ohne menschliche Anweisung. 5 Rezepte sind freigegeben.","",["Entwürfe und Importe automatisch. Freigegebene Rezepte nur als Vorschlagsliste für dich.","Alles automatisch, der alte Name wird gesichert.","Nur Vorschläge."],0],
+["R9","Klammern im Namen","13 Namen tragen eine Klammer, nur 2 passen ins Vokabular. `(hell)` und `(braun)` werden benutzt, sind aber nicht geregelt.","`Fond: Kalb (braun)`, `Fond: Gurke (gebunden)`, `Aufstrich: Forelle (Frischkäse, Kapern)`, `Sirup: Läuterzucker (30 °Bé)`.",["Klassen „Farbe“ (hell, dunkel, braun, klar) und „Bindung“ (gebunden) aufnehmen. Zutatenlisten und Kennwerte gehen in die Beschreibung. Feste Reihenfolge der Klammern.","Unbekannte Klammern bleiben stehen."],0],
+["R10","Klammer nur, wenn es ein Schwester-Rezept gibt?","Ob eine Klammer steht, hängt heute davon ab, was sonst im Bestand liegt. Beim Import ändert sich das.","`Püree: Petersilienwurzel (Grund)` ohne Schwester im Bestand.",["Versions-Marker aus der Quelle (Grund, Klassisch) bleiben immer. Geschmack und Diät nur mit Schwester; das freigegebene oder ältere Rezept bleibt ohne Klammer.","Streng nur mit Schwester; bei neuer Schwester werden beide umbenannt.","Immer."],0],
+["R11","Reihenfolge bei zwei Aromen","15 Namen haben zwei Aromen. „Dominantes zuerst“ ist nicht berechenbar.","`Aufstrich: Curry-Mango` mit 500 g Mango. `Relish: Pflaumen` / `Relish: Tomaten-Zwiebel`.",["Nach Mengenanteil, Gewürz an zweiter Stelle, Einzahl.","Reihenfolge der Quelle behalten."],0],
+["R12","Eigennamen, Stil und Herkunft","Die Regel schickt Herkunft „ins Feld“, ein solches Feld gibt es nicht. Der Originalname wird nur bei Gerichten gesichert.","`Sauce: Grüne Soße (Frankfurter Art)`, `FRIKADELLEN NACH OMAS ART`, `VR HAUSDRESSING`.",["Gepflegte Eigennamen-Liste. Regionaler Stil ist Teil des Eigennamens (`Sauce: Frankfurter Grüne Soße`). Person oder Haus kommt in ein Herkunftsfeld. Der Originalname wird immer als Suchname gesichert.","Die KI entscheidet; der Originalname wird gesichert."],0],
+["R13","Schreibregeln","Für Basisrezepte fehlen Regeln zu Umlauten, Großbuchstaben, Länge und Fremdwörtern.","`BIRNENSORBET`, `GRANITEE`, `WEISSWEIN`.",["Wie bei Grundprodukten: echte Umlaute, Großschreibung zurückbauen, Richtwert 60 Zeichen, Fremdwort nur als etablierter Eigenname.","Frei lassen."],0],
+["R14","Katalog-Kürzel und Altwörter","Verbote für `CC:`, `STF:`, `(BOX)` und Grammaturen gelten nur für Gerichte. Im Kochbuch stehen sie auch bei Basisrezepten.","`STANDARD MAYONNAISE`, `GRUNDREZEPT …`, nachgestelltes „FF“.",["Die Verbotsliste gilt auch für Basisrezepte. GRUNDREZEPT, BASIS, STANDARD werden zu `(Grund)`.","Fallweise auf die Prüfliste."],0],
+["R15","Zubereitete Zutaten in der Zutatenliste","Dieselbe Zutat wird verschieden behandelt.","„Eingelegte Senfkörner“: einmal auf `Senfsaat: trocken` gelegt, einmal offen. `Ei, hartgekocht` als GP.",["Eigene Zubereitung mit mehreren Zutaten → Unterrezept. Einfacher Garschritt → Rohware mit Notiz. Fertigware nur bei ausdrücklicher Vorgabe.","Immer die Rohware.","Fertig-GP, wenn es eines gibt."],0],
+["R16","Standard-Zutaten","Die Tabelle ist veraltet: IDs passen nicht, 6 Einträge offen. Salz läuft auf zwei GPs, Olivenöl auf `mild`, das die Regel nicht kennt. Für Essig und neutrales Öl fehlt ein Standard.","Honig: Dossier sagt Blütenhonig, die Regel im System Imkerhonig.",["Du legst je Standardzutat genau ein GP fest. Ich lege dir die Liste vor (Salz, Zucker, Milch, Sahne, Butter, Olivenöl, neutrales Öl, Essig, Honig, Petersilie …).","Dem Matcher überlassen."],0],
+["R17","Abschnitte und Kochmedien","Ein Kriterium, wann ein Abschnitt Unterrezept wird, fehlt. Für Frittieröl oder Confit-Öl gibt es keine Regel.","`Confit: Thunfisch` mit 150 ml Öl am Fisch und 1.350 ml Kochmedium.",["Ein Abschnitt wird Unterrezept, wenn er im Kochbuch einen eigenen Namen hat oder in zwei Rezepten vorkommt. Kochmedien bekommen eine eigene Zeilenart.","Jeder Abschnitt ab 2 Zutaten.","Nie automatisch."],0],
+["R18","Derivat-Regeln stehen doppelt","Basisrezepte §11 wiederholt die GP-Regel und widerspricht ihrer neuen Fassung (Preis, Saft, Anlage).","Dossier `Zeste`, Bestand `Abrieb`. Saft und Abrieb derselben Limette je in Stück.",["Die GP-Regel ist die Quelle; die Basisrezept-Fassung wird auf Erkennung und Verweis gekürzt. Derivate in g/ml, die Frucht zählt einmal.","Beide Fassungen pflegen."],0],
+["R19","Süß/würzig und vegan im Namen","53 von 56 Rezepten sind herzhaft, auch Kompott und Konfitüre. Pesto gilt als pflanzlich, enthält aber Käse.","`Kompott: Dattel` (herzhaft), `Pesto: Beef Jerky`.",["Je Typ eine Standard-Richtung; der Marker steht bei Abweichung. Alle Typen werden als tierisch, pflanzlich oder gemischt eingeordnet.","Marker nur mit Schwester-Rezept."],0],
+["R20","Reihenfolge der Zutaten bei kalten Zubereitungen","Die 8 Stufen beschreiben warmes Kochen; 27 von 56 Rezepten sind kalt gerührt.","",["Reihenfolge des ersten Einsatzes in den Arbeitsschritten; ohne Schritte bleibt die Quelle. Freigegebene Rezepte werden nicht umsortiert.","Eigene Kalt-Reihenfolge (Hauptmasse, Aromaten, Flüssigkeit, Würze).","Nie umsortieren."],0]
+]}
+];
+
+const KEYS = ["A","B","C","D"];
+const LS = "regelwerk-entscheide-v1";
+let ans = {};            // {G1:{w:"A", n:"Text"}}
+let dirty = false, saving = false, docRef = null, remoteSeen = false, saveTimer = null, loadTimer = null;
+const $ = (id) => document.getElementById(id);
+const stateEl = $("state");
+
+function rich(parent, text){
+  const parts = String(text).split("`");
+  parts.forEach((p, i) => {
+    if (!p) return;
+    if (i % 2){ const c = document.createElement("code"); c.textContent = p; parent.appendChild(c); }
+    else parent.appendChild(document.createTextNode(p));
+  });
+}
+function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) rich(e, text); return e; }
+const total = S.reduce((n, s) => n + s.q.length, 0);
+
+function build(){
+  const main = $("main"), chips = $("chips");
+  S.forEach(sec => {
+    const a = document.createElement("a"); a.href = "#" + sec.id; a.dataset.sec = sec.id;
+    a.append(document.createTextNode(sec.t.split(",")[0].split(" für ")[0] + " "), el("b", null, "0/" + sec.q.length));
+    chips.appendChild(a);
+    const s = el("section", "sec"); s.id = sec.id;
+    const head = el("div", "sec-head"); head.appendChild(el("h2", null, sec.t));
+    const b = el("button", null, "Empfehlungen für offene Fragen übernehmen"); b.type = "button";
+    b.addEventListener("click", () => { sec.q.forEach(q => { if (!(ans[q[0]] && ans[q[0]].w)) setChoice(q[0], KEYS[q[5]], false); }); refresh(); queueSave(); });
+    head.appendChild(b); s.appendChild(head);
+    s.appendChild(el("p", "sec-intro", sec.intro));
+    const cards = el("div", "cards");
+    sec.q.forEach(q => {
+      const [id, title, befund, bsp, opts, rec] = q;
+      const c = el("article", "q"); c.id = "q_" + id;
+      const h = el("div", "q-head"); h.append(el("span", "qid", id), el("h3", null, title)); c.appendChild(h);
+      c.appendChild(el("p", null, befund));
+      if (bsp){ const p = el("p", "ex"); rich(p, "Beispiel: " + bsp); c.appendChild(p); }
+      const og = el("div", "opts"); og.setAttribute("role", "radiogroup"); og.setAttribute("aria-label", title);
+      opts.forEach((o, i) => {
+        const l = el("label", "opt"); const r = document.createElement("input");
+        r.type = "radio"; r.name = "r_" + id; r.id = "r_" + id + "_" + i; r.value = KEYS[i];
+        r.addEventListener("change", () => { setChoice(id, KEYS[i], true); refresh(); queueSave(); });
+        const sp = document.createElement("span"); sp.appendChild(el("span", "k", KEYS[i])); rich(sp, o);
+        if (i === rec) sp.appendChild(el("span", "tag", "Empfehlung"));
+        l.append(r, sp); og.appendChild(l);
+      });
+      c.appendChild(og);
+      const d = el("details", "note"); d.appendChild(el("summary", null, "Anmerkung oder eigene Regel"));
+      const ta = document.createElement("textarea"); ta.id = "n_" + id; ta.setAttribute("aria-label", "Anmerkung zu " + id);
+      ta.addEventListener("input", () => { const t = ta.value.trim(); ans[id] = Object.assign({}, ans[id], { n: t }); if (!t) delete ans[id].n; markDone(id); count(); queueSave(1200); });
+      d.appendChild(ta); c.appendChild(d);
+      cards.appendChild(c);
+    });
+    s.appendChild(cards); main.appendChild(s);
+  });
+}
+function setChoice(id, w){ ans[id] = Object.assign({}, ans[id], { w }); }
+function isDone(id){ const a = ans[id]; return !!(a && (a.w || a.n)); }
+function markDone(id){ const c = $("q_" + id); if (c) c.classList.toggle("done", isDone(id)); }
+function refresh(){
+  S.forEach(sec => sec.q.forEach(q => {
+    const id = q[0], a = ans[id] || {};
+    q[4].forEach((_, i) => { const r = $("r_" + id + "_" + i); const on = a.w === KEYS[i]; r.checked = on; r.parentElement.classList.toggle("sel", on); });
+    const ta = $("n_" + id);
+    if (document.activeElement !== ta){ ta.value = a.n || ""; if (a.n) ta.parentElement.open = true; }
+    markDone(id);
+  }));
+  count();
+}
+function count(){
+  let n = 0;
+  S.forEach(sec => { let k = 0; sec.q.forEach(q => { if (isDone(q[0])) k++; }); n += k;
+    const b = document.querySelector('#chips a[data-sec="' + sec.id + '"] b'); if (b) b.textContent = k + "/" + sec.q.length; });
+  $("count").textContent = n + " von " + total + " entschieden";
+  $("meter").style.width = (100 * n / total) + "%";
+  $("outtext").textContent = asText();
+  try { localStorage.setItem(LS, JSON.stringify(ans)); } catch (e) {}
+}
+function asText(){
+  const lines = [];
+  S.forEach(sec => sec.q.forEach(q => { const a = ans[q[0]]; if (a && (a.w || a.n)) lines.push(q[0] + ": " + (a.w || "–") + (a.n ? " | " + a.n : "")); }));
+  return lines.length ? lines.join("\n") : "Noch keine Antworten.";
+}
+function setState(t, warn){ stateEl.textContent = t; stateEl.classList.toggle("warn", !!warn); }
+function queueSave(ms){
+  dirty = true;
+  if (!docRef){ setState("Nur auf diesem Gerät gespeichert. Bitte unten kopieren und im Chat einfügen.", true); return; }
+  setState("Speichert …");
+  clearTimeout(saveTimer); saveTimer = setTimeout(flush, ms || 500);
+}
+async function flush(){
+  if (!docRef || saving || !dirty) return;
+  saving = true; dirty = false;
+  try {
+    await docRef.set({ a: JSON.parse(JSON.stringify(ans)), stand: new Date().toISOString() });
+    if (!dirty) setState("Gespeichert");
+  } catch (e) {
+    dirty = true;
+    setState("Speichern ging nicht. Bitte unten kopieren und im Chat einfügen.", true);
+    saving = false; return;
+  }
+  saving = false;
+  if (dirty) flush();
+}
+async function start(){
+  build();
+  try { const raw = localStorage.getItem(LS); if (raw) ans = JSON.parse(raw) || {}; } catch (e) {}
+  refresh();
+  $("onlyopen").addEventListener("change", e => document.body.classList.toggle("only-open", e.target.checked));
+  $("copy").addEventListener("click", async () => {
+    const t = asText();
+    try { await navigator.clipboard.writeText(t); $("copy").textContent = "Kopiert"; }
+    catch (e) { const r = document.createRange(); r.selectNodeContents($("outtext")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $("copy").textContent = "Text ist markiert"; }
+    setTimeout(() => { $("copy").textContent = "Antworten kopieren"; }, 2500);
+  });
+  let db = null;
+  try { db = window.claude && window.claude.use ? await window.claude.use("db") : null; } catch (e) { db = null; }
+  if (!db){ setState("Speichern ist hier nicht verfügbar. Antworten bleiben auf diesem Gerät; bitte unten kopieren.", true); return; }
+  docRef = db.doc("entscheide/dominique");
+  loadTimer = setTimeout(() => { if (!remoteSeen) setState("Gespeicherte Antworten sind noch nicht erreichbar.", true); }, 10000);
+  docRef.onSnapshot(snap => {
+    if (snap.metadata && snap.metadata.hasPendingWrites) return;
+    if (!snap.metadata || !snap.metadata.fromCache){ remoteSeen = true; clearTimeout(loadTimer); }
+    if (dirty || saving) return;
+    const d = snap.exists ? snap.data() : null;
+    if (d && d.a){ ans = JSON.parse(JSON.stringify(d.a)); refresh(); setState("Gespeichert"); }
+    else if (Object.keys(ans).length){ queueSave(); }
+    else setState("Bereit. Antworten werden automatisch gespeichert.");
+  }, () => { clearTimeout(loadTimer); docRef = null; setState("Speichern ist nicht verfügbar. Bitte unten kopieren und im Chat einfügen.", true); });
+}
+if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start); else start();
+</script>

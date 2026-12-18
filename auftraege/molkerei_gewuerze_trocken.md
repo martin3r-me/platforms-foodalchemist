@@ -1,0 +1,23 @@
+Lies zuerst vollständig die Datei
+/Users/dbeutin/Library/Application Support/Claude/scratch-workspaces/88d5905c-4e39-4698-8faa-f3cd86edaba7/cf12cf4b-600c-488f-b5b6-ae9f8897155b/scratch-2026-11-12-7ee13a/lueckenauftrag.md
+und befolge sie genau (sie verweist auf weitere Dateien im selben Ordner). Hier steht nur dein Themenblock.
+
+THEMENBLOCK „Molkerei, Ersatzprodukte, Gewürze, Trockenprodukte“. Lücken-Abschnitte: „WG 06 Molkerei & Eier“, „WG 10 Gewürze/Würzmittel/Saucen“, „WG 12 Trockenprodukte“, „WG 14 Vegane Ersatzprodukte“, dazu aus „GPs ohne WG“ die Punkte Würzpasten, Fischpaste, Pektin-Sorte.
+
+Deine Slugs (nur diese ändern; neue `-teil-N` dazu sind erlaubt):
+regelwerk-gp-825-kaese, regelwerk-gp-826-milch-sahne-butter-eier, regelwerk-gp-826-milch-sahne-butter-eier-teil-2, regelwerk-gp-827-ersatzprodukte, regelwerk-gp-836-backwaren-gewuerze-nuesse (nur Gewürze, Salz, Nusspaste, Nüsse; den Backwaren-Teil nicht ändern), regelwerk-gp-815-816-fisch-molkerei-v380 (NUR der Molkerei-Teil; der Fisch-Teil gehört einem anderen Helfer – Datei unmittelbar vor deinem PUT neu aus dem Wissensmodul lesen und nur deinen Teil ändern), regelwerk-gp-19-23-beispiele-warengruppen-06-11-v380 (NUR Blöcke WG 06 und 10, gleiche Vorsicht), regelwerk-gp-19-33-beispiele-warengruppen-12-15-v380 (nur Block WG 12), regelwerk-gp-19-43-beispiele-warengruppen-14-15-v380 (nur Block WG 14).
+Für Würzmittel/Würzpasten/Gewürzmischungen (WG 10) lege ein neues Dossier an: regelwerk-gp-837-gewuerze-wuerzmittel (das bestehende regelwerk-gp-832-… gehört einem anderen Helfer; verweise darauf).
+
+Hinweise:
+- Fehlende Angabe (Register N-G2): Käse ohne Fettwert hängt am einzigen GP derselben Sorte und Form mit belegtem Fett; mehrere Varianten → „offen“ + Prüfliste. Fett bei Käse ist also keine Pflicht zum Abspalten. „mind. N %“ = N %. Fettbezug: `Fett i. Tr.` nur, wenn der Artikel so angibt; absoluter Gehalt als `N % Fett`.
+- Käseform: „ca. x kg“ oder „1 Stück“ am Artikel zählt als Beleg für `am Stück`. Für Ware ohne sinnvolle Form (Ricotta, Mascarpone, Frischkäse, Schmelzkäse) entfällt die Formpflicht. Formliste fachlich sauber ergänzen.
+- Molkerei-Zubereitung gegen Ware mit Geschmack: Entscheid M6 (alle Molkerei-Zubereitungen mit Marke) und §6.6 gelten zusammen: `Frischkäse: Kräuter, frisch / (Marke)`, `Joghurt: Vanille, frisch / (Marke)`, `Butter: Kräuter, frisch / (Marke)`. Das Beispiel `Käse: Chili, Scheiben …` ohne Marke in regelwerk-gp-66-… ist ein Fall für wuensche/sonstiges.md.
+- Buttersorte nicht belegt: kein üblicher Wert → Regel fehlende Angabe; „Milchsäurekonzentrat“ in den Zutaten belegt `mildgesäuert`, „Kulturen“ belegt `Sauerrahm` – nur übernehmen, wenn du fachlich sicher bist, sonst Prüfliste.
+- Reifestufen, Namenslisten Molkerei (Quark/Topfen, Hüttenkäse/Körniger Frischkäse, Saure Sahne/Sauerrahm …), Merkmale ohne Wortliste: Startlisten bzw. Wunschdateien. Margarine: Marke ja/nein und Butter-Alternative gegen Margarine → Frage an Dominique, wenn nicht ableitbar.
+- WG 14: Bratlinge ohne Fleischimitat → WG 13 mit `(Vegan)`; Imitate, auch paniert → WG 14 mit Marke. Liste der X in `X-Alternative` als Startliste erweitern. `(Vegan)` braucht einen Beleg am Artikel oder Produktpass; die Marke allein ist kein Beleg. Pflichtangaben der Vorbild-Ware (Fett, Form) gelten bei Alternativen nur, wenn belegt.
+- Gewürze: Mahlgrad aus dem Warenwort ist ein Beleg (Körner, Saat, Blatt, Schote, Stange, Fäden = `ganz`; „-pulver“, „gemahlen“, edelsüß bei Paprika = `gemahlen`). `Granulat`, `Flocken` als weitere Formen. Gewürzmischungen und Gewürzsalze: Schema und Marke nach Entscheid (Würzmischungen = Rezepturware mit Marke); Currypulver ist eine Gewürzmischung.
+- Pasten aus einer Hauptzutat (Ingwerpaste, Knoblauchpaste): Rezepturware mit Marke, wenn weitere Zutaten laut Zutatenliste (Öl, Salz, Säure) drin sind – das ist die Regel für Würzpasten in 832; reines Püree ohne Zusätze bleibt ohne Marke. Sauber formulieren.
+- Gleicher Name, andere Allergene: bleiben getrennte GPs; trennendes Merkmal ist bei Rezepturware die Marke; fehlt sie, `marke_offen` + Prüfliste.
+- Kochgetränke: vol-% nur, wenn belegt; fehlt er, gilt die Regel fehlende Angabe (ein belegtes GP → dazu). Das steht in regelwerk-gp-828/829 (anderer Helfer): Wunsch in wuensche/sonstiges.md.
+- Heimat-Fragen (Pulver, Aromen, Zusatzstoffe, Kakaopulver: Backkakao ist Backzutat in WG 12, Trinkkakao ist Getränk in WG 15; Konfitüre: eindeutige Heimat vorschlagen; Zuckersirup 10.6 gegen Barsirup 10.7; Sesam) → begründet in wuensche/heimat.md.
+- Nüsse: Wortliste (mit Schale, Bruch, Hälften, gesplittert, Blättchen, Grieß) als Wunsch; Nussmischung nach Mischungs-Schema mit Marke, Bestandteile im Plural.

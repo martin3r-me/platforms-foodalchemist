@@ -1,0 +1,18 @@
+Lies zuerst vollständig die Datei
+/Users/dbeutin/Library/Application Support/Claude/scratch-workspaces/88d5905c-4e39-4698-8faa-f3cd86edaba7/cf12cf4b-600c-488f-b5b6-ae9f8897155b/scratch-2026-11-12-7ee13a/lueckenauftrag.md
+und befolge sie genau (sie verweist auf weitere Dateien im selben Ordner). Hier steht nur dein Themenblock.
+
+THEMENBLOCK „Fleisch und Fisch“. Lücken-Abschnitte: „WG 04 Fleisch“, „WG 05 Fisch & Meeresfrüchte“, dazu aus „WG 13 Teil a“ der Widerspruch gegarte geformte Ware und Punkt 4, aus „WG 13 Teil b“ Punkt 6 (Pasteten, Terrinen, Sülzen, Rillettes), aus „GPs ohne WG“ Jerky und das Namenspaar Hähnchen/Hühner.
+
+Deine Slugs (nur diese ändern; neue `-teil-N` dazu sind erlaubt):
+regelwerk-gp-821-wurst-schinken-zustand, regelwerk-gp-822-fleisch-teilstueck-namen, regelwerk-gp-823-fleisch-zuschnitt-herkunft-gewicht, regelwerk-gp-823-fleisch-zuschnitt-herkunft-gewicht-teil-2, regelwerk-gp-824-fisch-detail, regelwerk-gp-813-814-fleisch-wurst-herkunft-dry-aged-v380, regelwerk-gp-815-816-fisch-molkerei-v380 (nur der Fisch-Teil), regelwerk-gp-19-13-beispiele-warengruppen-01-05-v380 (nur Block 04), regelwerk-gp-19-13-beispiele-warengruppen-01-05-v380-teil-2.
+
+Hinweise:
+- Gewichtsregel (Register N-G1) in 823 Regel zum Gewicht, 824 Regel 5 und allen Beispielen umsetzen: Stücke unter 1 kg trennen (Wolfsbarschfilet 80-120 g, Dorade 400-600 g), ab 1 kg nicht (Lachsseite, Rinderhüfte, Hähnchen ganz). Kaliber bei Garnelen und Schalentieren trennt; Kaliber-Schreibweise für Jakobsmuschel, Kaisergranat, Austern (`Nr. 3`) analog zu Garnelen regeln. Offenes Mindestgewicht: `ab 800 g pro Stück` (nur unter 1 kg).
+- Steaks: eigener Steak-Name mit Stückgewicht (`Rumpsteak`, `Rinderfiletsteak`, `Hüftsteak`); Liste der Steak-Namen als Startliste in 822.
+- Geformte/gefüllte Ware: roh → WG 04 ohne Marke; fertig gegart → WG 13 mit Marke (Verweis auf regelwerk-gp-51-…). Gegart + gewürzt/mariniert (Gyros gegart, Pulled Pork, Sous-vide-Ribs): das ist gegarte Rezepturware → WG 13 mit Marke; natur gegarte Einzelzutat bleibt in WG 04.
+- Tierart: Sortennamen mit eigener Identität (Merguez, Kebab, Chorizo) brauchen keine Tierart-Vorsilbe; die Regel „Wurst ohne Tierart = Schwein“ gilt nur für Gattungsnamen wie Bratwurst. Mischungen zweier Tierarten: beide Tierarten als erste Angabe hinter dem Doppelpunkt, nach Anteil.
+- Zustandstabelle 821 und die Liste gebrüht/roh fachlich sauber als Startliste erweitern (Schinken-, Speck-, Rohwurst-Sorten). Unsicheres → Prüfliste.
+- Zuschnittmaß-Pflicht gilt nur für Fleisch-Zuschnitt (Gulasch, Geschnetzeltes, Würfel, Streifen), nicht für Wurst- und Schinkenstreifen oder -würfel (dort Maß nur, wenn belegt).
+- Fisch: Trimm (ohne Bauchlappen, geschuppt, ausgenommen) bleibt am Artikel; Unterschiede, die die Ware ändern (mit/ohne Kopf, mit/ohne Schale, easy peel, mit/ohne Rogen, Butterfly, Loin/Rückenfilet), sind Merkmal, wenn belegt. Deutscher Fachname führt (`Kabeljaurückenfilet`, Loin als Synonym). Kaltwassergarnelen/Nordseekrabben: üblicher Wert `gekocht` (Wunschdatei startliste_91). Konserven aller Art in 05.3. Kaviar/Rogen: Zustand nach Lagerung, keine Pflicht zur Konservierungsart.
+- Leitnamen-Paare (Rib Eye/Entrecôte, Flanksteak/Bavette, Pute/Truthahn, Osso Buco/Beinscheibe, Rinderhüfte/Steakhüfte, Sardelle/Anchovis, Hamachi …): nach dem Grundsatz „deutscher Fachname führt, außer bei eingeführten Fremdnamen ohne deutsches Gegenstück“ als Startliste in 822 bzw. 824 und in wuensche/namensliste.md. Wo zwei gleich übliche Fremdnamen konkurrieren (Rib Eye/Entrecôte), als Frage an Dominique.
