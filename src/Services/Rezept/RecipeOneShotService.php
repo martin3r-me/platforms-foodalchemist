@@ -285,15 +285,21 @@ class RecipeOneShotService
      *
      * @return array<string, array{status: string, fehler?: string}>
      */
+    /** Glieder, deren Prompt die Zubereitung (Schritte) liest. */
+    public const LESEN_ZUBEREITUNG = ['equipment', 'posten', 'eignung', 'sensorik'];
+
     private function coverageGlieder(Team $team, FoodAlchemistRecipe $recipe, ?callable $shouldStop = null, bool $refresh = false): array
     {
         $out = [];
+        // Schritte VOR Equipment, Posten, Eignung und Sensorik: diese vier lesen die Zubereitung (Portal-Testlauf 18.12.2026, Rezept 136).
+        // Kamen sie vorher, fragte der externe Weg sie zweimal — einmal mit der alten Zubereitung und nach dem Schreiben der Schritte
+        // mit der neuen (anderer Fingerabdruck, neue Aufträge; rund 20 % mehr Aufträge je Rezept). Die Schritte selbst lesen keins davon.
         $glieder = [
             'fertigung' => fn () => $this->fertigungsGlied($recipe),
             'eigenschaften' => fn () => $this->eigenschaftenGlied($recipe->fresh() ?? $recipe, $refresh),
+            'steps' => fn () => $this->stepGlied($recipe->fresh() ?? $recipe),
             'equipment' => fn () => $this->equipmentGlied($team, $recipe->fresh() ?? $recipe),
             'posten' => fn () => $this->postenGlied($team, $recipe->fresh() ?? $recipe),
-            'steps' => fn () => $this->stepGlied($recipe->fresh() ?? $recipe),
             // Spec 60: Aromenprofil deterministisch aus den Zutaten (ersetzt KI-Anker + Pairing-Chips).
             'aromaprofil' => fn () => $this->aromaprofilGlied($recipe->fresh() ?? $recipe),
             'eignung' => fn () => $this->eignungsGlied($team, $recipe->fresh() ?? $recipe),
@@ -303,6 +309,13 @@ class RecipeOneShotService
             if ($shouldStop !== null && $shouldStop()) {
                 $out[$name] = ['status' => 'abgebrochen'];
                 break;
+            }
+            // Externer Weg: solange die Schritte auf ihre Antwort warten, die Glieder, die die Zubereitung lesen, noch nicht fragen —
+            // der Lauf startet nach der Antwort neu und fragt sie dann einmal, mit der fertigen Zubereitung.
+            if (in_array($name, self::LESEN_ZUBEREITUNG, true) && ($out['steps']['status'] ?? null) === 'wartet_auf_ki') {
+                $out[$name] = ['status' => 'wartet_auf_schritte'];
+
+                continue;
             }
             $out[$name] = $glied();
         }
@@ -681,6 +694,8 @@ class RecipeOneShotService
             ]);
 
             return ['status' => $bestehend > 0 ? 'aktualisiert' : 'erstellt', 'n_steps' => count($steps)];
+        } catch (\Platform\FoodAlchemist\Exceptions\KiAuftragAusstehendException) {
+            return ['status' => 'wartet_auf_ki', 'n_steps' => $bestehend];   // externer Weg: Auftrag liegt, der Lauf startet nach der Antwort neu
         } catch (\Throwable $e) {
             return ['status' => 'fehler', 'n_steps' => 0, 'fehler' => mb_strimwidth($e->getMessage(), 0, 300)];
         }

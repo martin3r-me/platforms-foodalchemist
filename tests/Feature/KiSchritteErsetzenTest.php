@@ -95,6 +95,34 @@ it('externer Weg: recipes.ENRICH + Antwort ersetzt die Produktions-Schritte, Anr
     }
 });
 
+it('externer Weg: Equipment, Posten, Eignung und Sensorik werden erst nach den Schritten gefragt — jede Frage einmal (Portal-Test 18.12.2026)', function () {
+    $wirft = new class extends FakeAiProvider
+    {
+        public function chat(array $messages, array $options = []): array
+        {
+            throw new \RuntimeException('Plattform-Provider darf im externen Weg nicht gerufen werden');
+        }
+    };
+    app()->instance(LLMProviderContract::class, $wirft);
+    \Platform\FoodAlchemist\Models\FoodAlchemistProductionStation::create(['team_id' => $this->rootTeam->id, 'name' => 'Gardemanger', 'slug' => 'gardemanger', 'is_inactive' => false]);
+    $haengen = ['recipe.equipment', 'recipe.posten', 'recipe.sektor', 'recipe.level', 'recipe.sensorik'];
+
+    $res = $this->registry->get('foodalchemist.recipes.ENRICH')->execute(['recipe_id' => $this->recipe->id, 'complete_coverage' => true], $this->mcp);
+    expect($res->success)->toBeTrue($res->error ?? '');
+    $ersteRunde = DB::table('foodalchemist_ki_auftraege')->pluck('feature')->all();
+    expect($ersteRunde)->toContain('recipe.steps')
+        ->and(array_values(array_intersect($ersteRunde, $haengen)))->toBe([], 'vor den Schritten gefragt: '.implode(', ', array_intersect($ersteRunde, $haengen)));
+
+    ($this->beantworteAlle)();
+
+    $jeFeature = DB::table('foodalchemist_ki_auftraege')->selectRaw('feature, count(*) as n')->groupBy('feature')->pluck('n', 'feature')->all();
+    expect(array_intersect_key($jeFeature, array_flip($haengen)))->not->toBeEmpty();
+    foreach ($haengen as $f) {
+        expect((int) ($jeFeature[$f] ?? 0))->toBeLessThanOrEqual(1, "{$f} doppelt gefragt");
+    }
+    expect(($this->texte)('produktion'))->toBe(['1 Neu eins.', '2 Neu zwei.', '3 Neu drei.']);
+});
+
 it('Plattformweg: die Anreicherung (One-Shot) ersetzt die Produktions-Schritte, Anrichten bleibt, Prompt zeigt den Bestand der Ebene', function () {
     // Plattform-Provider: recipe.steps bekommt drei neue Schritte (Erkennung an der Kontext-Form), sonst Kontext-Echo
     $provider = new class extends FakeAiProvider
