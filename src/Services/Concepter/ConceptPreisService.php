@@ -120,6 +120,14 @@ class ConceptPreisService
                 continue;
             }
             $z = $this->zeile($slot, $concept, $team, $outlet, $tiefe);
+            // Übergabe A2.4 (18.12.2026): eine optionale Position (is_pflicht=false) ist ein Zusatz, kein Teil des Grundpreises —
+            // sie zählte in die Auto-Summe (Lunchbuffets 25,90 statt 21,90 €). Sie bleibt sichtbar, mit eigenem Preis, aber außerhalb der Summe;
+            // eine optionale Position ohne Preis macht den Konzeptpreis auch nicht unvollständig.
+            if ($slot->is_pflicht === false) {
+                $zeilen[] = $z['zeile'] + ['optional' => true];
+
+                continue;
+            }
             $ep = $slot->embedded_concept_id !== null ? $slot->embeddedConcept : null;
             $vkLuecke = $vkLuecke || ($ep !== null && ! $ep->ist_fassung && $ep->price_incomplete === true);
             $zeilen[] = $z['zeile'];

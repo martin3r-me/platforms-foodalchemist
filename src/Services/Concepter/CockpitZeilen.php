@@ -60,6 +60,12 @@ final class CockpitZeilen
                 $r['hat_leer'] = true;
                 $zeile = $basis + ['type' => 'leer', 'label' => $slot->title ?? '(leer)', 'price' => null, 'ek' => null, 'ek_fehlt' => false, 'vk_fehlt' => false, 'stale' => false];
             }
+            // Übergabe A2.4 (18.12.2026): eine optionale Position ist ein Zusatz — sichtbar mit Preis, aber nicht in Summe und Lücken.
+            if ($slot->is_pflicht === false) {
+                unset($zeile['_vk_roh'], $zeile['_ek_roh']);
+                $r['zeilen'][] = $zeile + ['optional' => true];
+                continue;
+            }
             $r['hat_vk_luecke'] = $r['hat_vk_luecke'] || $zeile['vk_fehlt'] || ($zeile['vk_unvollstaendig'] ?? false);
             $r['vk'] += (float) ($zeile['_vk_roh'] ?? $zeile['price'] ?? 0);   // ungerundet summieren wie bisher
             $r['ek'] += (float) ($zeile['_ek_roh'] ?? $zeile['ek'] ?? 0);

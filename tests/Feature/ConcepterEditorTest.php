@@ -331,6 +331,24 @@ it('Reinspringen: paketOeffnen öffnet das Paket und merkt den Rückweg ins Conc
         ->assertSet('rueckSprungConceptId', $this->concept->id);
 });
 
+it('Übergabe A2.4: optionale Positionen zählen nicht in die Auto-Summe, bleiben aber mit Preis sichtbar', function () {
+    \Platform\FoodAlchemist\Models\FoodAlchemistVocabEinheit::create([
+        'team_id' => $this->rootTeam->id, 'slug' => 'portion', 'display_de' => 'Portion', 'dimension' => 'count',
+    ]);
+    $comp = Livewire::test(Editor::class)->call('oeffnen', 'concepts', $this->concept->id);
+    $comp->call('positionEinfuegen', 'gericht', $this->green->id);   // green: vk_netto 2.00
+    $comp->call('positionEinfuegen', 'gericht', $this->green->id);
+    $optional = $this->concept->slots()->orderBy('position')->get()->last();
+    $optional->forceFill(['is_pflicht' => false])->save();
+
+    $cockpit = app(ConceptService::class)->preisCockpit($this->concept->fresh());
+    $zeilen = collect($cockpit['zeilen'] ?? $cockpit['positionen'] ?? []);
+
+    expect((float) $cockpit['summe_pro_person'])->toBe(2.0)                 // vorher 4,00: der optionale Zusatz zählte mit
+        ->and((float) $cockpit['price_per_person'])->toBe(2.0)
+        ->and($zeilen->where('optional', true)->count())->toBe(1);
+});
+
 it('Concept-VK: auto = Summe der Positionen, manuell überschreibt sie (EK bleibt aus Positionen)', function () {
     \Platform\FoodAlchemist\Models\FoodAlchemistVocabEinheit::create([
         'team_id' => $this->rootTeam->id, 'slug' => 'portion', 'display_de' => 'Portion', 'dimension' => 'count',
