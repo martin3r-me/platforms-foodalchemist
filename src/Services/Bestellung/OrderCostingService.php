@@ -24,7 +24,7 @@ class OrderCostingService
     public function costConcept(Team $team, FoodAlchemistConcept $concept, int $pax, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null): array
     {
         $pax = max(0, $pax);
-        $sheet = $this->planning->produktionsblatt($team, ['concept_id' => $concept->id, 'persons' => max(1, $pax)]);
+        $sheet = $this->planning->produktionsblatt($team, ['concept_id' => $concept->id, 'persons' => max(1, $pax), 'ohne_optionale' => true]);
         $recipeIds = collect($sheet['rezepte'])->pluck('recipe_id')->map(fn ($id) => (int) $id)->all();
         $recipes = FoodAlchemistRecipe::whereIn('id', $recipeIds)->get()->keyBy('id');
         $stationIds = $recipes->pluck('default_station_id')->filter()->unique()->all();
@@ -238,6 +238,9 @@ class OrderCostingService
         return [
             'pax' => $pax,
             'catalog_price_per_person' => round($catalogPp, 2),
+            // Nachtest #1041: optionale Positionen (Zusatz) — sichtbar mit Preis, nicht in Preis, MEK und Zeit
+            'optionale_positionen' => collect($catalogCockpit['zeilen'] ?? [])->filter(fn ($z) => ($z['optional'] ?? false) === true)
+                ->map(fn ($z) => ['label' => $z['label'] ?? null, 'price' => $z['price'] ?? null, 'ek' => $z['ek'] ?? null])->values()->all(),
             'catalog_price_total' => round($catalogTotal, 2),
             'catalog_mek_per_person' => round($catalogMekPerPerson, 4),
             'catalog_mek_total' => round($catalogMekTotal, 4),

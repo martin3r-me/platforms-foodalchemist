@@ -30,8 +30,8 @@ class RecipesGetTool extends FoodAlchemistTool implements ToolContract, ToolMeta
     {
         return [
             'type' => 'object',
-            'properties' => ['id' => ['type' => 'integer']],
-            'required' => ['id'],
+            // Nachtest #1041: alle anderen Rezept-Tools nehmen recipe_id — hier beides (id bleibt für Bestandsaufrufe)
+            'properties' => ['id' => ['type' => 'integer'], 'recipe_id' => ['type' => 'integer']],   // Basiskatalog: knapp halten
         ];
     }
 
@@ -41,7 +41,11 @@ class RecipesGetTool extends FoodAlchemistTool implements ToolContract, ToolMeta
         if ($team === null) {
             return ToolResult::error('Kein Team im Kontext.', 'NO_TEAM');
         }
-        $r = app(RecipeService::class)->detail($team, (int) $arguments['id']);
+        $id = (int) ($arguments['id'] ?? $arguments['recipe_id'] ?? 0);
+        if ($id <= 0) {
+            return ToolResult::error("Feld 'id' ist erforderlich (alternativ recipe_id).", 'VALIDATION_ERROR');
+        }
+        $r = app(RecipeService::class)->detail($team, $id);
         if ($r === null) {
             return ToolResult::error('Rezept nicht sichtbar/vorhanden (Basis-Sicht).', 'NOT_FOUND');
         }
@@ -70,6 +74,10 @@ class RecipesGetTool extends FoodAlchemistTool implements ToolContract, ToolMeta
             // MCP-Lockstep zum Produktionszeit-Feature: aktive Belegzeit (work/setup) + passive
             // Standzeit (= Durchlaufzeit) + Topf-Deckel je Koch-Vorgang. NULL = nicht gepflegt
             // (Deckel fällt dann auf Posten-/Team-/Code-Default zurück).
+            // Nachtest #1041: Lagerung lesbar (Anreicherung A2.6 schreibt sie)
+            'lagerung' => ['storage_type' => $r->storage_type, 'lagerarten' => $r->lagerarten(),
+                'shelf_life_chilled_days' => $r->shelf_life_chilled_days, 'shelf_life_frozen_days' => $r->shelf_life_frozen_days,
+                'shelf_life_dry_days' => $r->shelf_life_dry_days],
             'work_time_min' => $r->work_time_min,
             'setup_time_min' => $r->setup_time_min,
             'standzeit_min' => $r->standzeit_min,

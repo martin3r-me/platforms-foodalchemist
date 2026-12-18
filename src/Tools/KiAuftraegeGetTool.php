@@ -41,6 +41,10 @@ class KiAuftraegeGetTool extends FoodAlchemistTool implements ToolContract, Tool
             . 'Unbekannte Parameter werden abgelehnt. compact=true: gleiche Prompt-Teile nur einmal unter `vorlagen` (spart bei Massenläufen den Großteil).';
     }
 
+    /** Ziel-Tabellen, deren target_id die Rezept-ID ist (ziel_recipe_ids). */
+    public const REZEPT_ZIELE = ['foodalchemist_recipes', 'foodalchemist_recipe_steps', 'foodalchemist_recipe_equipment',
+        'foodalchemist_recipe_sector_suitability', 'foodalchemist_recipe_level_suitability', 'foodalchemist_recipe_taste_vectors'];
+
     public function getSchema(): array
     {
         return [
@@ -58,7 +62,7 @@ class KiAuftraegeGetTool extends FoodAlchemistTool implements ToolContract, Tool
                 'lauf' => ['type' => 'string', 'description' => 'optional: nur Aufträge, deren Lauf-Schlüssel so beginnt (Feld `lauf` am Auftrag, z. B. „recipe-enrich:1:“)'],
                 'ziel' => ['type' => 'object', 'description' => 'optional: nur Aufträge zu diesem Ziel: {tabelle, ids} (Feld `ziel` am Auftrag)',
                     'properties' => ['tabelle' => ['type' => 'string'], 'ids' => ['type' => 'array', 'items' => ['type' => 'integer']]]],
-                'ziel_recipe_ids' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'optional: Kurzform für ziel={tabelle: foodalchemist_recipes, ids}'],
+                'ziel_recipe_ids' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'optional: alle Aufträge zu diesen Rezepten (Rezept, Schritte, Equipment, Eignung, Geschmack)'],
                 'compact' => ['type' => 'boolean', 'description' => 'optional: gleiche Prompt-Teile (Wissens-Kanon, Regelwerk, Antwort-Umschlag) nur EINMAL unter `vorlagen`; '
                     .'am Auftrag steht dann {nr, role, vorlage: <schlüssel>} statt des Texts. Verlustfrei, spart bei vielen Aufträgen desselben Features den Großteil.'],
             ],
@@ -85,7 +89,9 @@ class KiAuftraegeGetTool extends FoodAlchemistTool implements ToolContract, Tool
             $filter['lauf'] = (string) $arguments['lauf'];
         }
         if (! empty($arguments['ziel_recipe_ids'])) {
-            $arguments['ziel'] = ['tabelle' => 'foodalchemist_recipes', 'ids' => (array) $arguments['ziel_recipe_ids']];
+            // Nachtest #1041: Schritte, Equipment, Eignung und Geschmack führen die Rezept-ID unter eigener Tabelle — alle mitnehmen
+            $filter['ziel_tabellen'] = self::REZEPT_ZIELE;
+            $filter['ziel_ids'] = array_values(array_map('intval', (array) $arguments['ziel_recipe_ids']));
         }
         if (is_array($arguments['ziel'] ?? null)) {
             if (($arguments['ziel']['tabelle'] ?? '') === '') {

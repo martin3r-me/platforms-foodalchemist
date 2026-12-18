@@ -29,8 +29,8 @@ class VerkaufsrezepteGetTool extends FoodAlchemistTool implements ToolContract, 
     {
         return [
             'type' => 'object',
-            'properties' => ['id' => ['type' => 'integer', 'description' => 'Gericht-Id.']],
-            'required' => ['id'],
+            'properties' => ['id' => ['type' => 'integer', 'description' => 'Gericht-Id (alternativ recipe_id).'],
+                'recipe_id' => ['type' => 'integer', 'description' => 'Gericht-Id, gleichbedeutend mit id.']],
         ];
     }
 
@@ -42,7 +42,7 @@ class VerkaufsrezepteGetTool extends FoodAlchemistTool implements ToolContract, 
         }
 
         $svc = app(SalesRecipeService::class);
-        $r = $svc->detail($team, (int) ($arguments['id'] ?? 0));
+        $r = $svc->detail($team, (int) ($arguments['id'] ?? $arguments['recipe_id'] ?? 0));
         if ($r === null) {
             return ToolResult::error('Gericht nicht sichtbar/vorhanden.', 'NOT_FOUND');
         }

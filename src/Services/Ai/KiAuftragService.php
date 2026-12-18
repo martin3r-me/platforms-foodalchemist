@@ -289,6 +289,7 @@ class KiAuftragService
             ->when(! empty($filter['features']), fn ($q) => $q->whereIn('feature', $filter['features']))
             ->when(($filter['lauf'] ?? '') !== '', fn ($q) => $q->whereRaw('SUBSTR(lauf_key, 1, ?) = ?', [strlen((string) $filter['lauf']), (string) $filter['lauf']]))   // Präfix ohne LIKE-Platzhalter (MySQL und SQLite gleich)
             ->when(($filter['ziel_tabelle'] ?? '') !== '', fn ($q) => $q->where('target_table', $filter['ziel_tabelle']))
+            ->when(! empty($filter['ziel_tabellen']), fn ($q) => $q->whereIn('target_table', (array) $filter['ziel_tabellen']))
             ->when(isset($filter['ziel_ids']), fn ($q) => $q->whereIn('target_id', $filter['ziel_ids']));
     }
 
