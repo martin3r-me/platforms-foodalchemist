@@ -151,6 +151,7 @@ class TeamProfilService
 
         if ($status === null || $status === self::STATUS_UNBEKANNT) {
             $vorhanden->get()->each->forceDelete();
+            app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->vergiss();
 
             return;
         }
@@ -161,6 +162,7 @@ class TeamProfilService
         $zeile->fill(['status' => $status, 'anzahl' => $anzahl, 'note' => $note]);
         $zeile->deleted_at = null;
         $zeile->save();
+        app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->vergiss();
     }
 
     /** Fläche anlegen (id null) oder ändern. */

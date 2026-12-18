@@ -36,7 +36,19 @@ class FoodAlchemistRecipeStep extends Model
     protected $casts = [
         'uuid' => 'string',
         'position' => 'integer',
+        'zeit_fix_min' => 'float',
+        'zeit_je_kg_min' => 'float',
     ];
+
+    /** Spec Geräte/Ansatz §5.4: wie ein Produktionsschritt mit der Menge wächst. */
+    public const ZEIT_EINMAL = 'einmal';
+
+    public const ZEIT_JE_DURCHGANG = 'je_durchgang';
+
+    public const ZEIT_PASSIV = 'passiv';
+
+    /** @var list<string> */
+    public const ZEIT_ARTEN = [self::ZEIT_EINMAL, self::ZEIT_JE_DURCHGANG, self::ZEIT_PASSIV];
 
     /** Herstellung (Basisrezept) bzw. Fertigstellen (Gericht) — Adressat ist die Küche. */
     public const EBENE_PRODUKTION = 'produktion';

@@ -295,6 +295,21 @@ class BehaelterBedarfService
         return $text;
     }
 
+    /**
+     * Spec Geräte/Ansatz §6.1: Behälter-Bedarf eines Rezepts für einen Zweck (öffentlich für {@see GeraeteAnsatzService::kombiDurchgaenge}).
+     * NULL, wenn für den Zweck nichts hinterlegt ist.
+     */
+    public function fuerRezeptZweck(Team $team, FoodAlchemistRecipe $recipe, string $zweck, ?float $mengeKg): ?array
+    {
+        return $this->fuerZweck($team, $recipe, $zweck, $mengeKg, $recipe->name);
+    }
+
+    /** Behälter-Objekt aus dem sichtbaren Katalog (für Format/Höhe). */
+    public function behaelter(Team $team, int $containerId): ?object
+    {
+        return $this->katalog($team)->firstWhere('id', $containerId);
+    }
+
     private function fuerZweck(Team $team, FoodAlchemistRecipe $recipe, string $zweck, ?float $mengeKg, string $label): ?array
     {
         $zeile = DB::table('foodalchemist_recipe_containers')

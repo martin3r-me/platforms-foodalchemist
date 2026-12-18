@@ -120,6 +120,7 @@ class BehaelterRechner
     private static function taugtFuer(object $c, string $zweck): bool
     {
         $eignung = $c->eignung ?? null;
+        $zweck = $zweck === 'garen' ? 'regenerieren' : $zweck;   // ofenfest = garfest (Spec Geräte/Ansatz E4)
         if ($eignung === null) {
             return true;
         }

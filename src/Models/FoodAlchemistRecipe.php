@@ -327,7 +327,7 @@ class FoodAlchemistRecipe extends Model
     public function equipment(): BelongsToMany
     {
         return $this->belongsToMany(FoodAlchemistVocabKochequipment::class, 'foodalchemist_recipe_equipment', 'recipe_id', 'equipment_id')
-            ->withPivot('note', 'source', 'ai_confidence', 'ai_reasoning')->ohneTeamSicht('verweis');
+            ->withPivot('note', 'source', 'ai_confidence', 'ai_reasoning', 'fuellgrad_pct', 'ist_standard')->ohneTeamSicht('verweis');
     }
 
     /** Eltern-Rezepte = Rezepte, die DIESES als Sub-Rezept referenzieren (↑-Navigation). */

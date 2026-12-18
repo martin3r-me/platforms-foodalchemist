@@ -19,8 +19,12 @@ class FoodAlchemistVocabContainer extends Model
 {
     use HasUuidV7, LogsActivity, BelongsToTeamHierarchy, SoftDeletes;
 
-    /** Die vier Zwecke — identisch mit `foodalchemist_recipe_containers.zweck`. */
-    public const ZWECKE = ['abfuellen', 'regenerieren', 'ausgabe', 'transport'];
+    /**
+     * Die Zwecke — identisch mit `foodalchemist_recipe_containers.zweck`. `garen` (Spec Geräte/Ansatz E4, 18.12.2026): Behälter, in
+     * dem im Kombidämpfer gegart wird; er bestimmt die belegten Einschübe. Ein Behälter, der fürs Regenerieren freigegeben ist,
+     * gilt auch fürs Garen (ofenfest) — siehe {@see istFuerZweck}.
+     */
+    public const ZWECKE = ['abfuellen', 'regenerieren', 'ausgabe', 'transport', 'garen'];
 
     protected $table = 'foodalchemist_vocab_containers';
 
@@ -58,6 +62,8 @@ class FoodAlchemistVocabContainer extends Model
      */
     public function istFuerZweck(string $zweck): bool
     {
+        $zweck = $zweck === 'garen' ? 'regenerieren' : $zweck;
+
         return $this->eignung === null || in_array($zweck, (array) $this->eignung, true);
     }
 

@@ -1,0 +1,351 @@
+<?php
+
+namespace Platform\FoodAlchemist\Services\Produktion;
+
+use Illuminate\Support\Facades\DB;
+use Platform\Core\Models\Team;
+use Platform\FoodAlchemist\Models\FoodAlchemistProductionStation;
+use Platform\FoodAlchemist\Models\FoodAlchemistRecipe;
+use Platform\FoodAlchemist\Models\FoodAlchemistVocabKochequipment;
+use Platform\FoodAlchemist\Support\Profiltraeger;
+
+/**
+ * Spec „Geräte, Ansatz und Arbeitszeit je Arbeitsschritt" §6 — welches Gerät, welcher Ansatz, wie viele Durchgänge.
+ *
+ * Die Zahl der Durchgänge ergibt sich aus den Geräten, die die Küche wirklich hat:
+ *  1. Gerätetypen des Rezepts (Pivot recipe_equipment, nur Typen mit Kapazitätsart) → Varianten, die das Teamprofil ausdrücklich
+ *     als vorhanden führt (Zeile mit status vorhanden; Standardausstattung zählt hier NICHT).
+ *  2. Ansatz je Variante: Volumen = volumen_l × Füllgrad (Standard 80 %) × Dichte (Dichteklasse, sonst 1,0 + Hinweis);
+ *     Einschübe (Kombidämpfer) = über die GN-Behälter des Rezepts ({@see kombiDurchgaenge}). Danach gedeckelt durch die
+ *     technische Höchstmenge am Rezept (`batch_max_kg`) und das Posten-Limit.
+ *  3. Gewählt wird die kleinste Variante, deren Ansatz die Menge in einem Durchgang schafft, sonst die größte.
+ *  4. Kein passendes Gerät: der Ertrag des Rezepts ist der Ansatz, Hinweis „Gerät fehlt".
+ *
+ * Der Team-Standard („Topf-Deckel", default_topf_deckel_kg) zählt nicht mehr (E10). Mehrere gleiche Geräte gleichzeitig
+ * (Parallelbetrieb) kommen später (E6): gerechnet wird nacheinander.
+ */
+class GeraeteAnsatzService
+{
+    public const FUELLGRAD_STANDARD = 80;
+
+    /** GN 1/1 = 530 × 325 mm — Bezugsfläche für die Einschübe. */
+    private const GN11_FLAECHE_MM2 = 530 * 325;
+
+    /** @var array<string, \Illuminate\Support\Collection> Teamprofil-Varianten je Team (je Anfrage zwischengespeichert). */
+    private array $profilCache = [];
+
+    public function __construct(private readonly BehaelterBedarfService $behaelter) {}
+
+    /**
+     * @return array{geraet:?string, geraet_id:?int, variante:?string, variante_id:?int, kapazitaet_art:?string, kapazitaet_info:?string,
+     *   ansatz_kg:?float, durchgaenge:int, zuschlag_je_durchgang_min:float, fuellgrad_pct:?int, dichte:?float, deckel:?array,
+     *   quelle:string, kandidaten:list<array<string,mixed>>, hinweise:list<string>}
+     */
+    public function waehle(Team $team, FoodAlchemistRecipe $recipe, float $mengeKg, ?FoodAlchemistProductionStation $station = null): array
+    {
+        $mengeKg = max(0.0, $mengeKg);
+        $hinweise = [];
+        $kandidaten = $this->kandidaten($team, $recipe, $station, $hinweise, $mengeKg);
+
+        if ($kandidaten === []) {
+            return $this->ohneGeraet($recipe, $mengeKg, $station, $hinweise);
+        }
+
+        usort($kandidaten, fn ($a, $b) => [$a['ansatz_kg'], $a['groesse']] <=> [$b['ansatz_kg'], $b['groesse']]);
+        $gewaehlt = null;
+        foreach ($kandidaten as $k) {
+            if ($k['ansatz_kg'] + 1e-6 >= $mengeKg) {
+                $gewaehlt = $k;
+                break;
+            }
+        }
+        $gewaehlt ??= $kandidaten[array_key_last($kandidaten)];
+        $durchgaenge = $gewaehlt['durchgaenge_fest'] ?? ($mengeKg > 0 ? max(1, (int) ceil($mengeKg / $gewaehlt['ansatz_kg'] - 1e-9)) : 1);
+
+        return [
+            'geraet' => $gewaehlt['typ'], 'geraet_id' => $gewaehlt['typ_id'],
+            'variante' => $gewaehlt['variante'], 'variante_id' => $gewaehlt['variante_id'],
+            'kapazitaet_art' => $gewaehlt['art'], 'kapazitaet_info' => $gewaehlt['info'],
+            'ansatz_kg' => round($gewaehlt['ansatz_kg'], 3), 'durchgaenge' => $durchgaenge,
+            'zuschlag_je_durchgang_min' => $gewaehlt['zuschlag'], 'fuellgrad_pct' => $gewaehlt['fuellgrad_pct'],
+            'dichte' => $gewaehlt['dichte'], 'deckel' => $gewaehlt['deckel'], 'quelle' => 'geraet',
+            'kandidaten' => array_map(fn ($k) => ['variante' => $k['variante'], 'variante_id' => $k['variante_id'], 'geraet' => $k['typ'],
+                'ansatz_kg' => round($k['ansatz_kg'], 3), 'info' => $k['info']], $kandidaten),
+            'hinweise' => array_values(array_unique(array_merge($hinweise, $gewaehlt['hinweise']))),
+        ];
+    }
+
+    /**
+     * Standardansatz: Standard-Gerätetyp des Rezepts → größte Variante im Teamprofil, sonst die größte globale Variante.
+     * Ohne Standardtyp: die größte Variante aller Gerätetypen des Rezepts. Ein Durchgang.
+     *
+     * @return array<string, mixed>|null  wie {@see waehle}, NULL ohne Gerätetyp mit Kapazität
+     */
+    public function standard(Team $team, FoodAlchemistRecipe $recipe): ?array
+    {
+        $typen = $this->rezeptTypen($recipe);
+        if ($typen->isEmpty()) {
+            return null;
+        }
+        $std = $typen->firstWhere('ist_standard', true);
+        $pool = $std !== null ? collect([$std]) : $typen;
+        $hinweise = [];
+        $team_ = $this->teamVarianten($team)->whereIn('parent_id', $pool->pluck('id'));
+        $global = false;
+        if ($team_->isEmpty()) {
+            $team_ = FoodAlchemistVocabKochequipment::visibleToTeam($team)->whereIn('parent_id', $pool->pluck('id'))
+                ->where('is_inactive', false)->get();
+            $global = true;
+        }
+        $beste = null;
+        foreach ($team_ as $v) {
+            $typ = $pool->firstWhere('id', $v->parent_id);
+            $k = $this->kandidat($team, $recipe, $typ, $v, null, 0.0, $hinweise);
+            if ($k !== null && ($beste === null || $k['ansatz_kg'] > $beste['ansatz_kg'])) {
+                $beste = $k;
+            }
+        }
+        if ($beste === null) {
+            return null;
+        }
+
+        return [
+            'geraet' => $beste['typ'], 'geraet_id' => $beste['typ_id'], 'variante' => $beste['variante'], 'variante_id' => $beste['variante_id'],
+            'kapazitaet_art' => $beste['art'], 'kapazitaet_info' => $beste['info'], 'ansatz_kg' => round($beste['ansatz_kg'], 3),
+            'durchgaenge' => 1, 'zuschlag_je_durchgang_min' => $beste['zuschlag'], 'fuellgrad_pct' => $beste['fuellgrad_pct'],
+            'dichte' => $beste['dichte'], 'deckel' => $beste['deckel'], 'quelle' => $global ? 'global' : 'teamprofil',
+            'kandidaten' => [], 'hinweise' => array_values(array_unique(array_merge($hinweise, $beste['hinweise'],
+                $global ? ['Standardgerät nicht im Teamprofil — gerechnet mit der größten globalen Variante.'] : []))),
+        ];
+    }
+
+    /**
+     * Spec §6.1 (E4/E5): Durchgänge im Kombidämpfer über GN-Behälter und Einschübe. Wiederverwendbar (später Regeneration).
+     *
+     * Behälter: beim Zweck `garen` zuerst der Garbehälter, sonst der Abfüllbehälter; sonst der Behälter des Zwecks.
+     * Anzahl aus der vorhandenen Behälter-Rechnung. Einschübe je Behälter aus Format (Fläche relativ zu GN 1/1) und Höhe
+     * (bis 65 mm = 1, bis 100 = 2, bis 150 = 3, darüber 4); belegt = ⌈Behälter × Fläche⌉ × Höhenfaktor.
+     *
+     * @return array{durchgaenge:?int, behaelter:?string, behaelter_anzahl:?int, kg_je_behaelter:?float, einschuebe_je_behaelter:?float,
+     *   einschuebe_belegt:?int, einschuebe_variante:int, ansatz_kg:?float, zweck:?string, hinweise:list<string>}
+     */
+    public function kombiDurchgaenge(Team $team, FoodAlchemistRecipe $recipe, float $mengeKg, string $zweck, int $einschuebeVariante): array
+    {
+        $leer = ['durchgaenge' => null, 'behaelter' => null, 'behaelter_anzahl' => null, 'kg_je_behaelter' => null,
+            'einschuebe_je_behaelter' => null, 'einschuebe_belegt' => null, 'einschuebe_variante' => $einschuebeVariante,
+            'ansatz_kg' => null, 'zweck' => null, 'hinweise' => []];
+        $reihe = $zweck === 'garen' ? ['garen', 'abfuellen'] : [$zweck];
+        $bedarf = null;
+        $genutzt = null;
+        foreach ($reihe as $z) {
+            $b = $this->behaelter->fuerRezeptZweck($team, $recipe, $z, max($mengeKg, 0.001));
+            if ($b !== null && ($b['berechenbar'] ?? false) && ($b['varianten'][0] ?? null) !== null) {
+                [$bedarf, $genutzt] = [$b, $z];
+                break;
+            }
+        }
+        if ($bedarf === null || $einschuebeVariante <= 0) {
+            return ['hinweise' => [sprintf('Behälter fehlt: „%s" hat keinen Behälter zum Garen (oder Abfüllen) — Kombidämpfer nicht berechenbar.', $recipe->name)]] + $leer;
+        }
+        $basis = $bedarf['varianten'][0];
+        $c = $basis['container_id'] !== null ? $this->behaelter->behaelter($team, (int) $basis['container_id']) : null;
+        [$flaeche, $hoehe, $formatHinweise] = $this->einschubMass($c);
+        $anzahl = (int) $basis['anzahl'];
+        $belegt = (int) ceil($anzahl * $flaeche - 1e-9) * $hoehe;
+        $durchgaenge = $mengeKg > 0 ? max(1, (int) ceil($belegt / $einschuebeVariante - 1e-9)) : 1;
+        $reihenJeDurchgang = intdiv($einschuebeVariante, $hoehe);
+        $ansatz = $flaeche > 0 ? floor($reihenJeDurchgang / $flaeche + 1e-9) * (float) $basis['kg_je_behaelter'] : null;
+
+        return [
+            'durchgaenge' => $durchgaenge, 'behaelter' => $basis['behaelter'], 'behaelter_anzahl' => $anzahl,
+            'kg_je_behaelter' => (float) $basis['kg_je_behaelter'], 'einschuebe_je_behaelter' => round($flaeche * $hoehe, 2),
+            'einschuebe_belegt' => $belegt, 'einschuebe_variante' => $einschuebeVariante,
+            'ansatz_kg' => $ansatz !== null && $ansatz > 0 ? round($ansatz, 3) : null, 'zweck' => $genutzt, 'hinweise' => $formatHinweise,
+        ];
+    }
+
+    /**
+     * Varianten der Rezept-Gerätetypen im Teamprofil, mit Ansatz.
+     *
+     * @param  list<string>  $hinweise
+     * @return list<array<string, mixed>>
+     */
+    private function kandidaten(Team $team, FoodAlchemistRecipe $recipe, ?FoodAlchemistProductionStation $station, array &$hinweise, float $mengeKg): array
+    {
+        $typen = $this->rezeptTypen($recipe);
+        if ($typen->isEmpty()) {
+            $hinweise[] = sprintf('Gerät fehlt: „%s" hat keinen Gerätetyp mit Kapazität — gerechnet mit dem Ertrag.', $recipe->name);
+
+            return [];
+        }
+        $varianten = $this->teamVarianten($team)->whereIn('parent_id', $typen->pluck('id'));
+        if ($varianten->isEmpty()) {
+            $hinweise[] = sprintf('Gerät fehlt: keine Variante von %s im Teamprofil angehakt — gerechnet mit dem Ertrag.',
+                $typen->pluck('name')->implode(', '));
+
+            return [];
+        }
+        $raus = [];
+        foreach ($varianten as $v) {
+            $k = $this->kandidat($team, $recipe, $typen->firstWhere('id', $v->parent_id), $v, $station, $mengeKg, $hinweise);
+            if ($k !== null) {
+                $raus[] = $k;
+            }
+        }
+
+        return $raus;
+    }
+
+    /** @param  list<string>  $hinweise */
+    private function kandidat(Team $team, FoodAlchemistRecipe $recipe, ?object $typ, object $v, ?FoodAlchemistProductionStation $station, float $mengeKg, array &$hinweise): ?array
+    {
+        if ($typ === null) {
+            return null;
+        }
+        $art = $typ->kapazitaet_art;
+        $eigene = [];
+        $durchgaengeFest = null;
+        $fuellgrad = null;
+        $dichte = null;
+        if ($art === GeraeteKatalogService::ART_EINSCHUEBE) {
+            $k = $this->kombiDurchgaenge($team, $recipe, $mengeKg > 0 ? $mengeKg : (float) ($recipe->yield_kg ?? 1), 'garen', (int) ($v->einschuebe ?? 0));
+            if ($k['durchgaenge'] === null || $k['ansatz_kg'] === null) {
+                $hinweise = array_merge($hinweise, $k['hinweise']);
+
+                return null;
+            }
+            $ansatz = (float) $k['ansatz_kg'];
+            $durchgaengeFest = $mengeKg > 0 ? $k['durchgaenge'] : null;
+            $eigene = $k['hinweise'];
+            $info = sprintf('%d Einschübe · %d × %s', (int) $v->einschuebe, $k['behaelter_anzahl'], $k['behaelter']);
+        } else {
+            $volumen = (float) ($v->volumen_l ?? 0);
+            if ($volumen <= 0) {
+                return null;
+            }
+            $fuellgrad = $typ->fuellgrad_pct !== null ? (int) $typ->fuellgrad_pct : self::FUELLGRAD_STANDARD;
+            $dichte = BehaelterRechner::DICHTE[$recipe->dichteklasse ?? ''] ?? null;
+            if ($dichte === null) {
+                $eigene[] = sprintf('Dichte fehlt: „%s" ohne Dichteklasse — gerechnet mit 1,0 kg/l.', $recipe->name);
+                $dichte = 1.0;
+            }
+            $ansatz = $volumen * $fuellgrad / 100 * $dichte;
+            $info = sprintf('%s × %d %% × %s kg/l', GeraeteKatalogService::kapazitaetText($v, $art), $fuellgrad, rtrim(rtrim(number_format($dichte, 2, ',', ''), '0'), ','));
+        }
+
+        $deckel = $this->deckel($recipe, $station);
+        if ($deckel !== null && $deckel['wert'] < $ansatz) {
+            $ansatz = $deckel['wert'];
+            $durchgaengeFest = null;     // die Höchstmenge bestimmt die Durchgänge, nicht die Einschübe
+        } else {
+            $deckel = null;
+        }
+
+        return ['typ' => (string) $typ->name, 'typ_id' => (int) $typ->id, 'variante' => (string) $v->name, 'variante_id' => (int) $v->id,
+            'art' => $art, 'groesse' => (float) ($v->volumen_l ?? $v->einschuebe ?? 0), 'ansatz_kg' => $ansatz, 'info' => $info,
+            'zuschlag' => (float) ($typ->zuschlag_je_durchgang_min ?? 0), 'fuellgrad_pct' => $fuellgrad, 'dichte' => $dichte,
+            'deckel' => $deckel, 'durchgaenge_fest' => $durchgaengeFest, 'hinweise' => $eigene];
+    }
+
+    /** Kein Gerät: Ertrag als Ansatz (gedeckelt). Ohne Ertrag und Deckel: ein Durchgang. */
+    private function ohneGeraet(FoodAlchemistRecipe $recipe, float $mengeKg, ?FoodAlchemistProductionStation $station, array $hinweise): array
+    {
+        $ertrag = (float) ($recipe->yield_kg_manual ?? $recipe->yield_kg ?? 0);
+        $ansatz = $ertrag > 0 ? $ertrag : null;
+        $deckel = $this->deckel($recipe, $station);
+        if ($deckel !== null && ($ansatz === null || $deckel['wert'] < $ansatz)) {
+            $ansatz = $deckel['wert'];
+        } else {
+            $deckel = null;
+        }
+        $durchgaenge = $ansatz !== null && $mengeKg > 0 ? max(1, (int) ceil($mengeKg / $ansatz - 1e-9)) : 1;
+
+        return ['geraet' => null, 'geraet_id' => null, 'variante' => null, 'variante_id' => null, 'kapazitaet_art' => null,
+            'kapazitaet_info' => null, 'ansatz_kg' => $ansatz !== null ? round($ansatz, 3) : null, 'durchgaenge' => $durchgaenge,
+            'zuschlag_je_durchgang_min' => 0.0, 'fuellgrad_pct' => null, 'dichte' => null, 'deckel' => $deckel,
+            'quelle' => $deckel !== null ? 'deckel' : ($ansatz !== null ? 'ertrag' : 'ohne'), 'kandidaten' => [], 'hinweise' => $hinweise];
+    }
+
+    /** Technische Höchstmenge am Rezept und Posten-Limit — der kleinere gilt. @return array{wert:float, quelle:string}|null */
+    private function deckel(FoodAlchemistRecipe $recipe, ?FoodAlchemistProductionStation $station): ?array
+    {
+        $caps = array_filter([
+            ['wert' => (float) ($recipe->batch_max_kg ?? 0), 'quelle' => 'recipe'],
+            ['wert' => (float) ($station?->batch_max_kg ?? 0), 'quelle' => 'station'],
+        ], fn ($c) => $c['wert'] > 0);
+        usort($caps, fn ($a, $b) => $a['wert'] <=> $b['wert']);
+
+        return $caps[0] ?? null;
+    }
+
+    /**
+     * Gerätetypen des Rezepts mit Kapazitätsart, samt Füllgrad und Standard-Kennzeichen aus dem Pivot.
+     *
+     * @return \Illuminate\Support\Collection<int, object>
+     */
+    public function rezeptTypen(FoodAlchemistRecipe $recipe): \Illuminate\Support\Collection
+    {
+        if (! $recipe->exists) {
+            return collect();
+        }
+
+        return DB::table('foodalchemist_recipe_equipment as re')
+            ->join('foodalchemist_vocab_kitchen_equipment as e', 'e.id', '=', 're.equipment_id')
+            ->where('re.recipe_id', $recipe->id)->whereNull('e.deleted_at')->whereNull('e.parent_id')->whereNotNull('e.kapazitaet_art')
+            ->get(['e.id', 'e.name', 'e.kapazitaet_art', 'e.zuschlag_je_durchgang_min', 're.fuellgrad_pct', 're.ist_standard'])
+            ->map(function ($z) {
+                $z->ist_standard = (bool) $z->ist_standard;
+
+                return $z;
+            });
+    }
+
+    /** Ausdrücklich angehakte Varianten des Teamprofils (status vorhanden, Varianten sichtbar und aktiv). */
+    private function teamVarianten(Team $team): \Illuminate\Support\Collection
+    {
+        return $this->profilCache[(string) $team->id] ??= (function () use ($team) {
+            $ids = DB::table('foodalchemist_team_profile_equipment')->where(Profiltraeger::team($team)->schluessel())
+                ->whereNull('deleted_at')->where('status', 'vorhanden')->pluck('equipment_id');
+
+            return $ids->isEmpty() ? collect() : FoodAlchemistVocabKochequipment::visibleToTeam($team)->whereNotNull('parent_id')
+                ->where('is_inactive', false)->whereIn('id', $ids)->get();
+        })();
+    }
+
+    /** Cache leeren (Tests, nach Teamprofil-Änderung in derselben Anfrage). */
+    public function vergiss(): void
+    {
+        $this->profilCache = [];
+    }
+
+    /**
+     * Format und Höhe eines GN-Behälters → [Fläche relativ zu GN 1/1, Höhenfaktor, Hinweise].
+     *
+     * @return array{0: float, 1: int, 2: list<string>}
+     */
+    private function einschubMass(?object $c): array
+    {
+        $hinweise = [];
+        $laenge = (float) ($c->laenge_mm ?? 0);
+        $breite = (float) ($c->breite_mm ?? 0);
+        if ($laenge > 0 && $breite > 0) {
+            $flaeche = round($laenge * $breite / self::GN11_FLAECHE_MM2, 2);
+            $flaeche = abs($flaeche - round($flaeche)) < 0.05 ? round($flaeche) : $flaeche;   // 1/1, 2/1 glatt
+        } else {
+            $flaeche = 1.0;
+            $hinweise[] = sprintf('Behälter „%s" ohne Format — gerechnet als GN 1/1.', $c->name ?? '?');
+        }
+        $tiefe = (float) ($c->tiefe_mm ?? 0);
+        if ($tiefe <= 0) {
+            $hinweise[] = sprintf('Behälter „%s" ohne Höhe — gerechnet mit 1 Einschub.', $c->name ?? '?');
+        }
+        $hoehe = match (true) {
+            $tiefe <= 65 => 1,
+            $tiefe <= 100 => 2,
+            $tiefe <= 150 => 3,
+            default => 4,
+        };
+
+        return [max(0.01, (float) $flaeche), $hoehe, $hinweise];
+    }
+}

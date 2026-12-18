@@ -2146,11 +2146,10 @@ return [
                 . '(work_time_min), einmalige Ruestzeit je Produktionslauf (setup_time_min), variable aktive '
                 . 'Personenminuten je kg, Stueck oder Portion (variable_work_time_min, variable_work_time_basis), '
                 . 'passive Standzeit (standzeit_min), maximal sinnvoll vorproduzierbare Tage (max_vorlauf_tage, 0-14), Serviertemperatur, '
-                . 'kulinarische Funktion und die sinnvolle Chargengroesse je Produktionslauf (batch_max_kg fuer '
-                . 'Gewichts-Rezepte bzw. batch_max_pieces fuer Stueck-Rezepte — genau EINES, passend zum Ertrag). '
-                . 'Die Chargengrenze kommt vom PROZESS, nicht pauschal vom Topf: ein heisser Kessel begrenzt in kg, '
-                . 'kalt Angeruehrtes, Oele/Fluessigkeiten und Behaelterware koennen deutlich groesser ausfallen (nur '
-                . 'durchs Gebinde begrenzt); nutze dafuer die Produktions-Kapazitaets-Kennwerte aus dem Kontext, wenn vorhanden. '
+                . 'kulinarische Funktion und — NUR bei einer technischen Grenze — die Hoechstmenge je Ansatz (batch_max_kg fuer '
+                . 'Gewichts-Rezepte bzw. batch_max_pieces fuer Stueck-Rezepte). Technische Grenze heisst: das Produkt gelingt '
+                . 'in groesserer Menge nicht (Gel, Emulsion, Bisquit, Karamell), NICHT die Topfgroesse — wie viel in ein Geraet '
+                . 'passt, rechnet das System aus den Geraeten der Kueche. Ohne technische Grenze batch_max_* weglassen. '
                 . 'Mengen und vorhandene Zubereitung beachten; keine Zeiten, Haltbarkeit oder Chargengroessen '
                 . 'vortaeuschen, wenn sie nicht belastbar ableitbar sind (dann Feld weglassen): werte = '
                 . '{work_time_min, setup_time_min, variable_work_time_min, variable_work_time_basis, standzeit_min, '
@@ -2260,7 +2259,27 @@ return [
         'recipe.equipment' => [
             'klasse' => 'leicht',
             'task' => 'Schlage das Equipment-Set fuer die Produktion aus dem mitgegebenen '
-                . 'Vokabular vor: werte = {equipment_slugs: []}.',
+                . 'Vokabular vor — nur GeraeteTYPEN (z. B. topf, ivario, kippbratpfanne, kombidaempfer), keine Groessen. '
+                . 'Fuer Garen in Menge immer die passenden Grossgeraete mit nennen (Topf UND iVario bzw. Kippbratpfanne/Kochkessel), '
+                . 'damit die Kueche nach Menge waehlen kann. Fuer jeden Typ mit Kapazitaet (`mit_kapazitaet`, Art volumen) den '
+                . 'Fuellgrad in Prozent aus der Konsistenz: Suppe/Fond 90, Ragout/Schmorgericht 80, Pueree/dick 60, Anbraten 25. '
+                . 'standard_slug = das Geraet, in dem dieses Rezept in der Regel produziert wird (ein Typ mit Kapazitaet, sonst null): '
+                . 'werte = {equipment_slugs: [], fuellgrad_pct_je_slug: {}, standard_slug}.',
+        ],
+        // Spec Geräte/Ansatz §10 (18.12.2026): Zeiten je Produktionsschritt. Rüsten wächst mit den kg, Kochen mit den Durchgängen,
+        // passive Zeit ist kein Lohn. Nur offene Schritte, die KI überschreibt manuelle Zeiten nie.
+        'recipe.schritt_zeiten' => [
+            'klasse' => 'mittel',
+            'task' => 'Ordne JEDEM offenen Produktionsschritt (`schritte`, offen = true) seine Arbeitszeit zu. zeit_art: '
+                . '`einmal` = einmal je Auftrag, waechst mit der Gesamtmenge (Schneiden, Schaelen, Wuerfeln, Abwiegen, Marinieren, '
+                . 'Posten aufbauen) — ueberwiegend zeit_je_kg_min, ggf. ein fester Anteil; `je_durchgang` = faellt in jedem '
+                . 'Geraete-Durchgang an (Anbraten, Abloeschen, Aufgiessen, Abschmecken, Abfuellen in Produktions-GN, Geraet reinigen) — '
+                . 'fester Wert zeit_fix_min, bei Anbraten in Etappen und Abfuellen ein kleiner Anteil je kg; `passiv` = laeuft ohne '
+                . 'Eingriff (Schmoren, Garen, Ziehen lassen, Abkuehlen) — nur zeit_fix_min, kein Lohn. Convenience-Ware (TK, '
+                . 'vorgeschnitten, Zukauf) braucht je kg nahezu 0. Ein Durchgang = ein Ansatz im Standardgeraet (`standardansatz`). '
+                . 'Minuten realistisch fuer eine Grossküche, keine Zeit vortaeuschen (dann Schritt weglassen). Abfuellen meint nur das '
+                . 'Abfuellen in Produktions-GN, nie in Ausgabe- oder Kundenbehaelter. '
+                . 'werte = {schritte: [{id, zeit_art, zeit_fix_min, zeit_je_kg_min}]}.',
         ],
         'recipe.ueberarbeiten' => [
             'klasse' => 'stark',                                            // R6 (Ist: KI-Überarbeiten-Button) — freie Anweisung, Gesamt-Rezept
@@ -2611,7 +2630,10 @@ return [
                 . 'abfuellen = direkt nach der Produktion, meist Eimer/Kanne bei Fluessigem, GN mit Deckel bei Stueckigem. '
                 . 'regenerieren = am Einsatztag im Ofen, also ein ofenfestes FLACHES Format (Suppe wird NICHT im GN warm '
                 . 'gemacht, sie kommt aus dem Kipper). ausgabe = am Pass/Buffet. transport = nur wenn wirklich gefahren '
-                . 'wird. Nimm das GROESSTE Format, das kuechenueblich ist — nach unten rechnet das System selbst. '
+                . 'wird. garen = NUR wenn das Rezept im Kombidaempfer gegart wird (Geraet Kombidaempfer im Kontext `equipment`): '
+                . 'der ofenfeste GN-Behaelter, in dem es gart (er bestimmt die belegten Einschuebe); sonst null. '
+                . 'Abfuellen meint das Abfuellen in Produktions-GN, nie in Ausgabe- oder Kundenbehaelter (das ist Sache der Darreichung). '
+                . 'Nimm das GROESSTE Format, das kuechenueblich ist — nach unten rechnet das System selbst. '
                 . 'Zweck nicht sinnvoll ⇒ dort null (lieber leer als falsch: eine falsche Zeile schickt die Ware in '
                 . 'den falschen Behaelter). KEINE Mengen, KEINE Behaelterzahl — die rechnet das System aus der Ausbeute. '
                 . 'VIERTENS je Zweck die Referenz-Fuellmenge in kg — aber NUR, wenn das mitgelieferte '
@@ -2621,8 +2643,8 @@ return [
                 . 'geratene Zahl sieht aus wie eine gemessene und ueberstimmt genau das Auffangnetz, '
                 . 'das es fuer Schaetzungen gibt. '
                 . 'Unsicher bei einem Feld ⇒ dort null, NIEMALS raten: '
-                . 'werte = {dichteklasse, skalierung, behaelter_je_zweck: {abfuellen, regenerieren, ausgabe, transport}, '
-                . 'referenz_menge_kg_je_zweck: {abfuellen, regenerieren, ausgabe, transport}}.',
+                . 'werte = {dichteklasse, skalierung, behaelter_je_zweck: {abfuellen, regenerieren, ausgabe, transport, garen}, '
+                . 'referenz_menge_kg_je_zweck: {abfuellen, regenerieren, ausgabe, transport, garen}}.',
         ],
 
         // B-1 (Spec 50, 2026-09-06): Regeneration gehört der KOMPONENTE (Spec 51) — der Default
