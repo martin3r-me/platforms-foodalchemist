@@ -203,6 +203,17 @@ class RecipeReifeAdapter implements ReifeAdapter
             $luecken[] = $this->luecke($code, $istVk ? 'gericht' : 'basisrezept', 'hinweis', $text, $tool);
         }
 
+        // ── 3b. Geräte, Ansatz und Schrittzeiten (Spec Geräte/Ansatz §10a) — nur Basisrezepte auf kg-Basis ─────────
+        if (! $istVk && ! $r->istStueckErtrag()) {
+            foreach ($this->geraeteLuecken($r) as [$code, $schwere, $text, $tool, $offen]) {
+                if ($offen) {
+                    $luecken[] = $this->luecke($code, 'basisrezept', $schwere, $text, $tool);
+                } else {
+                    $erfuellt[] = $code;
+                }
+            }
+        }
+
         // ── 4. VK-Vorbedingungen (read-only, Etappe 2) ───────────────────────────────
         if ($istVk) {
             $vk = $this->oneShot->vkVorbedingungen($team, $r);
@@ -280,6 +291,40 @@ class RecipeReifeAdapter implements ReifeAdapter
         return \Platform\FoodAlchemist\Support\OffeneZutaten::namen($r);
     }
 
+    /**
+     * Spec Geräte/Ansatz §10a — die fünf Prüfungen am Basisrezept. Je Zeile [code, schwere, Text, Tool, offen].
+     *
+     * @return list<array{0:string, 1:string, 2:string, 3:?string, 4:bool}>
+     */
+    private function geraeteLuecken(FoodAlchemistRecipe $r): array
+    {
+        $db = \Illuminate\Support\Facades\DB::class;
+        $typen = $db::table('foodalchemist_recipe_equipment as re')
+            ->join('foodalchemist_vocab_kitchen_equipment as e', 'e.id', '=', 're.equipment_id')
+            ->where('re.recipe_id', $r->id)->whereNotNull('e.kapazitaet_art')->get(['e.kapazitaet_art', 're.ist_standard']);
+        $kombi = $typen->contains(fn ($t) => $t->kapazitaet_art === \Platform\FoodAlchemist\Services\Produktion\GeraeteKatalogService::ART_EINSCHUEBE);
+        $steps = $db::table('foodalchemist_recipe_steps')->where('recipe_id', $r->id)->where('ebene', 'produktion')->whereNull('deleted_at');
+        $nSteps = (clone $steps)->count();
+        $ohneZeit = (clone $steps)->whereNull('zeit_art')->count();
+        $zeiten = app(\Platform\FoodAlchemist\Services\Produktion\RezeptZeitenService::class);
+        $abweichung = $r->zeiten_quelle === 'manuell' ? $zeiten->abweichung($r) : [];
+        $behaelter = $kombi && $db::table('foodalchemist_recipe_containers')->where('recipe_id', $r->id)->whereNull('deleted_at')
+            ->whereIn('zweck', ['garen', 'abfuellen'])->whereNotNull('container_vocab_id')->exists();
+
+        return [
+            ['geraetetyp', 'wichtig', 'Kein Gerätetyp mit Kapazität (Topf, iVario, Kippbratpfanne, Kochkessel, Kombidämpfer) — die Produktion rechnet mit dem Ertrag als Ansatz („Gerät fehlt“).',
+                'foodalchemist.recipes.PUT', $typen->isEmpty()],
+            ['standardgeraet', 'hinweis', 'Kein Standardgerät — der Produktionslohn bei Standardansatz nimmt das größte Gerät des Teamprofils.',
+                'foodalchemist.recipes.PUT', $typen->isNotEmpty() && ! $typen->contains(fn ($t) => (bool) $t->ist_standard)],
+            ['schrittzeiten', 'wichtig', $ohneZeit > 0 ? "{$ohneZeit} von {$nSteps} Produktionsschritten ohne Zeit (einmal | je_durchgang | passiv)." : 'Schritte ohne Zeit.',
+                'foodalchemist.recipe_steps.PUT', $nSteps > 0 && $ohneZeit > 0],
+            ['kombi_behaelter', 'wichtig', 'Kombidämpfer ohne Behälter zum Garen oder Abfüllen — die Einschübe und Durchgänge sind nicht rechenbar („Behälter fehlt“).',
+                'foodalchemist.recipe_container.PUT', $kombi && ! $behaelter],
+            ['schrittzeiten_abweichung', 'hinweis', 'Schrittzeiten weichen von den Feldern ab (Felder von Hand gesetzt): '.implode('; ', $abweichung).'. Mit zeiten_quelle=schritte zurück auf die Schritte.',
+                'foodalchemist.recipes.PUT', $abweichung !== []],
+        ];
+    }
+
     /** @return array{code: string, ebene: string, schwere: string, was: string, wie: ?array} */
     private function luecke(string $code, string $ebene, string $schwere, string $was, ?string $tool): array
     {
@@ -329,6 +374,12 @@ class RecipeReifeAdapter implements ReifeAdapter
         }
 
         $aus[] = $aspekt('default_station_id', 'wichtig', $br, 'basisrezept');
+        // Spec Geräte/Ansatz §10a: Gerät, Ansatz und Schrittzeiten (nur Basisrezepte auf kg-Basis)
+        $aus[] = $aspekt('geraetetyp', 'wichtig', $br, 'basisrezept');
+        $aus[] = $aspekt('standardgeraet', 'hinweis', $br, 'basisrezept');
+        $aus[] = $aspekt('schrittzeiten', 'wichtig', 'foodalchemist.recipe_steps.PUT', 'basisrezept', 'schritte');
+        $aus[] = $aspekt('kombi_behaelter', 'wichtig', 'foodalchemist.recipe_container.PUT', 'basisrezept', 'kombidaempfer');
+        $aus[] = $aspekt('schrittzeiten_abweichung', 'hinweis', $br, 'basisrezept', 'zeiten_quelle_manuell');
         $aus[] = $aspekt('default_station_id', 'wichtig', $br, 'gericht');   // Spec 83 B2: auch am Gericht (recipes.PUT gilt für beide Ebenen)
 
         // Nur am Gericht: die VK-Vorbedingungen (T2) und die Dichteklasse fuer den Behaelter.

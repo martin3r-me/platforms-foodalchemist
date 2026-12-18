@@ -20,6 +20,67 @@ class OrderCostingService
     ) {
     }
 
+    /**
+     * Spec Geräte/Ansatz E11 — Nachkalkulation eines Produktionsauftrags: jede Basisrezept-Zeile ist EIN Lauf über alle Ziele
+     * (gebündelt, Gerät und Durchgänge aus der Summe). Ihr Lohn wird nach kg-Anteil auf die Ziele verteilt, der Rundungsrest
+     * geht an den größten Anteil. Der kg-Anteil eines Ziels kommt aus seiner eigenen Explosion (dasselbe Produktionsblatt).
+     *
+     * @return array{sicht:string, order_id:int, ziele: list<array{source_ref:?string, label:?string, lohnzeit_min:float, lohn_eur:float}>,
+     *               zeilen: list<array{recipe_id:int, recipe:string, menge_kg:float, lohnzeit_min:float, durchgaenge:?int, anteile:array<string,float>}>}
+     */
+    public function nachkalkulation(Team $team, \Platform\FoodAlchemist\Models\FoodAlchemistProductionOrder $order, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null): array
+    {
+        $ziele = array_values(collect($order->targets ?? [])->all());
+        $kgJeZiel = [];   // [ref][recipe_id] = kg
+        foreach ($ziele as $i => $z) {
+            $ref = (string) ($z['source_ref'] ?? 'ziel-'.$i);
+            $blatt = $this->planning->produktionsblattFuerZiele($team, [\Illuminate\Support\Arr::except($z, ['source_ref', 'label'])]);
+            foreach ($blatt['rezepte'] as $r) {
+                $kgJeZiel[$ref][(int) $r['recipe_id']] = (float) ($r['produzierte_menge_kg'] ?? 0);
+            }
+        }
+        $lnk = 1 + $this->settings->lohnnebenkostenPct($team, $outlet) / 100;
+        $summe = [];
+        $zeilen = [];
+        foreach ($order->lines()->where('origin', 'computed')->where('is_basisrezept', true)->with('recipe')->get() as $line) {
+            $rid = (int) $line->recipe_id;
+            $mengen = [];
+            foreach ($kgJeZiel as $ref => $je) {
+                if (($je[$rid] ?? 0) > 0) {
+                    $mengen[$ref] = $je[$rid];
+                }
+            }
+            $lohn = (float) ($line->arbeitszeit_min ?? 0);
+            $gesamt = array_sum($mengen);
+            $anteile = [];
+            foreach ($mengen as $ref => $kg) {
+                $anteile[$ref] = $gesamt > 0 ? round($lohn * $kg / $gesamt, 1) : 0.0;
+            }
+            if ($anteile !== []) {
+                $gross = array_keys($mengen, max($mengen))[0];
+                $anteile[$gross] = round($anteile[$gross] + $lohn - array_sum($anteile), 1);
+            }
+            $station = $line->station_id !== null ? FoodAlchemistProductionStation::find($line->station_id) : null;
+            $satz = (float) $this->laborRates->rate($team, $station, $outlet)['hourly_rate'] * $lnk;
+            foreach ($anteile as $ref => $min) {
+                $summe[$ref] ??= ['min' => 0.0, 'eur' => 0.0];
+                $summe[$ref]['min'] += $min;
+                $summe[$ref]['eur'] += $min / 60 * $satz;
+            }
+            $zeilen[] = ['recipe_id' => $rid, 'recipe' => (string) $line->recipe?->name, 'menge_kg' => round((float) $line->produzierte_menge_kg, 3),
+                'lohnzeit_min' => round($lohn, 1), 'anteile' => $anteile];
+        }
+        $labels = collect($ziele)->mapWithKeys(fn ($z, $i) => [(string) ($z['source_ref'] ?? 'ziel-'.$i) => $z['label'] ?? null]);
+
+        return [
+            'sicht' => 'nach',
+            'order_id' => (int) $order->id,
+            'ziele' => collect($summe)->map(fn ($v, $ref) => ['source_ref' => (string) $ref, 'label' => $labels[$ref] ?? null,
+                'lohnzeit_min' => round($v['min'], 1), 'lohn_eur' => round($v['eur'], 2)])->values()->all(),
+            'zeilen' => $zeilen,
+        ];
+    }
+
     /** @return array<string,mixed> */
     public function costConcept(Team $team, FoodAlchemistConcept $concept, int $pax, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null): array
     {
@@ -110,6 +171,9 @@ class OrderCostingService
                 'vor_ort_minutes' => (float) ($time['vor_ort_minutes'] ?? 0),
                 'batch_limit' => $time['batch_limit'],
                 'batch_limit_source' => $time['batch_limit_source'],
+                'geraet' => isset($time['geraet']) ? ['variante' => $time['geraet']['variante'], 'ansatz_kg' => $time['geraet']['ansatz_kg'],
+                    'durchgaenge' => $time['geraet']['durchgaenge'], 'hinweise' => $time['geraet']['hinweise']] : null,
+                'minuten_je_art' => $time['minuten_je_art'] ?? null,
                 'bloecke' => $time['bloecke'] ?? null,
             ];
             $activeMinutes += $minutes;
@@ -243,6 +307,9 @@ class OrderCostingService
         $timeComplete = $sheet['rezepte'] !== [] && $recipesWithoutActiveTime === [] && $timeQuantitiesComplete;
 
         return [
+            // Spec Geräte/Ansatz E11: Vorkalkulation — dieses Konzept allein gerechnet. Im Produktionslauf gebündelt (mehrere
+            // Aufträge, ein Lauf) wird der Lohn je Auftrag kleiner: {@see nachkalkulation()}.
+            'sicht' => 'vor',
             'pax' => $pax,
             'catalog_price_per_person' => round($catalogPp, 2),
             'einzelpreise' => $einzelpreise,

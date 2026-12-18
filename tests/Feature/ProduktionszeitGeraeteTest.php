@@ -1,0 +1,261 @@
+<?php
+
+use Illuminate\Support\Facades\DB;
+use Platform\Core\Contracts\ToolContext;
+use Platform\Core\Tools\ToolRegistry;
+use Platform\FoodAlchemist\Models\FoodAlchemistRecipe;
+use Platform\FoodAlchemist\Services\Preis\KalkulationService;
+use Platform\FoodAlchemist\Services\Produktion\ProductionTimeService;
+use Platform\FoodAlchemist\Services\Produktion\RezeptZeitenService;
+use Platform\FoodAlchemist\Services\Rezept\RecipeService;
+use Platform\FoodAlchemist\Services\TeamSettingsService;
+use Platform\FoodAlchemist\Tests\Support\GeraeteWelt;
+use Platform\FoodAlchemist\Tests\Support\SeedsTeamHierarchy;
+use Platform\FoodAlchemist\Tests\TestCase;
+
+uses(TestCase::class, SeedsTeamHierarchy::class, GeraeteWelt::class);
+
+/**
+ * Spec „Geräte, Ansatz und Arbeitszeit je Arbeitsschritt" §11 — Gulasch, Teamprofil Topf 10/50 l, iVario 150 l, Kipper 290 l,
+ * Kombi 20-1/1. Schritte: Rüsten 15 min, 1,1 min/kg, 55 min je Durchgang, 120 min passiv.
+ *   Lohnzeit = 15 + kg × 1,1 + Durchgänge × 55 · Durchlauf = Lohnzeit + Durchgänge × 120
+ */
+beforeEach(function () {
+    $this->seedTeamHierarchy();
+    $this->user = $this->makeUser($this->rootTeam);
+    $this->actingAs($this->user);
+    $this->geraeteTeam($this->rootTeam);
+    $this->pts = app(ProductionTimeService::class);
+    $this->gulasch = $this->gulasch($this->rootTeam);
+    $this->preview = fn (array $a) => app(ToolRegistry::class)->get('foodalchemist.produktionszeit.PREVIEW')
+        ->execute($a, new ToolContext($this->user, $this->rootTeam));
+});
+
+it('rechnet die Lohnzeit aus Gerät und Schrittzeiten: 10 kg → 81, 120 kg → 202, 600 kg → 840', function (float $kg, string $variante, int $dg, float $lohn, float $durchlauf) {
+    $c = $this->pts->calculate($this->rootTeam, $this->gulasch, $kg, 'kg');
+    expect($c['geraet']['variante'])->toBe($variante)
+        ->and($c['operations'])->toBe($dg)
+        ->and($c['active_person_minutes'])->toBe($lohn)
+        ->and($c['elapsed_minutes'])->toBe($durchlauf)
+        ->and($c['zeiten_quelle'])->toBe('schritte');
+})->with([
+    'Topf 50 l' => [10.0, 'Topf 50 l', 1, 81.0, 201.0],
+    'iVario 150 l (Klickdummy)' => [120.0, 'iVario 150 l', 1, 202.0, 322.0],
+    'Kipper 290 l, 3 Durchgänge' => [600.0, 'Kippbratpfanne 290 l', 3, 840.0, 1200.0],
+]);
+
+it('Lohnzeit je Art: einmal je Auftrag, je Durchgang, passiv getrennt', function () {
+    $c = $this->pts->calculate($this->rootTeam, $this->gulasch, 120, 'kg');
+    // einmal: 15 + (0,8 + 0,05) × 120 = 117 · je Durchgang: 55 + (0,1 + 0,15) × 120 = 85 · passiv: 120
+    expect($c['minuten_je_art'])->toBe(['einmal' => 117.0, 'je_durchgang' => 85.0, 'passiv' => 120.0]);
+});
+
+it('Zuschlag je Durchgang am Gerätetyp: 600 kg im Kipper mit 15 min → 885', function () {
+    DB::table('foodalchemist_vocab_kitchen_equipment')->where('id', $this->typId('Kippbratpfanne'))->update(['zuschlag_je_durchgang_min' => 15]);
+    app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->vergiss();
+
+    expect($this->pts->calculate($this->rootTeam, $this->gulasch->fresh(), 600, 'kg')['active_person_minutes'])->toBe(885.0);
+});
+
+it('600 kg im Auftrag: 3 statt 30 Durchgänge (der Team-Topf-Deckel 20 kg zählt nicht mehr)', function () {
+    app(TeamSettingsService::class)->update($this->rootTeam, ['default_batch_max_kg' => 20]);
+    $c = $this->pts->calculateForBatches($this->rootTeam, $this->gulasch, 60);   // 60 Ansätze × 10 kg
+    expect($c['quantity'])->toBe(600.0)->and($c['operations'])->toBe(3)->and($c['active_person_minutes'])->toBe(840.0);
+});
+
+it('Summen am Rezept aus den Schritten (§5.5)', function () {
+    $s = app(RezeptZeitenService::class)->summen($this->gulasch);
+    $r = $this->gulasch->fresh();
+    expect(round($s['setup'], 2))->toBe(15.0)
+        ->and(round($s['je_kg'], 3))->toBe(1.1)
+        ->and(round($s['je_durchgang'], 2))->toBe(55.0)
+        ->and(round($s['passiv'], 2))->toBe(120.0)
+        ->and($r->setup_time_min)->toBe(15)
+        ->and((float) $r->variable_work_time_min)->toBe(1.1)
+        ->and($r->variable_work_time_basis)->toBe('kg')
+        ->and($r->work_time_min)->toBe(55)
+        ->and($r->standzeit_min)->toBe(120)
+        ->and($r->zeiten_quelle)->toBe('schritte');
+});
+
+it('von Hand gesetzte Zeit gewinnt, mit Hinweis „weichen ab“; zurück auf Schritte rechnet neu', function () {
+    app(RecipeService::class)->update($this->rootTeam, $this->gulasch->id, ['setup_time_min' => 30]);
+    $r = $this->gulasch->fresh();
+    expect($r->zeiten_quelle)->toBe('manuell')
+        ->and($r->setup_time_min)->toBe(30)
+        ->and(app(RezeptZeitenService::class)->abweichung($r))->not->toBe([])
+        ->and($this->pts->calculate($this->rootTeam, $r, 10, 'kg')['zeiten_quelle'])->toBe('manuell');
+
+    // Eine Schrittänderung überschreibt die manuelle Zeit nicht
+    $step = $r->steps()->first();
+    app(RezeptZeitenService::class)->setzeSchrittZeiten($r, [['id' => $step->id, 'zeit_fix_min' => 20]]);
+    expect($r->fresh()->setup_time_min)->toBe(30);
+
+    app(RecipeService::class)->update($this->rootTeam, $r->id, ['zeiten_quelle' => 'schritte']);
+    expect($r->fresh()->setup_time_min)->toBe(25)->and($r->fresh()->zeiten_quelle)->toBe('schritte');
+});
+
+it('ohne Schrittzeiten bleiben die Felder unverändert und rechnen wie bisher', function () {
+    $r = $this->gulasch($this->rootTeam, ['setup_time_min' => 20, 'work_time_min' => 40, 'variable_work_time_min' => 2, 'variable_work_time_basis' => 'kg', 'standzeit_min' => 60], false);
+    app(RezeptZeitenService::class)->aktualisiere($r);
+    $r = $r->fresh();
+    $c = $this->pts->calculate($this->rootTeam, $r, 120, 'kg');
+    expect($r->setup_time_min)->toBe(20)->and($r->zeiten_quelle)->toBeNull()
+        ->and($c['zeiten_quelle'])->toBe('felder')
+        ->and($c['active_person_minutes'])->toBe(300.0);   // 20 + 2 × 120 + 1 × 40
+});
+
+it('bündelt Aufträge zu einem Lauf: 200 + 250 + 150 kg → 600 kg, 840 min, Anteile 280/350/210', function () {
+    $lauf = $this->pts->lauf($this->rootTeam, $this->gulasch, ['a' => 200, 'b' => 250, 'c' => 150]);
+    expect($lauf['menge_kg'])->toBe(600.0)
+        ->and($lauf['gesamt']['active_person_minutes'])->toBe(840.0)
+        ->and($lauf['gesamt']['operations'])->toBe(3)
+        ->and(array_map(fn ($a) => $a['lohnzeit_min'], $lauf['anteile']))->toBe(['a' => 280.0, 'b' => 350.0, 'c' => 210.0]);
+});
+
+it('Rundungsrest der Verteilung geht an den größten Anteil', function () {
+    $lauf = $this->pts->lauf($this->rootTeam, $this->gulasch, [1 => 1, 2 => 1, 3 => 1]);   // 3 kg: 15 + 3,3 + 55 = 73,3
+    $summe = array_sum(array_column($lauf['anteile'], 'lohnzeit_min'));
+    expect(round($summe, 1))->toBe(73.3);
+});
+
+it('Standardlohn: Lohnzeit EINES Standardansatzes ÷ 60 × Stundensatz × (1 + LNK), je kg; recipeHk bleibt', function () {
+    $kalk = app(KalkulationService::class);
+    $vorher = $kalk->recipeHk($this->rootTeam, $this->gulasch);
+    $l = $kalk->standardLohn($this->rootTeam, $this->gulasch);
+
+    $settings = app(TeamSettingsService::class);
+    $satz = $settings->stundensatz($this->rootTeam) * (1 + $settings->lohnnebenkostenPct($this->rootTeam) / 100);
+    // Kipper 290 l × 80 % × 1,0 = 232 kg · 15 + 232 × 1,1 + 55 = 325,2 min
+    expect($l['geraet'])->toBe('Kippbratpfanne 290 l')
+        ->and($l['ansatz_kg'])->toBe(232.0)
+        ->and($l['quelle'])->toBe('teamprofil')
+        ->and($l['lohnzeit_min'])->toBe(325.2)
+        ->and($l['lohn_je_kg'])->toBe(round(325.2 / 60 * $satz / 232, 2))
+        ->and($l['text'])->toStartWith('Produktionslohn bei Standardansatz (Kippbratpfanne 290 l, 232 kg): ')
+        ->and($kalk->recipeHk($this->rootTeam, $this->gulasch->fresh()))->toEqual($vorher);
+});
+
+it('Gerichte und Stück-Rezepte rechnen wie bisher (kein Gerät, kein Standardlohn)', function () {
+    $gericht = FoodAlchemistRecipe::create(['team_id' => $this->rootTeam->id, 'recipe_key' => 'g-'.uniqid(), 'name' => 'Teller Gulasch',
+        'is_sales_recipe' => true, 'status' => 'draft', 'yield_kg' => 0.3]);
+    $stueck = FoodAlchemistRecipe::create(['team_id' => $this->rootTeam->id, 'recipe_key' => 's-'.uniqid(), 'name' => 'Frikadelle',
+        'is_sales_recipe' => false, 'status' => 'draft', 'yield_pieces' => 10, 'work_time_min' => 30, 'batch_max_pieces' => 50]);
+
+    $g = $this->pts->calculate($this->rootTeam, $gericht, 50, 'portion');
+    $s = $this->pts->calculate($this->rootTeam, $stueck, 120, 'piece');
+    expect($g['geraet'])->toBeNull()->and($g['operations'])->toBe(1)
+        ->and($s['geraet'])->toBeNull()->and($s['operations'])->toBe(3)
+        ->and(app(KalkulationService::class)->standardLohn($this->rootTeam, $gericht))->toBeNull();
+});
+
+it('MCP produktionszeit.PREVIEW: 10 / 120 / 600 kg mit Gerät, Durchgängen, Lohnzeit und Lohn', function () {
+    $werte = [];
+    foreach ([10, 120, 600] as $kg) {
+        $res = ($this->preview)(['recipe_id' => $this->gulasch->id, 'menge_kg' => $kg]);
+        expect($res->success)->toBeTrue($res->error ?? '');
+        $werte[$kg] = [$res->data['variante'], $res->data['durchgaenge'], $res->data['lohnzeit_min'], $res->data['durchlauf_min']];
+    }
+    expect($werte)->toBe([
+        10 => ['Topf 50 l', 1, 81.0, 201.0],
+        120 => ['iVario 150 l', 1, 202.0, 322.0],
+        600 => ['Kippbratpfanne 290 l', 3, 840.0, 1200.0],
+    ]);
+    $r = ($this->preview)(['recipe_id' => $this->gulasch->id, 'menge_kg' => 120])->data;
+    expect($r['ansatz_kg'])->toBe(120.0)->and($r['min_je_kg'])->toBe(1.68)
+        ->and($r['lohn_eur'])->toBe(round(202 / 60 * $r['stundensatz_inkl_lnk'], 2))
+        ->and($r['ablauf'])->toBe('nacheinander, ohne Parallelbetrieb');
+});
+
+it('MCP produktionszeit.PREVIEW: mengen_kg bündelt, Gericht wird abgelehnt, ohne Menge gilt der Standardansatz', function () {
+    $b = ($this->preview)(['recipe_id' => $this->gulasch->id, 'mengen_kg' => [200, 250, 150]]);
+    expect($b->data['menge_kg'])->toBe(600.0)->and($b->data['sicht'])->toBe('vor')
+        ->and(array_column($b->data['auftraege'], 'lohnzeit_min'))->toBe([280.0, 350.0, 210.0]);
+
+    $std = ($this->preview)(['recipe_id' => $this->gulasch->id]);
+    expect($std->data['menge_kg'])->toBe(232.0)->and($std->data['variante'])->toBe('Kippbratpfanne 290 l');
+
+    $gericht = FoodAlchemistRecipe::create(['team_id' => $this->rootTeam->id, 'recipe_key' => 'g2-'.uniqid(), 'name' => 'Teller',
+        'is_sales_recipe' => true, 'status' => 'draft']);
+    expect(($this->preview)(['recipe_id' => $gericht->id, 'menge_kg' => 5])->success)->toBeFalse();
+});
+
+it('MCP recipe_steps.PUT zeiten: Teil-Update je Schritt-id, dry_run speichert nichts', function () {
+    $tool = app(ToolRegistry::class)->get('foodalchemist.recipe_steps.PUT');
+    $kontext = new ToolContext($this->user, $this->rootTeam);
+    $step = $this->gulasch->steps()->orderBy('position')->first();
+
+    $trocken = $tool->execute(['recipe_id' => $this->gulasch->id, 'zeiten' => [['id' => $step->id, 'zeit_fix_min' => 25]], 'dry_run' => true], $kontext);
+    expect($trocken->success)->toBeTrue($trocken->error ?? '')
+        ->and($trocken->data['zeiten']['summen']['setup_min'])->toBe(30.0)
+        ->and((float) $step->fresh()->zeit_fix_min)->toBe(10.0);
+
+    $echt = $tool->execute(['recipe_id' => $this->gulasch->id, 'zeiten' => [['id' => $step->id, 'zeit_fix_min' => 25]]], $kontext);
+    expect($echt->data['gesetzt'])->toBe(1)->and($this->gulasch->fresh()->setup_time_min)->toBe(30)
+        ->and($this->gulasch->steps()->count())->toBe(8);
+});
+
+it('MCP recipes.PUT geraete: Füllgrad und Standard, höchstens ein Standard; recipes.GET zeigt Geräte, Summen und Standardlohn', function () {
+    $kontext = new ToolContext($this->user, $this->rootTeam);
+    $put = app(ToolRegistry::class)->get('foodalchemist.recipes.PUT');
+    $doppelt = $put->execute(['id' => $this->gulasch->id, 'geraete' => [
+        ['equipment_id' => $this->typId('Topf'), 'ist_standard' => true], ['equipment_id' => $this->typId('iVario'), 'ist_standard' => true],
+    ]], $kontext);
+    expect($doppelt->success)->toBeFalse();
+
+    $ok = $put->execute(['id' => $this->gulasch->id, 'geraete' => [
+        ['equipment_id' => $this->typId('Topf'), 'fuellgrad_pct' => 90], ['equipment_id' => $this->typId('iVario'), 'fuellgrad_pct' => 90, 'ist_standard' => true],
+    ]], $kontext);
+    expect($ok->success)->toBeTrue($ok->error ?? '');
+
+    $get = app(ToolRegistry::class)->get('foodalchemist.recipes.GET')->execute(['id' => $this->gulasch->id], $kontext)->data;
+    expect(collect($get['geraete'])->firstWhere('ist_standard', true)['name'])->toBe('iVario')
+        ->and(collect($get['geraete'])->pluck('fuellgrad_pct')->all())->toBe([90, 90])
+        ->and($get['schritt_summen']['je_durchgang_min'])->toBe(55.0)
+        ->and($get['standard_lohn']['geraet'])->toBe('iVario 150 l')
+        ->and($get['standard_lohn']['ansatz_kg'])->toBe(135.0);   // 150 l × 90 % × 1,0
+});
+
+it('REIFE: Gerätetyp, Standardgerät, Schrittzeiten, Kombi-Behälter und Abweichung als Lücken', function () {
+    $reife = app(\Platform\FoodAlchemist\Services\Reife\RecipeReifeAdapter::class);
+    $codes = fn (FoodAlchemistRecipe $r) => array_column($reife->messe($this->rootTeam, $r->id)['luecken'], 'schwere', 'code');
+
+    // Gulasch: Typen mit Standard, alle Schritte mit Zeit → keine der fünf Lücken
+    $g = $codes($this->gulasch);
+    foreach (['geraetetyp', 'standardgeraet', 'schrittzeiten', 'kombi_behaelter', 'schrittzeiten_abweichung'] as $c) {
+        expect($g)->not->toHaveKey($c);
+    }
+
+    // Ohne Gerät, Schritte ohne Zeit
+    $nackt = $this->gulasch($this->rootTeam, [], false);
+    DB::table('foodalchemist_recipe_equipment')->where('recipe_id', $nackt->id)->delete();
+    \Platform\FoodAlchemist\Models\FoodAlchemistRecipeStep::create(['team_id' => $this->rootTeam->id, 'recipe_id' => $nackt->id,
+        'ebene' => 'produktion', 'position' => 1, 'text' => 'Schneiden']);
+    expect($codes($nackt))->toMatchArray(['geraetetyp' => 'wichtig', 'schrittzeiten' => 'wichtig']);
+
+    // Kombidämpfer ohne Behälter, kein Standard
+    DB::table('foodalchemist_recipe_equipment')->insert(['recipe_id' => $nackt->id, 'equipment_id' => $this->typId('Kombidämpfer'),
+        'source' => 'manual', 'created_at' => now(), 'updated_at' => now()]);
+    expect($codes($nackt->fresh()))->toMatchArray(['kombi_behaelter' => 'wichtig', 'standardgeraet' => 'hinweis']);
+    $this->gnBehaelter($this->rootTeam, $nackt, 'garen');
+    expect($codes($nackt->fresh()))->not->toHaveKey('kombi_behaelter');
+
+    // Manuelle Zeit weicht ab
+    app(RecipeService::class)->update($this->rootTeam, $this->gulasch->id, ['work_time_min' => 90]);
+    expect($codes($this->gulasch->fresh()))->toMatchArray(['schrittzeiten_abweichung' => 'hinweis']);
+});
+
+it('Produktionsauftrag mit drei Zielen: eine Zeile, ein Lauf (600 kg, 3 Durchgänge, 840 min); Nachkalkulation 280/350/210', function () {
+    $svc = app(\Platform\FoodAlchemist\Services\Produktion\ProductionOrderService::class);
+    $auftrag = $svc->saveNew($this->rootTeam, '2027-01-20', 'Gulasch Woche 3', [
+        ['source_ref' => 'a', 'recipe_id' => $this->gulasch->id, 'amount_kg' => 200.0],
+        ['source_ref' => 'b', 'recipe_id' => $this->gulasch->id, 'amount_kg' => 250.0],
+        ['source_ref' => 'c', 'recipe_id' => $this->gulasch->id, 'amount_kg' => 150.0],
+    ]);
+    $line = $auftrag->lines()->where('recipe_id', $this->gulasch->id)->firstOrFail();
+    expect((float) $line->produzierte_menge_kg)->toBe(600.0)->and((int) $line->arbeitszeit_min)->toBe(840);
+
+    $nach = app(\Platform\FoodAlchemist\Services\Bestellung\OrderCostingService::class)->nachkalkulation($this->rootTeam, $auftrag->fresh());
+    expect($nach['sicht'])->toBe('nach')
+        ->and(collect($nach['ziele'])->pluck('lohnzeit_min', 'source_ref')->all())->toBe(['a' => 280.0, 'b' => 350.0, 'c' => 210.0]);
+});
