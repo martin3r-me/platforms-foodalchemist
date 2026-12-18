@@ -94,3 +94,40 @@ it('ohne neue Parameter bleibt die Antwort wie bisher (alle offenen, volle messa
         ->and($r->data)->not->toHaveKey('vorlagen')
         ->and($r->data['auftraege'][0]['messages'][0]['content'])->toBe($this->kanon);
 });
+
+it('B3: Auswahllisten im Kontext (Kategorien) kommen je Paket nur einmal, rezeptbezogene Werte bleiben am Auftrag', function () {
+    $kategorien = [];
+    for ($i = 1; $i <= 120; $i++) {
+        $kategorien[$i] = "Kategorie Nummer {$i}";
+    }
+    $anweisung = str_repeat('Wähle die passende Kategorie aus der Liste. ', 8);
+    foreach (['k1' => 'Creme: Meerrettich-Schmand', 'k2' => 'Jus: Kalb'] as $uuid => $name) {
+        DB::table('foodalchemist_ki_auftraege')->insert([
+            'uuid' => $uuid, 'team_id' => $this->rootTeam->id, 'feature' => 'recipe.category', 'messages_hash' => $uuid,
+            'messages' => json_encode([['role' => 'system', 'content' => $this->kanon],
+                ['role' => 'user', 'content' => $anweisung."\n\nKontext:\n".json_encode(['name' => $name, 'category_id' => null, 'kategorien' => $kategorien], JSON_UNESCAPED_UNICODE)]]),
+            'lauf_key' => 'recipe-enrich:1:k', 'status' => 'offen', 'laeuft_ab_at' => now()->addHour(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+    $voll = ($this->get)(['features' => ['recipe.category']]);
+    $kompakt = ($this->get)(['features' => ['recipe.category'], 'compact' => true]);
+    $v = $kompakt->data['vorlagen'];
+    $listen = array_filter($v, fn ($x) => ($x['role'] ?? '') === 'kontext');
+
+    expect($listen)->toHaveCount(1)
+        ->and(array_values($listen)[0]['schluessel'])->toBe('kategorien')
+        ->and($v)->toHaveCount(3)                                                   // Kanon, Anweisung, Liste — je einmal
+        ->and($kompakt->data['auftraege'][0]['messages'][1]['kontext']['name'])->toBe('Creme: Meerrettich-Schmand')
+        ->and($kompakt->data['auftraege'][1]['messages'][1]['kontext']['name'])->toBe('Jus: Kalb')
+        ->and($kompakt->data['auftraege'][1]['messages'][1]['kontext']['kategorien'])->toBe('@vorlage:'.array_key_first($listen))
+        ->and(mb_strlen(json_encode($kompakt->data)))->toBeLessThan(mb_strlen(json_encode($voll->data)) * 0.6);
+
+    // inhaltlich verlustfrei: Anweisung + Kontext mit eingesetzter Liste = Original
+    foreach ($kompakt->data['auftraege'] as $n => $a) {
+        $m = $a['messages'][1];
+        $kontext = array_map(fn ($w) => is_string($w) && str_starts_with($w, '@vorlage:') ? json_decode($v[substr($w, 9)]['content'], true) : $w, $m['kontext']);
+        $original = $voll->data['auftraege'][$n]['messages'][1]['content'];
+        [$kopf, $json] = explode("\n\nKontext:\n", $original, 2);
+        expect($v[$m['vorlage']]['content'])->toBe($kopf)->and($kontext)->toBe(json_decode($json, true));
+    }
+});
