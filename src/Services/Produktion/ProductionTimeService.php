@@ -172,9 +172,8 @@ class ProductionTimeService
         $standzeit = max(0.0, (float) ($schritte['passiv'] ?? $recipe->standzeit_min ?? 0));
         // §7: Durchlauf = Lohnzeit + Durchgänge × Standzeit (nacheinander, E6) — nur Basisrezepte auf kg-Basis; sonst wie bisher.
         $passive = $geraet !== null ? $standzeit * $operations : $standzeit;
-        if ($geraet !== null) {
-            $warnings = array_merge($warnings, $geraet['hinweise']);
-        }
+        // Gerät-Hinweise (Gerät fehlt, Behälter fehlt, Dichte fehlt) stehen in `geraet.hinweise` — nicht in den Auftrags-Warnungen,
+        // sonst trüge jeder Auftrag mit nicht angereicherten Rezepten eine Zeile je Rezept (die Lücke meldet REIFE).
 
         // Spec 83 B3c/B3j: am Gericht zwei getrennte Blöcke — Regenerieren und Anrichten (Pass einrichten entfällt).
         $bloecke = null;
@@ -227,7 +226,7 @@ class ProductionTimeService
             'regenerieren_minutes' => round($regen, 3),
             'bloecke' => $bloecke,                                      // nur am Gericht, sonst null
             // Spec Geräte/Ansatz §7: Gerät, Variante, Ansatz, Durchgänge und Minuten je Art (nur Basisrezepte auf kg-Basis)
-            'geraet' => $geraet !== null ? array_diff_key($geraet, ['hinweise' => true]) : null,
+            'geraet' => $geraet,
             'minuten_je_art' => $geraet !== null ? [
                 'einmal' => round($setup + ($schritte !== null ? $schritte['je_kg_einmal'] * $variableQuantity : $variable), 3),
                 'je_durchgang' => round($batch + ($schritte !== null ? $schritte['je_kg_durchgang'] * $variableQuantity : 0.0), 3),
@@ -236,6 +235,38 @@ class ProductionTimeService
             'zeiten_quelle' => $recipe->is_sales_recipe ? null : ($schritte !== null ? 'schritte' : ($recipe->zeiten_quelle === 'manuell' ? 'manuell' : 'felder')),
             'warnings' => array_values(array_unique($warnings)),
         ];
+    }
+
+    /**
+     * Spec Geräte/Ansatz E11: ein Produktionslauf bündelt mehrere Aufträge desselben Basisrezepts. Gerechnet wird EINMAL
+     * über die Summe (Gerät, Durchgänge, Lohnzeit), dann nach kg-Anteil auf die Aufträge verteilt; der Rundungsrest geht
+     * an den größten Anteil. `sicht` = vor (Vorkalkulation, jeder Auftrag allein gerechnet ergäbe mehr) | nach
+     * (Nachkalkulation des tatsächlichen Laufs). Gerichte rechnen nicht über Läufe.
+     *
+     * @param  array<int|string, float>  $mengenKg  Schlüssel = Auftrag/Ziel, Wert = kg
+     * @return array{gesamt: array<string, mixed>, menge_kg: float, sicht: string, anteile: array<int|string, array{menge_kg: float, anteil: float, lohnzeit_min: float, durchlauf_min: float}>}
+     */
+    public function lauf(Team $team, FoodAlchemistRecipe $recipe, array $mengenKg, ?FoodAlchemistProductionStation $station = null, string $sicht = 'nach'): array
+    {
+        $mengen = array_map(fn ($m) => max(0.0, (float) $m), $mengenKg);
+        $summe = array_sum($mengen);
+        $gesamt = $this->calculate($team, $recipe, $summe, 'kg', $station);
+        $lohn = (float) $gesamt['active_person_minutes'];
+        $durch = (float) $gesamt['elapsed_minutes'];
+
+        $anteile = [];
+        foreach ($mengen as $k => $m) {
+            $q = $summe > 0 ? $m / $summe : (count($mengen) > 0 ? 1 / count($mengen) : 0.0);
+            $anteile[$k] = ['menge_kg' => round($m, 3), 'anteil' => round($q, 6),
+                'lohnzeit_min' => round($lohn * $q, 1), 'durchlauf_min' => round($durch, 1)];
+        }
+        if ($anteile !== []) {
+            $groesster = array_keys($mengen, max($mengen))[0];
+            $rest = round($lohn - array_sum(array_column($anteile, 'lohnzeit_min')), 1);
+            $anteile[$groesster]['lohnzeit_min'] = round($anteile[$groesster]['lohnzeit_min'] + $rest, 1);
+        }
+
+        return ['gesamt' => $gesamt, 'menge_kg' => round($summe, 3), 'sicht' => in_array($sicht, ['vor', 'nach'], true) ? $sicht : 'nach', 'anteile' => $anteile];
     }
 
     /**

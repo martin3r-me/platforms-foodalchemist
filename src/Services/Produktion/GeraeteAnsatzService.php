@@ -34,7 +34,7 @@ class GeraeteAnsatzService
     /** @var array<string, \Illuminate\Support\Collection> Teamprofil-Varianten je Team (je Anfrage zwischengespeichert). */
     private array $profilCache = [];
 
-    public function __construct(private readonly BehaelterBedarfService $behaelter) {}
+    public function __construct(private readonly RezeptBehaelterRechnung $behaelter) {}
 
     /**
      * @return array{geraet:?string, geraet_id:?int, variante:?string, variante_id:?int, kapazitaet_art:?string, kapazitaet_info:?string,

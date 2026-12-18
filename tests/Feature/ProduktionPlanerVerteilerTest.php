@@ -12,7 +12,7 @@ use Platform\FoodAlchemist\Services\TeamSettingsService;
 use Platform\FoodAlchemist\Tests\Support\SeedsTeamHierarchy;
 use Platform\FoodAlchemist\Tests\TestCase;
 
-uses(TestCase::class, SeedsTeamHierarchy::class);
+uses(TestCase::class, SeedsTeamHierarchy::class, \Platform\FoodAlchemist\Tests\Support\GeraeteWelt::class);
 
 /**
  * Stufe 3 P3.3 — Verteiler: routet auf den Rezept-Default-Posten und zieht vorproduzierbare
@@ -125,36 +125,42 @@ it('speichert die Planer-Rezeptfelder über den Editor-Service (Whitelist erweit
         ->and((float) $r->batch_max_kg)->toBe(12.5);
 });
 
-it('verwendet die kleinste Batchgrenze aus Rezept, Posten und Team-Standard', function () {
-    $kessel = Station::create(['team_id' => $this->rootTeam->id, 'slug' => 'kessel', 'name' => 'Großer Kessel', 'batch_max_kg' => 40.0]);
+it('Gerät aus dem Teamprofil bestimmt den Ansatz, der Posten deckelt (Spec Geräte/Ansatz)', function () {
+    // Fond flüssig im Topf 20 l: 20 × 80 % × 1,0 = 16 kg je Durchgang → 24 kg = 2 Durchgänge × 300 = 600.
+    $this->fond->update(['dichteklasse' => 'fluessig']);
+    $this->hakeVariantenAn($this->rootTeam, ['Topf 20 l']);
+    $this->rezeptGeraete($this->fond, ['Topf' => []]);
     $auftrag = $this->svc->saveNew($this->rootTeam, '2026-08-20', 'Fond groß', [
-        ['source_ref' => 'r:fond', 'recipe_id' => $this->fond->id, 'amount_kg' => 24.0],   // 24 kg Bedarf
+        ['source_ref' => 'r:fond', 'recipe_id' => $this->fond->id, 'amount_kg' => 24.0],
     ]);
     $line = Line::where('production_order_id', $auftrag->id)->where('recipe_id', $this->fond->id)->firstOrFail();
-    // Ohne Posten greift der globale Default-Kessel (20 kg): 24 kg = 2 Koch-Vorgänge × 300.
     expect((int) $line->arbeitszeit_min)->toBe(600);
 
-    // Der 40-kg-Posten ist großzügiger als der 20-kg-Team-Standard. Der kleinere
-    // Team-Wert bleibt wirksam, also werden weiterhin zwei Vorgänge benötigt.
+    // Ein großzügiger Posten (40 kg) ändert nichts — das Gerät ist kleiner.
+    $kessel = Station::create(['team_id' => $this->rootTeam->id, 'slug' => 'kessel', 'name' => 'Großer Kessel', 'batch_max_kg' => 40.0]);
     $this->svc->assignLine($this->rootTeam, $line->id, ['station_id' => $kessel->id]);
     expect((int) $line->fresh()->arbeitszeit_min)->toBe(600);
+
+    // Ein enger Posten (10 kg) deckelt: 24 kg = 3 Durchgänge × 300 = 900.
+    $klein = Station::create(['team_id' => $this->rootTeam->id, 'slug' => 'klein', 'name' => 'Kleiner Posten', 'batch_max_kg' => 10.0]);
+    $this->svc->assignLine($this->rootTeam, $line->id, ['station_id' => $klein->id]);
+    expect((int) $line->fresh()->arbeitszeit_min)->toBe(900);
 });
 
-it('nutzt den Team-Standard-Topf-Deckel als Fallback, wenn Rezept und Posten keinen haben', function () {
-    // Ohne Team-Setting greift die Code-Konstante (20 kg): 24 kg = 2 Koch-Vorgänge × 300 = 600.
+it('der Team-Standard-Topf-Deckel zählt nicht mehr; ohne Gerät ist der Ertrag der Ansatz (E10)', function () {
+    // Ohne Gerät: Ertrag 4 kg je Ansatz → 24 kg = 6 Durchgänge × 300 = 1800, mit und ohne Team-Standard.
     $ohne = $this->svc->saveNew($this->rootTeam, '2026-08-20', 'Fond A', [
         ['source_ref' => 'r:fond', 'recipe_id' => $this->fond->id, 'amount_kg' => 24.0],
     ]);
     $lineOhne = Line::where('production_order_id', $ohne->id)->where('recipe_id', $this->fond->id)->firstOrFail();
-    expect((int) $lineOhne->arbeitszeit_min)->toBe(600);
+    expect((int) $lineOhne->arbeitszeit_min)->toBe(1800);
 
-    // Team pflegt einen 40-kg-Standardkessel → 24 kg passen in EINEN Vorgang → 300.
     app(TeamSettingsService::class)->update($this->rootTeam, ['default_batch_max_kg' => 40.0]);
     $mit = $this->svc->saveNew($this->rootTeam, '2026-08-21', 'Fond B', [
         ['source_ref' => 'r:fond', 'recipe_id' => $this->fond->id, 'amount_kg' => 24.0],
     ]);
     $lineMit = Line::where('production_order_id', $mit->id)->where('recipe_id', $this->fond->id)->firstOrFail();
-    expect((int) $lineMit->arbeitszeit_min)->toBe(300);
+    expect((int) $lineMit->arbeitszeit_min)->toBe(1800);
 });
 
 it('speichert die Planer-Felder auch beim NEUANLEGEN (Create-Parität)', function () {

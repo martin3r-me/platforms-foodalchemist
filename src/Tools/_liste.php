@@ -479,6 +479,7 @@ return [
     \Platform\FoodAlchemist\Tools\ProductionStationsGetTool::class,
     \Platform\FoodAlchemist\Tools\ProductionStationsPutTool::class,
     \Platform\FoodAlchemist\Tools\ProduktionsblattGetTool::class,
+    \Platform\FoodAlchemist\Tools\ProduktionszeitPreviewTool::class,
     \Platform\FoodAlchemist\Tools\ProduktpassAbweichungEntscheidenTool::class,
     \Platform\FoodAlchemist\Tools\ProduktpassAllergeneBestaetigenTool::class,
     \Platform\FoodAlchemist\Tools\ProduktpassGetTool::class,

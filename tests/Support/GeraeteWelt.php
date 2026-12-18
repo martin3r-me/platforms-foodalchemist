@@ -18,11 +18,13 @@ trait GeraeteWelt
 {
     protected function typId(string $name): int
     {
+        app(\Platform\FoodAlchemist\Services\Produktion\GeraeteKatalogService::class)->standardVariantenAnlegen();   // idempotent
         return (int) DB::table('foodalchemist_vocab_kitchen_equipment')->whereNull('team_id')->whereNull('parent_id')->where('name', $name)->value('id');
     }
 
     protected function variantenId(string $name): int
     {
+        app(\Platform\FoodAlchemist\Services\Produktion\GeraeteKatalogService::class)->standardVariantenAnlegen();   // idempotent
         return (int) DB::table('foodalchemist_vocab_kitchen_equipment')->whereNotNull('parent_id')->where('name', $name)->value('id');
     }
 

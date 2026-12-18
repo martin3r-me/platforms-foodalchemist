@@ -494,8 +494,10 @@ class RecipeOneShotService
     {
         try {
             // Spec Geräte/Ansatz §10: nur Gerätetypen (keine Größen-Varianten), dazu Füllgrad je Volumen-Typ und das Standardgerät.
+            // je Slug EINE Zeile: die eigene vor der geerbten/globalen (F2: derselbe Slug kann je Team existieren)
             $typen = FoodAlchemistVocabKochequipment::visibleToTeam($team)->typen()
-                ->where('is_inactive', false)->orderBy('sort_order')->get(['id', 'slug', 'kapazitaet_art']);
+                ->where('is_inactive', false)->orderByRaw('team_id IS NULL')->orderByDesc('team_id')->orderBy('sort_order')
+                ->get(['id', 'slug', 'kapazitaet_art', 'team_id'])->unique('slug')->values();
             $vokabular = $typen->pluck('slug')->all();
 
             $vorschlag = app(\Platform\FoodAlchemist\Services\Ai\AiGatewayService::class)->propose('recipe.equipment', [

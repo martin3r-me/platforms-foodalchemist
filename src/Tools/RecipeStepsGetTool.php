@@ -78,6 +78,8 @@ class RecipeStepsGetTool extends FoodAlchemistTool implements ToolContract, Tool
                 'position' => (int) $s->position,
                 'phase' => $s->phase,
                 'text' => $s->text,
+                // Spec Geräte/Ansatz: Zeit je Schritt (nur Ebene produktion am Basisrezept)
+                'zeit_art' => $s->zeit_art, 'zeit_fix_min' => $s->zeit_fix_min, 'zeit_je_kg_min' => $s->zeit_je_kg_min, 'zeit_quelle' => $s->zeit_quelle,
                 'photos' => $s->photos->map(fn ($f) => [
                     'id' => $f->id, 'url' => $f->url(), 'caption' => $f->caption,
                     'is_result' => (bool) $f->is_result,
@@ -90,7 +92,7 @@ class RecipeStepsGetTool extends FoodAlchemistTool implements ToolContract, Tool
     {
         return [
             'category' => 'read',
-            'tags' => ['foodalchemist', 'rezept', 'recipe', 'zubereitung', 'steps', 'anleitung'],
+            'tags' => ['foodalchemist', 'rezept', 'recipe', 'zubereitung', 'steps', 'anleitung', 'arbeitszeit'],
             'read_only' => true,
             'idempotent' => true,
             'risk_level' => 'read',

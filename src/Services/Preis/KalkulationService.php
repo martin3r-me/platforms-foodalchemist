@@ -168,6 +168,51 @@ class KalkulationService
     }
 
     /**
+     * Spec Geräte/Ansatz §8 (E9): Produktionslohn bei EINEM Standardansatz — Lohnzeit ÷ 60 × Stundensatz × (1 + LNK),
+     * je kg und je Portion. Nur Anzeige (RecipeModal, recipes.GET): recipeHk und der VK bleiben unverändert. Der echte
+     * Lohn eines Auftrags kommt aus dem Produktionslauf ({@see \Platform\FoodAlchemist\Services\Produktion\ProductionTimeService::lauf}).
+     * null = Gericht, Stück-Rezept oder kein Standardgerät/kein Ansatz.
+     *
+     * @return array{geraet:string, ansatz_kg:float, quelle:string, lohnzeit_min:float, lohn_eur:float, lohn_je_kg:float,
+     *               lohn_je_portion:?float, stundensatz:float, lnk_pct:float, text:string}|null
+     */
+    public function standardLohn(Team $team, FoodAlchemistRecipe $recipe, ?FoodAlchemistOutlet $outlet = null): ?array
+    {
+        if ($recipe->is_sales_recipe || ($recipe->yield_pieces !== null && (float) $recipe->yield_pieces > 0 && ! ((float) ($recipe->yield_kg ?? 0) > 0))) {
+            return null;
+        }
+        $std = app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->standard($team, $recipe);
+        if ($std === null || ! ((float) ($std['ansatz_kg'] ?? 0) > 0)) {
+            return null;
+        }
+        $kg = (float) $std['ansatz_kg'];
+        $zeit = app(\Platform\FoodAlchemist\Services\Produktion\ProductionTimeService::class)->calculate($team, $recipe, $kg, 'kg');
+        $min = (float) $zeit['active_person_minutes'];
+        $satz = $this->settings->stundensatz($team, $outlet);
+        $lnk = $this->settings->lohnnebenkostenPct($team, $outlet);
+        $eur = $min / 60 * $satz * (1 + $lnk / 100);
+        $jeKg = $eur / $kg;
+        $anzahl = $this->resolver->portionenJeAnsatz($recipe);
+        $yield = (float) ($recipe->yield_kg_manual ?? $recipe->yield_kg ?? 0);
+        $jePortion = $anzahl > 0 && $yield > 0 ? $jeKg * $yield / $anzahl : null;
+        $kgText = rtrim(rtrim(number_format($kg, 1, ',', ''), '0'), ',');
+
+        return [
+            'geraet' => (string) $std['variante'],
+            'ansatz_kg' => round($kg, 2),
+            'quelle' => (string) $std['quelle'],
+            'lohnzeit_min' => round($min, 1),
+            'lohn_eur' => round($eur, 2),
+            'lohn_je_kg' => round($jeKg, 2),
+            'lohn_je_portion' => $jePortion !== null ? round($jePortion, 3) : null,
+            'stundensatz' => $satz,
+            'lnk_pct' => $lnk,
+            'text' => 'Produktionslohn bei Standardansatz ('.$std['variante'].', '.$kgText.' kg): '
+                .number_format($jeKg, 2, ',', '.').' €/kg',
+        ];
+    }
+
+    /**
      * Concept-Kalkulation pro Person: HK1 = Σ Wareneinsatz/Person (preisCockpit), Lohn
      * aus dem Arbeitszeit-Rollup/Person (M-K2), Vollkosten-Marge gegen den Concept-€/Person.
      *

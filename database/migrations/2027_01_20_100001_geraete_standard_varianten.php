@@ -12,6 +12,11 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Nur in einer Installation mit Geräte-Vokabular (Produktion): eine leere Datenbank (Neuinstallation, Tests) bekommt
+        // die Varianten erst mit dem Vokabular — sonst stünden Typen ohne den Rest des Katalogs da.
+        if (! \Illuminate\Support\Facades\DB::table('foodalchemist_vocab_kitchen_equipment')->whereNull('team_id')->whereNull('deleted_at')->exists()) {
+            return;
+        }
         app(GeraeteKatalogService::class)->standardVariantenAnlegen();
     }
 

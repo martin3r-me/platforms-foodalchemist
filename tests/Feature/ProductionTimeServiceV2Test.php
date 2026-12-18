@@ -79,7 +79,7 @@ it('meldet eine nicht umrechenbare variable Bezugsart sichtbar', function () {
     $result = $this->times->calculate($this->rootTeam, $recipe, 5, 'kg');
 
     expect($result['variable_minutes'])->toBe(0.0)
-        ->and(collect($result['warnings'])->filter(fn ($w) => str_contains($w, 'Variable Zeit'))->all())->toHaveCount(1);
+        ->and($result['warnings'])->toHaveCount(1);
 });
 
 it('zaehlt Ruestzeit am Basisrezept, ignoriert sie am Gericht', function () {

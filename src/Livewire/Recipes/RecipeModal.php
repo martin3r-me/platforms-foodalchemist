@@ -753,7 +753,7 @@ class RecipeModal extends Component
                 'name' => $this->form['name'],
                 'equipment_slugs' => [],
                 // F2 (unique je Team): nur das sichtbare Equipment — sonst stünden fremde Mandanten-Kopien im Vokabular
-                'vokabular' => FoodAlchemistVocabKochequipment::visibleToTeam(Auth::user()?->currentTeamRelation)->pluck('slug')->unique()->values()->all(),
+                'vokabular' => FoodAlchemistVocabKochequipment::visibleToTeam(Auth::user()?->currentTeamRelation)->typen()->pluck('slug')->unique()->values()->all(),
                 'zutaten' => $r?->ingredients?->take(30)->map->anzeigeName()->filter()->values()->all() ?? [],
             ]);
         } catch (\RuntimeException $e) {
@@ -764,7 +764,7 @@ class RecipeModal extends Component
         $slugs = array_filter((array) ($vorschlag->werte['equipment_slugs'] ?? []), 'is_string');
         if ($slugs !== []) {
             // je Slug EINE Zeile: die eigene vor der geerbten/globalen (seit F2 kann derselbe Slug je Team existieren)
-            $ids = FoodAlchemistVocabKochequipment::visibleToTeam(Auth::user()?->currentTeamRelation)->whereIn('slug', $slugs)
+            $ids = FoodAlchemistVocabKochequipment::visibleToTeam(Auth::user()?->currentTeamRelation)->typen()->whereIn('slug', $slugs)
                 ->orderByRaw('team_id IS NULL')->orderByDesc('team_id')->get(['id', 'slug'])->unique('slug')
                 ->pluck('id')->map(fn ($i) => (string) $i)->all();
             $this->form['equipment_ids'] = array_values(array_unique([...$this->form['equipment_ids'], ...$ids]));
@@ -1238,7 +1238,7 @@ class RecipeModal extends Component
                 'category' => $r?->category_id !== null ? ($r?->category_source ?? 'import') : 'unbefüllt',
             ],
             'equipmentListe' => ($this->geladeneTabs['preparation'] ?? false)
-                ? FoodAlchemistVocabKochequipment::orderBy('group_name')->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'group_name'])
+                ? FoodAlchemistVocabKochequipment::typen()->orderBy('group_name')->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'group_name', 'kapazitaet_art'])
                 : collect(),
             'hauptgruppen' => ($this->geladeneTabs['eigenschaften'] ?? false) && $team !== null ? $recipes->mainGroups($team) : collect(),
             'kategorien' => ($this->geladeneTabs['eigenschaften'] ?? false) && $this->form['hauptgruppe_id'] !== null && $team !== null
