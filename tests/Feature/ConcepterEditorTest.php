@@ -349,6 +349,31 @@ it('Übergabe A2.4: optionale Positionen zählen nicht in die Auto-Summe, bleibe
         ->and($zeilen->where('optional', true)->count())->toBe(1);
 });
 
+it('Konzept ohne Gesamtpreis (einzel): kein gespeicherter Preis je Person, ab-Preis im Cockpit, Summe nur als Info', function () {
+    \Platform\FoodAlchemist\Models\FoodAlchemistVocabEinheit::create([
+        'team_id' => $this->rootTeam->id, 'slug' => 'portion', 'display_de' => 'Portion', 'dimension' => 'count',
+    ]);
+    $comp = Livewire::test(Editor::class)->call('oeffnen', 'concepts', $this->concept->id);
+    $comp->call('positionEinfuegen', 'gericht', $this->green->id);   // green: vk_netto 2.00
+    $comp->call('positionEinfuegen', 'gericht', $this->green->id);
+    $this->concept->update(['price_display' => 'einzel']);
+
+    $svc = app(ConceptService::class);
+    $cockpit = $svc->preisCockpit($this->concept->fresh());
+    expect($cockpit['einzelpreise'])->toBeTrue()
+        ->and($cockpit['ab_preis'])->toBe(2.0)
+        ->and((float) $cockpit['summe_pro_person'])->toBe(4.0);
+
+    $c = $svc->recomputeCache($this->concept->fresh())->fresh();
+    expect($c->price_per_person_cache)->toBeNull()
+        ->and((float) $c->calculated_price_per_person)->toBe(4.0)
+        ->and((bool) $c->price_incomplete)->toBeFalse();
+
+    // Gegenprobe: gesamt behält den Summenpreis
+    $this->concept->update(['price_display' => 'gesamt']);
+    expect((float) $svc->recomputeCache($this->concept->fresh())->fresh()->price_per_person_cache)->toBe(4.0);
+});
+
 it('Hotfix 18.12.: ein Konzept nur aus optionalen Positionen (Auswahl wie City Rush) rechnet wie vorher — Summe, nicht 0 €', function () {
     \Platform\FoodAlchemist\Models\FoodAlchemistVocabEinheit::create([
         'team_id' => $this->rootTeam->id, 'slug' => 'portion', 'display_de' => 'Portion', 'dimension' => 'count',

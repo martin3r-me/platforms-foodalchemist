@@ -705,7 +705,7 @@ class ConceptService
                     'fehlende' => [], 'quelle' => 'team_kalkulation'];
             }
 
-            return $preis->cockpit($concept, $team, $outlet);
+            return $this->ohneGesamtpreis($concept, $preis->cockpit($concept, $team, $outlet));
         }
 
         $z = app(\Platform\FoodAlchemist\Services\Concepter\CockpitZeilen::class)->rechne($concept, $outlet);   // CQ 2.6: Zeilen + VK-Lücke
@@ -718,7 +718,7 @@ class ConceptService
             && ! $expired && $concept->price_per_person_manual !== null;
         $preis = $manuell ? round((float) $concept->price_per_person_manual, 2) : $summe;
 
-        return [
+        return $this->ohneGesamtpreis($concept, [
             'zeilen' => $zeilen,
             'price_per_person' => $preis,
             'summe_pro_person' => $summe,        // berechnete Summe der Positionen (auch im manuellen Modus, zur Anzeige)
@@ -728,7 +728,37 @@ class ConceptService
             'hat_leer' => $z['hat_leer'],
             'hat_ek_luecke' => $z['hat_ek_luecke'],   // ≥1 Gramm-Position ohne Portionsgewicht → EK unvollständig
             'hat_vk_luecke' => $z['hat_vk_luecke'],   // ≥1 Position ohne berechenbaren VK → Summe zu niedrig, Zeile price=null
-        ];
+        ]);
+    }
+
+    /**
+     * Konzept ohne Gesamtpreis (Dominique 18.12.2026): steht ein KONZEPT auf price_display=einzel (Auswahl wie City Rush,
+     * Menü-Bausteine — jedes Paket hat seinen Preis, der Kunde wählt), ist die Summe aller Positionen kein Verkaufspreis.
+     * Bis heute blendete nur das Foodbook sie aus; Cache, Liste und Kalkulation zeigten 206 € statt „ab 3,40 €".
+     *
+     * Das Cockpit markiert das nur (einzelpreise, ab_preis) und rechnet sonst unverändert — rund zehn Leser casten
+     * price_per_person auf float, ein null würde dort wieder 0 € erzeugen. Den Gesamtpreis nimmt erst der CACHE weg
+     * ({@see refreshCache}); dessen Leser prüfen auf null.
+     * Nur kind=konzept (ein Paket wird eingebettet und braucht dort seinen Preis), nicht bei manuellem Konzept-VK.
+     *
+     * @param  array<string, mixed>  $c
+     * @return array<string, mixed>
+     */
+    private function ohneGesamtpreis(FoodAlchemistConcept $concept, array $c): array
+    {
+        if (! self::ohneGesamtpreisGilt($concept, $c)) {
+            return $c;
+        }
+        $preise = collect($c['zeilen'] ?? [])->pluck('price')->filter(fn ($p) => $p !== null && (float) $p > 0)->map(fn ($p) => (float) $p);
+
+        return $c + ['einzelpreise' => true, 'ab_preis' => $preise->isNotEmpty() ? round($preise->min(), 2) : null];
+    }
+
+    /** @param  array<string, mixed>  $cockpit */
+    public static function ohneGesamtpreisGilt(FoodAlchemistConcept $concept, array $cockpit): bool
+    {
+        return $concept->istEinzelpreis() && ($concept->kind ?? 'konzept') !== 'paket'
+            && ! in_array($cockpit['price_mode'] ?? 'auto', ['fixed', 'manuell'], true);
     }
 
     /**
@@ -792,7 +822,8 @@ class ConceptService
             'price_mode' => $expired ? 'auto' : ($concept->price_mode ?: 'auto'),
             'price_per_person_manual' => $expired ? null : $concept->price_per_person_manual,
             'calculated_price_per_person' => $cockpit['summe_pro_person'],
-            'price_per_person_cache' => $cockpit['price_per_person'],
+            // 18.12.2026: Konzept ohne Gesamtpreis → kein Preis je Person (null, nicht 0 €); die Summe bleibt in calculated_price_per_person
+            'price_per_person_cache' => ($cockpit['einzelpreise'] ?? false) ? null : $cockpit['price_per_person'],
             'price_incomplete' => ConceptPreisService::unvollstaendig($cockpit),   // CQ price_incomplete: einzige Schreibstelle
             'price_calculation_source' => 'children_sum',
             'price_calculation_version' => \Platform\FoodAlchemist\Services\Preis\CatalogPricingService::VERSION,

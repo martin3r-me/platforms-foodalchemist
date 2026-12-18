@@ -224,7 +224,14 @@ class OrderCostingService
         $hk2 = $hk + $hkSurcharges;
         $costBreakdown[] = ['key' => 'hk2', 'label' => 'HK2 (Vollkosten)', 'amount' => $hk2, 'stage' => 'total'];
         $target = $hk2 * (1 + $this->settings->margePct($team, $outlet) / 100);
+        // Konzept ohne Gesamtpreis (18.12.2026): es gibt keinen Verkaufspreis je Person — die Summe aller Positionen bleibt
+        // als Rechengröße stehen, wird aber ausdrücklich als solche gewarnt; kalkuliert wird je Paket.
+        $einzelpreise = (bool) ($catalogCockpit['einzelpreise'] ?? false);
         $catalogPp = (float) ($catalogCockpit['price_per_person'] ?? 0);
+        if ($einzelpreise) {
+            $warnings[] = 'Konzept ohne Gesamtpreis (Einzelpreise): der Kunde wählt Pakete. Preis und MEK hier sind die Summe ALLER Positionen, '
+                . 'kein Verkaufspreis — je Paket kalkulieren (concepts.KALKULATION mit der Paket-ID).';
+        }
         $catalogTotal = $catalogPp * $pax;
         if ($recipesWithoutActiveTime !== []) {
             $warnings[] = sprintf(
@@ -238,6 +245,8 @@ class OrderCostingService
         return [
             'pax' => $pax,
             'catalog_price_per_person' => round($catalogPp, 2),
+            'einzelpreise' => $einzelpreise,
+            'ab_preis' => $catalogCockpit['ab_preis'] ?? null,
             // Nachtest #1041: optionale Positionen (Zusatz) — sichtbar mit Preis, nicht in Preis, MEK und Zeit
             'optionale_positionen' => collect($catalogCockpit['zeilen'] ?? [])->filter(fn ($z) => ($z['optional'] ?? false) === true)
                 ->map(fn ($z) => ['label' => $z['label'] ?? null, 'price' => $z['price'] ?? null, 'ek' => $z['ek'] ?? null])->values()->all(),
