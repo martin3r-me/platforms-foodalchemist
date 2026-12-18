@@ -2246,6 +2246,17 @@ return [
         ],
         // Spec 60: recipe.pairing und recipe.anker entfallen — Pairing-Chips und KI-Anker am Rezept sind
         // durch das Aromenprofil (abgeleitet aus den Zutaten) und die Kombinationslogik ersetzt.
+        // Übergabe A2.6 (18.12.2026): die Anreicherung ließ die Lagerung leer (Stichprobe: 7 von 20 ohne Lagerart).
+        'recipe.lagerung' => [
+            'klasse' => 'mittel',
+            'task' => 'Lege Lagerart und Haltbarkeit der fertigen Produktion fest (Gastronomie, HACCP, vorsichtig schaetzen). '
+                . 'storage_type = Standard-Lagerart: gekuehlt, tiefgekuehlt oder trocken. storage_types = alle sinnvoll moeglichen '
+                . 'Lagerarten (z. B. gekuehlt und tiefgekuehlt). Haltbarkeit in ganzen Tagen je moeglicher Lagerart: '
+                . 'shelf_life_chilled_days (gekuehlt, frisch Zubereitetes meist 2-3, roher Fisch/Hack/Ei-Speisen 1), '
+                . 'shelf_life_frozen_days (tiefgekuehlt), shelf_life_dry_days (trocken). Zubereitung, Zutaten und Serviertemperatur '
+                . 'beachten; eine Haltbarkeit nur angeben, wenn sie belastbar ist (sonst Feld weglassen), nie laenger als ueblich: '
+                . 'werte = {storage_type, storage_types: [], shelf_life_chilled_days, shelf_life_frozen_days, shelf_life_dry_days}.',
+        ],
         'recipe.equipment' => [
             'klasse' => 'leicht',
             'task' => 'Schlage das Equipment-Set fuer die Produktion aus dem mitgegebenen '

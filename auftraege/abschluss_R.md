@@ -1,0 +1,13 @@
+# Entscheide R1–R4 umsetzen (14.11.2026)
+
+Lies `lueckenauftrag.md` (Werkzeuge, Ablauf, Schreibregeln, Team 1 prüfen) und `auftraege/fortsetzung.md` (vor jedem Ändern char_count Modul gegen `aktuell/` prüfen; bei Abweichung vollen Inhalt aus dem Modul holen und nach `aktuell/` schreiben). Dann `entscheidregister.md` Abschnitt R – er geht allem Älteren vor.
+
+Nur Regelwerk-Texte ändern, keine GP-/Artikeldaten. Jeder Text ≤ 4000 Zeichen (`mkput.py`), echte Umlaute, Stand-Zeile auf „Stand v3.10.1, 14.11.2026“ lassen bzw. ergänzen um den Entscheid. Nach jedem PUT: char_count im Modul = `len(text.rstrip('\n'))+1`, dann `bearbeitet/` nach `aktuell/` kopieren.
+
+## Aufgaben
+1. **R4 Startlisten freigeben.** `grep -l "nicht einzeln bestätigt" aktuell/*.md`. In jedem Treffer den Vermerk entfernen (z. B. „## Startliste (14.11.2026, noch nicht einzeln bestätigt)“ → „## Liste (Stand 14.11.2026)“; Zusätze wie „bestätigt sind …“ entfallen). Sätze „Startliste … noch nicht bestätigt“ im Fließtext ebenso. Prüflisten-Hinweise („Was nicht auf der Liste steht: Prüfliste“) bleiben.
+2. **R1 Derivate.** Muster `Zitrone: Saft, frisch` überall durch ein Wort ersetzen: `Zitronensaft: frisch`, `Orangenabrieb: TK`, `Limettensaft: konserviert`. Derivat-Kennzeichen (`is_derivat`, `derivat_von_gp_id` → Frucht) bleibt. Mindestens: `regelwerk-gp-12-anti-patterns-v380`, `regelwerk-gp-111-derivate-konservierungs-derivate`, das §11.2-Dossier zu Nebenprodukt-Derivaten (Slug per `knowledge.LIST` suchen, z. B. `112-derivate…`), `regelwerk-gp-817-…`, `regelwerk-gp-13-…`, `regelwerk-basisrezepte-11-derivat-typ-vokabular` (dort nur prüfen, passt evtl. schon). Grep auch nach `: Saft,`, `: Abrieb`, `: Schale`, `: Zesten`, `<Frucht>`. Achtung: Abrieb und Zesten bleiben zwei Formen (834-teil-2, 93-teil-2) – nur die Namensform ändern, wo eine Frucht mit Nebenprodukt hinter dem Doppelpunkt steht. Gegenbeispiel aufnehmen: `Zitrone: Saft, frisch` → `Zitronensaft: frisch`.
+3. **R2 Walnüsse.** `regelwerk-gp-61-singular-pflicht-produktnamen-v380-teil-2` (`Walnüsse`/`Walnusskerne`) und alle Namenslisten (62-teil-2, 836-*): geschälte Ware `Walnusskerne` (`Walnusskerne: Hälften`), mit Schale `Walnüsse`. Zwei GPs, nie zusammenführen. Andere Nüsse nicht ändern.
+4. **R3 Scampi.** `regelwerk-gp-824-fisch-detail-teil-3` (Prüfliste nennt „Scampi“) und ggf. 824-* / 62-teil-2: „Scampi“ = immer `Garnele` (Kaliber, roh/gekocht wie üblich), „Scampi“ ins Synonymfeld. `Kaisergranat` nur, wenn der Artikel Kaisergranat, Langustine oder Nephrops nennt. Beispiel: `Garnele: 16/20, roh, TK` (Artikel „Scampi 16/20 roh TK“).
+
+Bericht: Tabelle Slug | Version | Zeichen | was geändert; dann Widersprüche oder Stellen, die du nicht eindeutig ändern konntest.

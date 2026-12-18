@@ -1,0 +1,4 @@
+# Entscheide Y (RF-01 bis RF-19) ins Regelwerk (15.11.2026)
+Arbeitsweise wie `auftraege/regeln_VW.md` (Team 1, nur Regelwerk, ≤ 4000 Zeichen, char_count-Prüfung, bearbeitet → aktuell, neues `-teil-N` per POST wenn voll, `pruefe_bestand.py`). Entscheide: `entscheidregister.md` Abschnitt Y (geht vor). Fallquelle: `regelfragen_RF_2026-11-15.md`.
+Jede Y-Zeile ins passende Bereichsdossier (Getränke-Material 71a/91, Wurst 821, Käse 825, Molkerei 826, Kartoffel 833, Krupuk 836/316, Kakao 836, Marken-Kürzel 510-teil-5, Garnitur 831, Belege 91-teil-3) mit Beispiel/Gegenbeispiel; widersprechende Stellen anpassen (825 R11, 826-teil-3 R4, 833-teil-2 R9, 831 Garnitur, 91-teil-2 „Garnitur“ aus „kein üblicher Wert“).
+Keine Nachrichten an andere Sessions. Bericht: Tabelle Slug | Version | Zeichen | Änderung; Widersprüche.

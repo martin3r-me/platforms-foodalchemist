@@ -146,7 +146,8 @@ final class TestDbVorlage
                 $teile[$datei] = is_file($datei) ? (string) sha1_file($datei) : 'fehlt';
             }
         }
-        foreach ([__DIR__.'/SeedsTeamHierarchy.php', __FILE__] as $datei) {
+        // Die Migration der Wissens-Schichten liest config foodalchemist.prompts: ein neuer Prompt ändert die Vorlage (A2.6, 18.12.2026).
+        foreach ([__DIR__.'/SeedsTeamHierarchy.php', __FILE__, dirname(__DIR__, 2).'/config/foodalchemist.php'] as $datei) {
             $teile[basename($datei)] = (string) sha1_file($datei);
         }
         $teile['laravel/framework'] = self::laravelVersion();

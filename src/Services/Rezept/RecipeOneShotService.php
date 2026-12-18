@@ -286,7 +286,10 @@ class RecipeOneShotService
      * @return array<string, array{status: string, fehler?: string}>
      */
     /** Glieder, deren Prompt die Zubereitung (Schritte) liest. */
-    public const LESEN_ZUBEREITUNG = ['equipment', 'posten', 'eignung', 'sensorik'];
+    public const LESEN_ZUBEREITUNG = ['equipment', 'posten', 'lagerung', 'eignung', 'sensorik'];
+
+    /** Obergrenzen der Haltbarkeit (Tage), über die ein KI-Vorschlag nicht übernommen wird. */
+    public const HALTBARKEIT_MAX_TAGE = ['shelf_life_chilled_days' => 14, 'shelf_life_frozen_days' => 365, 'shelf_life_dry_days' => 730];
 
     private function coverageGlieder(Team $team, FoodAlchemistRecipe $recipe, ?callable $shouldStop = null, bool $refresh = false): array
     {
@@ -300,6 +303,7 @@ class RecipeOneShotService
             'steps' => fn () => $this->stepGlied($recipe->fresh() ?? $recipe),
             'equipment' => fn () => $this->equipmentGlied($team, $recipe->fresh() ?? $recipe),
             'posten' => fn () => $this->postenGlied($team, $recipe->fresh() ?? $recipe),
+            'lagerung' => fn () => $this->lagerungsGlied($recipe->fresh() ?? $recipe),   // Übergabe A2.6
             // Spec 60: Aromenprofil deterministisch aus den Zutaten (ersetzt KI-Anker + Pairing-Chips).
             'aromaprofil' => fn () => $this->aromaprofilGlied($recipe->fresh() ?? $recipe),
             'eignung' => fn () => $this->eignungsGlied($team, $recipe->fresh() ?? $recipe),
@@ -549,6 +553,50 @@ class RecipeOneShotService
             $recipe->forceFill(['default_station_id' => $station->id])->save();
 
             return ['status' => 'aktualisiert', 'station_id' => (int) $station->id, 'station' => $station->name];
+        } catch (\Throwable $e) {
+            return ['status' => 'fehler', 'fehler' => mb_strimwidth($e->getMessage(), 0, 300)];
+        }
+    }
+
+    /**
+     * Übergabe A2.6 (18.12.2026): Lagerart und Haltbarkeit. Füllt nur, was leer ist — eine gepflegte Lagerart (storage_type, storage_types
+     * oder eine Haltbarkeit) bleibt unangetastet. Werte außerhalb des Vokabulars oder über {@see HALTBARKEIT_MAX_TAGE} werden verworfen.
+     *
+     * @return array{status: string, storage_type?: string, fehler?: string}
+     */
+    private function lagerungsGlied(FoodAlchemistRecipe $recipe): array
+    {
+        if ($recipe->storage_type !== null || $recipe->lagerarten() !== []) {
+            return ['status' => 'gefuellt_geschuetzt'];
+        }
+        try {
+            $vorschlag = app(\Platform\FoodAlchemist\Services\Ai\AiGatewayService::class)->propose('recipe.lagerung', [
+                'name' => $recipe->name,
+                'zubereitung' => $recipe->preparation,
+                'zutaten' => $recipe->ingredients()->whereNull('deleted_at')->with(['gp:id,name', 'referencedRecipe:id,name'])->orderBy('position')->limit(30)->get()->map->anzeigeName()->filter()->values()->all(),
+                'temperature' => $recipe->temperature,
+                'function' => $recipe->function,
+                'lagerarten' => FoodAlchemistRecipe::LAGERARTEN,
+            ], ['target_table' => 'foodalchemist_recipes', 'target_id' => $recipe->id]);
+
+            $w = $vorschlag->werte;
+            $typ = in_array($w['storage_type'] ?? null, FoodAlchemistRecipe::LAGERARTEN, true) ? (string) $w['storage_type'] : null;
+            if ($typ === null) {
+                return ['status' => 'leer'];
+            }
+            $arten = array_values(array_unique(array_merge([$typ], array_intersect(FoodAlchemistRecipe::LAGERARTEN, (array) ($w['storage_types'] ?? [])))));
+            $felder = ['storage_type' => $typ, 'storage_types' => $arten];
+            foreach (self::HALTBARKEIT_MAX_TAGE as $feld => $max) {
+                $tage = $w[$feld] ?? null;
+                if (is_numeric($tage) && (int) $tage >= 1 && (int) $tage <= $max && $recipe->{$feld} === null) {
+                    $felder[$feld] = (int) $tage;
+                }
+            }
+            $recipe->forceFill($felder)->save();
+
+            return ['status' => 'aktualisiert', 'storage_type' => $typ];
+        } catch (\Platform\FoodAlchemist\Exceptions\KiAuftragAusstehendException) {
+            return ['status' => 'wartet_auf_ki'];
         } catch (\Throwable $e) {
             return ['status' => 'fehler', 'fehler' => mb_strimwidth($e->getMessage(), 0, 300)];
         }

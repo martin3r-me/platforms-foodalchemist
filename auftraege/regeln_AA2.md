@@ -1,0 +1,4 @@
+# Entscheide AA14–AA16 ins Regelwerk (15.11.2026)
+Arbeitsweise wie `auftraege/regeln_AA.md` (Team 1, nur Regelwerk, ≤ 4000 Zeichen, char_count-Prüfung, bearbeitet → aktuell, `-teil-N` per POST wenn voll, `pruefe_bestand.py`). Entscheide: `entscheidregister.md` AA14–AA16.
+Ziele: Kürzel-Tabelle 510-teil-6 (AA15, Chefs: Hilc., Caterl., Tressini; Handelshof/andere: KOT, BAR, DC, DIA, OST – Lieferant wie im Bestand der Kürzel-Liste; bei Unklarheit allgemein „Lieferanten-Kürzel“), 830-teil-3 (AA14: Großgebinde-Öl ohne Güte offen), 92 R9 (AA16 trocken aus der Gattung bleibt), 836-teil-7 (Rollfondant, Pottasche, Gelatine-Form), 835-teil-5 (gefüllte Pasta: Stückgewicht kein Merkmal, Mini-Vorsilbe, Farbe; Glasnudel mehrere Rohstoffe), 316 Heimat (Marzipanrohmasse 12.4, Pottasche 12.4).
+Keine Nachrichten an andere Sessions. Bericht: Tabelle Slug | Version | Zeichen | Änderung; Widersprüche.
