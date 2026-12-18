@@ -36,7 +36,9 @@ class KiAuftraegeGetTool extends FoodAlchemistTool implements ToolContract, Tool
             . '(z. B. recipe.generator mit Regelwerk und Bestand), kommt in Teilen: `teil`/`teile` stehen am Auftrag, die übrigen Teile mit '
             . 'auftrag_id + teil holen und je Nachricht (nr) in Reihenfolge aneinanderhängen — erst mit ALLEN Teilen antworten. '
             . 'run_id = nur die Aufträge eines Planungs-Kaskaden-Laufs (planung_kaskade.GET nennt sie unter ki_auftraege_offen). '
-            . 'nur_kopf = Übersicht ohne Prompt (ID, Feature, Größe, Lauf).';
+            . 'nur_kopf = Übersicht ohne Prompt (ID, Feature, Größe, Lauf). '
+            . 'Filter (serverseitig, kombinierbar): feature/features, auftrag_id/auftrag_ids, run_id, lauf (Präfix), ziel {tabelle, ids} bzw. ziel_recipe_ids. '
+            . 'Unbekannte Parameter werden abgelehnt. compact=true: gleiche Prompt-Teile nur einmal unter `vorlagen` (spart bei Massenläufen den Großteil).';
     }
 
     public function getSchema(): array
@@ -51,6 +53,14 @@ class KiAuftraegeGetTool extends FoodAlchemistTool implements ToolContract, Tool
                 'teil' => ['type' => 'integer', 'description' => 'optional: Teil eines übergroßen Auftrags, ab 1 (Standard 1)'],
                 'max_zeichen' => ['type' => 'integer', 'description' => 'optional: Obergrenze Prompt-Text je Antwort, ' . self::MAX_ZEICHEN_MIN . '–' . self::MAX_ZEICHEN_MAX . ' (Standard ' . self::MAX_ZEICHEN_STANDARD . ')'],
                 'nur_kopf' => ['type' => 'boolean', 'description' => 'optional: nur die Übersicht (ohne messages)'],
+                'features' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'optional: nur diese Features'],
+                'auftrag_ids' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'optional: nur diese Aufträge'],
+                'lauf' => ['type' => 'string', 'description' => 'optional: nur Aufträge, deren Lauf-Schlüssel so beginnt (Feld `lauf` am Auftrag, z. B. „recipe-enrich:1:“)'],
+                'ziel' => ['type' => 'object', 'description' => 'optional: nur Aufträge zu diesem Ziel: {tabelle, ids} (Feld `ziel` am Auftrag)',
+                    'properties' => ['tabelle' => ['type' => 'string'], 'ids' => ['type' => 'array', 'items' => ['type' => 'integer']]]],
+                'ziel_recipe_ids' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'optional: Kurzform für ziel={tabelle: foodalchemist_recipes, ids}'],
+                'compact' => ['type' => 'boolean', 'description' => 'optional: gleiche Prompt-Teile (Wissens-Kanon, Regelwerk, Antwort-Umschlag) nur EINMAL unter `vorlagen`; '
+                    .'am Auftrag steht dann {nr, role, vorlage: <schlüssel>} statt des Texts. Verlustfrei, spart bei vielen Aufträgen desselben Features den Großteil.'],
             ],
         ];
     }
@@ -61,6 +71,33 @@ class KiAuftraegeGetTool extends FoodAlchemistTool implements ToolContract, Tool
         if ($team === null) {
             return ToolResult::error('Kein Team im Kontext.', 'NO_TEAM');
         }
+        // Übergabe B4 (18.12.2026): unbekannte Filter wurden still ignoriert — der Lauf bekam fremde Aufträge. Jetzt: Fehler mit Liste.
+        $erlaubt = array_keys($this->getSchema()['properties']);
+        $unbekannt = array_values(array_filter(array_keys($arguments), fn ($k) => ! in_array($k, $erlaubt, true) && ! str_starts_with((string) $k, '_')));
+        if ($unbekannt !== []) {
+            return ToolResult::error('Unbekannte Parameter: '.implode(', ', $unbekannt).'. Erlaubt: '.implode(', ', $erlaubt).'.', 'VALIDATION_ERROR');
+        }
+        $filter = [];
+        if (! empty($arguments['features'])) {
+            $filter['features'] = array_values(array_map('strval', (array) $arguments['features']));
+        }
+        if (($arguments['lauf'] ?? '') !== '') {
+            $filter['lauf'] = (string) $arguments['lauf'];
+        }
+        if (! empty($arguments['ziel_recipe_ids'])) {
+            $arguments['ziel'] = ['tabelle' => 'foodalchemist_recipes', 'ids' => (array) $arguments['ziel_recipe_ids']];
+        }
+        if (is_array($arguments['ziel'] ?? null)) {
+            if (($arguments['ziel']['tabelle'] ?? '') === '') {
+                return ToolResult::error('ziel braucht tabelle (und optional ids).', 'VALIDATION_ERROR');
+            }
+            $filter['ziel_tabelle'] = (string) $arguments['ziel']['tabelle'];
+            if (isset($arguments['ziel']['ids'])) {
+                $filter['ziel_ids'] = array_values(array_map('intval', (array) $arguments['ziel']['ids']));
+            }
+        }
+        $kompakt = (bool) ($arguments['compact'] ?? false);
+
         $service = app(KiAuftragService::class);
         $feature = isset($arguments['feature']) && $arguments['feature'] !== '' ? (string) $arguments['feature'] : null;
         $nurKopf = (bool) ($arguments['nur_kopf'] ?? false);
@@ -80,14 +117,19 @@ class KiAuftraegeGetTool extends FoodAlchemistTool implements ToolContract, Tool
         if ($auftragId !== '') {
             $uuids = $uuids === null ? [$auftragId] : array_values(array_intersect($uuids, [$auftragId]));
         }
+        if (! empty($arguments['auftrag_ids'])) {
+            $liste = array_values(array_map('strval', (array) $arguments['auftrag_ids']));
+            $uuids = $uuids === null ? $liste : array_values(array_intersect($uuids, $liste));
+        }
 
-        $zeilen = $service->offene((int) $team->id, (int) ($arguments['limit'] ?? 50), $feature, $uuids);
-        $gesamt = $service->offenAnzahl((int) $team->id, $feature, $uuids);
+        $zeilen = $service->offene((int) $team->id, (int) ($arguments['limit'] ?? 50), $feature, $uuids, $filter);
+        $gesamt = $service->offenAnzahl((int) $team->id, $feature, $uuids, $filter);
         if ($auftragId !== '' && $zeilen === []) {
             return ToolResult::error("KI-Auftrag {$auftragId} ist nicht (mehr) offen oder gehört nicht zu diesem Filter.", 'NOT_FOUND');
         }
 
         $aus = [];
+        $vorlagen = [];
         $verbraucht = 0;
         foreach ($zeilen as $z) {
             $messages = (array) json_decode((string) $z->messages, true);
@@ -129,6 +171,19 @@ class KiAuftraegeGetTool extends FoodAlchemistTool implements ToolContract, Tool
 
                 break;
             }
+            if ($kompakt) {
+                // B3: lange Prompt-Teile nur einmal je Paket; gezählt wird nur, was neu hinzukommt
+                [$verweise, $neu] = self::alsVerweise($messages, $vorlagen);
+                $kosten = array_sum(array_map(fn ($t) => mb_strlen($t['content']), $neu)) + self::zeichen(array_filter($verweise, fn ($m) => ! isset($m['vorlage'])));
+                if ($aus !== [] && $verbraucht + $kosten > $max) {
+                    break;
+                }
+                $verbraucht += $kosten;
+                $vorlagen += $neu;
+                $aus[] = $kopf + ['messages' => $verweise, 'web_suche' => $webSuche];
+
+                continue;
+            }
             if ($aus !== [] && $verbraucht + $zeichen > $max) {
                 break;
             }
@@ -143,9 +198,42 @@ class KiAuftraegeGetTool extends FoodAlchemistTool implements ToolContract, Tool
             'offen_gesamt' => $gesamt,
             'weitere' => $weitere,
             'auftraege' => $aus,
+        ] + ($kompakt ? ['vorlagen' => $vorlagen, 'vorlagen_hinweis' => 'messages mit `vorlage` = Text aus vorlagen[schlüssel] einsetzen (Rolle wie angegeben).'] : []) + [
             'note' => 'Je Auftrag: Antwort als JSON-Umschlag laut messages an foodalchemist.ki_auftraege.ANTWORT (auftrag_id, werte, anbieter, modell).'
                 . ($weitere > 0 && ! $nurKopf ? " Noch {$weitere} weitere offen: nach dem Beantworten erneut aufrufen." : ''),
         ]);
+    }
+
+    /** Ab dieser Länge wandert ein Prompt-Teil im kompakten Modus in die Vorlagen. */
+    public const KOMPAKT_AB_ZEICHEN = 200;
+
+    /**
+     * B3: ersetzt lange Nachrichten durch einen Verweis auf eine Vorlage (Schlüssel = gekürzter Hash des Texts).
+     *
+     * @param  array<int, mixed>  $messages
+     * @param  array<string, array{role: string, content: string}>  $bekannt  schon im Paket enthaltene Vorlagen
+     * @return array{0: list<array<string, mixed>>, 1: array<string, array{role: string, content: string}>} [Nachrichten, neue Vorlagen]
+     */
+    private static function alsVerweise(array $messages, array $bekannt): array
+    {
+        $aus = [];
+        $neu = [];
+        foreach (array_values($messages) as $i => $m) {
+            $text = self::text($m['content'] ?? '');
+            $rolle = (string) ($m['role'] ?? 'user');
+            if (mb_strlen($text) < self::KOMPAKT_AB_ZEICHEN) {
+                $aus[] = ['nr' => $i + 1, 'role' => $rolle, 'content' => $text];
+
+                continue;
+            }
+            $schluessel = 'v'.substr(hash('sha256', $rolle."\n".$text), 0, 12);
+            if (! isset($bekannt[$schluessel]) && ! isset($neu[$schluessel])) {
+                $neu[$schluessel] = ['role' => $rolle, 'content' => $text];
+            }
+            $aus[] = ['nr' => $i + 1, 'role' => $rolle, 'vorlage' => $schluessel];
+        }
+
+        return [$aus, $neu];
     }
 
     /** @param array<int, mixed> $messages */
