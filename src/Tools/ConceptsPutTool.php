@@ -22,6 +22,8 @@ class ConceptsPutTool extends FoodAlchemistTool implements ToolContract, ToolMet
         return 'Bearbeitet ein team-eigenes Gerichte-Konzept. felder: name, occasion, level, class, description, '
             . 'target_price_per_person, price_mode, price_display, kundentyp, default_niveau, default_convenience, '
             . 'writing_style_id … (nur Service-Whitelist wirkt). Status → concepts.STATUS. '
+            . 'Festpreis: price_mode="fixed" zusammen mit price_per_person_manual (€ je Person) UND price_override_reason (Begründung, Pflicht); '
+            . 'price_mode="auto" rechnet wieder aus den Positionen (optionale Positionen, is_pflicht=false, zählen nicht in die Summe). '
             . 'Optional service_moments / seasons (Namen wie bei concepts.POST): ersetzen die Liste, [] leert sie; '
             . 'weggelassen bleibt der Bestand unberührt.';
     }
