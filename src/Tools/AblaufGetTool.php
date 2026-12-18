@@ -36,11 +36,9 @@ class AblaufGetTool extends FoodAlchemistTool implements ToolContract, ToolMetad
 
     public function getDescription(): string
     {
-        return 'Das Vorgangs-Register: Anleitung für jeden Vorgang (anlegen, anreichern, KI-Fragen beantworten, Sammelimport, Konzept, Foodbook, Angebot) — Einstiegs-Tool, '
-            . 'Werkzeug-Kette, Soll-Aspekte (woran das Ergebnis gemessen wird), geltende Regelwerke '
-            . 'und das Workflow-Dossier mit Anti-Patterns. VOR dem Anlegen von Rezept, Gericht, Konzept, '
-            . 'Foodbook, Angebot, Speiseplan, Speisekarte, Format oder GP aufrufen. Ohne vorgang: Liste aller Vorgänge. '
-            . 'Mit mit_wissen=true kommen die Kanon-Dossiers als VOLLTEXT mit — ein Aufruf statt einem je Dossier.';
+        return 'Vorgangs-Register: Anleitung je Vorgang (anlegen, anreichern, KI-Fragen beantworten, Import, Konzept, Foodbook, Angebot) — '
+            . 'Einstieg, Kette, Soll-Aspekte, Regelwerke, Dossier mit Stolperfallen. VOR dem Anlegen oder Anreichern aufrufen. '
+            . 'Ohne vorgang: Liste. mit_wissen=true: Kanon-Dossiers als Volltext in einem Aufruf.';
     }
 
     public function getSchema(): array
