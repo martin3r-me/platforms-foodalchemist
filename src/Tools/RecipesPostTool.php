@@ -34,7 +34,7 @@ class RecipesPostTool extends FoodAlchemistTool implements ToolContract, ToolMet
             . 'Zutaten optional direkt mit: pro Zeile name + quantity + unit (Slug, z. B. g/kg/ml/stk) und '
             . 'gp_id ODER referenced_recipe_id (XOR; vorher via foodalchemist.gps.MATCH erden — ungematcht nur als Ausnahme). '
             . 'Yield/Allergene/EK werden automatisch aggregiert. Freigabe (approved) macht nur ein Mensch im Editor.'
-            . ' Ablauf, Soll-Aspekte und geltende Regelwerke vorher: foodalchemist.ablauf.GET(vorgang="basisrezept_anlegen").'
+            . ' Ablauf, Soll-Aspekte und geltende Regelwerke vorher: foodalchemist.ablauf.GET(vorgang="basisrezept_anlegen"), viele auf einmal: vorgang="sammelimport".'
             . ' Bei is_sales_recipe=true (Gericht, besser verkaufsrezepte.POST): Name = [HG] Leitkomponente | Baustein | Baustein … (VK §1), z. B. „[HG] Rinderfilet | Portwein-Jus | Selleriepüree“. Nicht in den Namen: Gefäß/Darreichung, Deko, Öle, Garnitur, Herkunft, Diät-Tags, Grammatur, Marketingname, Füllwörter (mit, auf).'
             . ' Ein Gericht enthält nur Basisrezepte: Zutaten mit gp_id werden dort mit Fehlercode GP_IM_GERICHT abgelehnt (nichts wird angelegt) — Fertigware als Zukauf-Basisrezept, Garnitur als Garnitur-Basisrezept.';
     }

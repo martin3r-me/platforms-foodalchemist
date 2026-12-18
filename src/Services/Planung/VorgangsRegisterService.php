@@ -58,6 +58,8 @@ class VorgangsRegisterService
                 'workflow.basisrezept_erzeugen',
                 'workflow.basisrezept_komponenten',
                 'workflow.basisrezept_abschluss',
+                // seit #1041 reichert recipes.POST (MCP) selbst an — der Weg danach:
+                'workflow.basisrezept_anreichern',
             ],
             // Spec 52/Paket 2: ein Schluesselraum. Der Alt-Name lieferte ueber
             // REGELWERK_SLUG_LIKE fuer BEIDE Vorgaenge `%basisrezept%`.
@@ -86,6 +88,48 @@ class VorgangsRegisterService
             'feature' => 'vk.generator',
             'prompt_keys' => ['vk.generator'],
             'einstieg' => 'foodalchemist.verkaufsrezepte.POST',
+        ],
+        // 18.12.2026 (Auftrag Dominique): das Register ersetzt einen eigenen Skill-Baukasten. Die vier
+        // Vorgaenge unten machen den Anreicherungs- und Antwort-Weg allein mit ablauf.GET arbeitsfaehig.
+        // `antwort_features` = Prompt-Key-Praefixe, deren Antwortschema ablauf.GET aus der Prompt-Konfiguration
+        // ABLEITET (antwortSchemata) — keine abgeschriebene Liste, die altern koennte.
+        'basisrezept_anreichern' => [
+            'titel' => 'Basisrezept anreichern (KI-Fragen per MCP beantworten)',
+            'kind' => 'recipe',
+            'doc_slugs' => ['workflow.basisrezept_anreichern', 'workflow.ki_auftraege_beantworten_stufen'],
+            'feature' => 'recipe.generator',
+            'prompt_keys' => ['recipe.description', 'recipe.category', 'recipe.geschmack', 'recipe.dichteklasse',
+                'recipe.regeneration', 'recipe.garverlust', 'recipe.steps', 'recipe.eigenschaften', 'recipe.lagerung',
+                'recipe.equipment', 'recipe.posten', 'recipe.sensorik', 'recipe.generator'],
+            'antwort_features' => ['recipe.'],
+            'einstieg' => 'foodalchemist.recipes.ENRICH',
+        ],
+        'gericht_anreichern' => [
+            'titel' => 'Gericht / Verkaufsrezept anreichern',
+            'kind' => 'gericht',
+            'doc_slugs' => ['workflow.gericht_anreichern', 'workflow.ki_auftraege_beantworten_stufen'],
+            'feature' => 'vk.generator',
+            'prompt_keys' => ['vk.wording', 'vk.plating', 'vk.speisen_klasse', 'vk.rollen', 'vk.servier_vehikel', 'vk.generator'],
+            'antwort_features' => ['vk.', 'recipe.'],
+            'einstieg' => 'foodalchemist.verkaufsrezepte.ENRICH',
+        ],
+        'ki_auftraege_beantworten' => [
+            'titel' => 'KI-Aufträge (offene Fragen) beantworten',
+            'kind' => null,
+            // Das Leit-Dossier gibt es seit 10/2026; das zweite traegt Stufen, Filter und Stolperfallen.
+            'doc_slugs' => ['workflow.ki_auftrag_beantworten_mcp', 'workflow.ki_auftraege_beantworten_stufen'],
+            'feature' => null,
+            'prompt_keys' => [],
+            'antwort_features' => ['recipe.', 'vk.', 'gp.'],
+            'einstieg' => 'foodalchemist.ki_auftraege.GET',
+        ],
+        'sammelimport' => [
+            'titel' => 'Sammelimport vieler Basisrezepte',
+            'kind' => 'recipe',
+            'doc_slugs' => ['workflow.sammelimport'],
+            'feature' => 'recipe.generator',
+            'prompt_keys' => ['recipe.generator'],
+            'einstieg' => 'foodalchemist.recipes.POST',
         ],
         'konzept_anlegen' => [
             'titel' => 'Konzept anlegen (Concepter)',
@@ -244,6 +288,10 @@ class VorgangsRegisterService
                 ? ['tool' => 'foodalchemist.reife.GET', 'args' => ['kind' => $v['kind']]]
                 : null,
             'regelwerke' => $this->regelwerke($v, $team),
+            'antwort_schemata' => ($v['antwort_features'] ?? []) !== [] ? [
+                'umschlag' => '{"auftrag_id": "<aus der Frage>", "werte": <Schema unten>} — confidence/reasoning, wenn der Umschlag in den messages sie verlangt',
+                'je_feature' => self::antwortSchemata($v['antwort_features']),
+            ] : null,
             'prompt_keys' => $v['prompt_keys'],
             'dossiers' => $docs !== [] ? array_map(fn ($d) => [
                 'slug' => $d->slug,
@@ -379,5 +427,72 @@ class VorgangsRegisterService
         preg_match_all('/^#{2,3}\s+(.+)$/m', $md, $m);
 
         return array_values(array_map('trim', $m[1] ?? []));
+    }
+
+    /**
+     * Das Antwortschema je Feature, ABGELEITET aus der Prompt-Konfiguration (`werte = {...}` im task).
+     * Aendert sich ein Prompt, aendert sich die Auskunft mit.
+     *
+     * @param  list<string>  $praefixe  z. B. ['recipe.', 'vk.']
+     * @param  list<string>|null  $nur  nur diese Features (z. B. die gerade gefragten)
+     * @return array<string, string>
+     */
+    public static function antwortSchemata(array $praefixe, ?array $nur = null): array
+    {
+        $aus = [];
+        foreach ((array) config('foodalchemist.prompts', []) as $key => $p) {
+            if (! is_string($key) || ($nur !== null && ! in_array($key, $nur, true))) {
+                continue;
+            }
+            $passt = false;
+            foreach ($praefixe as $pr) {
+                $passt = $passt || str_starts_with($key, $pr);
+            }
+            $task = is_array($p) ? (string) ($p['task'] ?? '') : '';
+            if (! $passt || ! preg_match('/werte\s*=\s*\{/u', $task, $m, PREG_OFFSET_CAPTURE)) {
+                continue;
+            }
+            $start = $m[0][1] + strlen($m[0][0]) - 1;
+            $tiefe = 0;
+            for ($i = $start, $n = strlen($task); $i < $n; $i++) {
+                $tiefe += $task[$i] === '{' ? 1 : ($task[$i] === '}' ? -1 : 0);
+                if ($tiefe === 0) {
+                    break;
+                }
+            }
+            $schema = (string) preg_replace('/\s+/u', ' ', substr($task, $start, $i - $start + 1));
+            $aus[$key] = mb_strlen($schema) > 400 ? rtrim(mb_substr($schema, 0, 400)) . ' …' : $schema;
+        }
+
+        return $aus;
+    }
+
+    /**
+     * Der Zeiger, den Werkzeuge in ihre ANTWORT legen (18.12.2026): ein Agent bekommt den Ablauf dort, wo er
+     * arbeitet — auch wenn er nie nach ablauf.GET gesucht hat. Stolperfallen kommen aus dem Abschnitt
+     * „Stolperfallen" des Leit-Dossiers, nicht aus dem Code.
+     *
+     * @return array<string, mixed>
+     */
+    public function zeiger(string $code, ?Team $team): array
+    {
+        $v = self::VORGAENGE[$code] ?? null;
+        if ($v === null) {
+            return [];
+        }
+        $fallen = [];
+        foreach ($v['doc_slugs'] as $slug) {
+            $d = $this->wissen->getDocument($team, $slug);
+            if ($d !== null && preg_match('/^##\s+Stolperfallen\s*\R(.*?)(?=^##\s|\z)/msu', (string) $d->content_md, $m)) {
+                preg_match_all('/^-\s+(.+)$/mu', $m[1], $pkt);
+                $fallen = [...$fallen, ...array_map('trim', $pkt[1] ?? [])];
+            }
+        }
+
+        return array_filter([
+            'vorgang' => $code,
+            'lesen_mit' => ['tool' => 'foodalchemist.ablauf.GET', 'args' => ['vorgang' => $code]],
+            'stolperfallen' => $fallen !== [] ? array_values(array_unique($fallen)) : null,
+        ], fn ($x) => $x !== null);
     }
 }

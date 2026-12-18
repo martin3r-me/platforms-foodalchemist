@@ -48,6 +48,7 @@ trait AnreicherungNachAnlage
 
         return ['anreicherung' => ['status' => 'gestartet', 'cascade_run_id' => (int) $run->id,
             'naechster_schritt' => 'Jetzt foodalchemist.planung_kaskade.WEITER(run_id='.(int) $run->id.', compact=true) aufrufen und die Fragen beantworten, '
-                .'bis zustand=tor oder fertig. Das Rezept ist erst danach vollständig.']];
+                .'bis zustand=tor oder fertig. Das Rezept ist erst danach vollständig.',
+            'ablauf' => app(\Platform\FoodAlchemist\Services\Planung\VorgangsRegisterService::class)->zeiger($istVk ? 'gericht_anreichern' : 'basisrezept_anreichern', $team)]];
     }
 }
