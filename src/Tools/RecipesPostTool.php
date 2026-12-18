@@ -18,6 +18,8 @@ use Platform\FoodAlchemist\Tools\Concerns\RezeptFachfelder;
  */
 class RecipesPostTool extends FoodAlchemistTool implements ToolContract, ToolMetadataContract
 {
+    use Concerns\ExternalRefAnlage;
+
     use RezeptFachfelder;
 
     public function getName(): string
@@ -42,6 +44,7 @@ class RecipesPostTool extends FoodAlchemistTool implements ToolContract, ToolMet
             'type' => 'object',
             'properties' => [
                 'name' => ['type' => 'string', 'description' => 'Rezept-Name nach Basisrezept-Regelwerk §1'],
+                'external_ref' => ['type' => 'string', 'description' => 'Optionaler Fremdschlüssel aus dem Import, z. B. "necta:9183493". Gibt es ihn im Team schon, wird nichts angelegt und das bestehende Objekt zurückgegeben (bereits_vorhanden=true).'],
                 'category_id' => ['type' => 'integer'],
                 'is_sales_recipe' => ['type' => 'boolean', 'default' => false],
                 'description' => ['type' => 'string'],
@@ -92,6 +95,10 @@ class RecipesPostTool extends FoodAlchemistTool implements ToolContract, ToolMet
         if ($team === null) {
             return ToolResult::error('Kein Team im Kontext.', 'NO_TEAM');
         }
+        [$externalRef, $treffer] = $this->externalRefVorab($team, 'recipe', $arguments);
+        if ($treffer !== null) {
+            return $treffer;
+        }
         // Robustheit: die KI rät oft englische/alternative Keys → sonst stiller Datenverlust
         // (Kopf angelegt, aber 0 Zutaten). Gängige Aliasse auf die Schema-Keys mappen.
         $arguments['zutaten'] = $arguments['zutaten'] ?? $arguments['ingredients'] ?? $arguments['zutaten_liste'] ?? null;
@@ -131,7 +138,11 @@ class RecipesPostTool extends FoodAlchemistTool implements ToolContract, ToolMet
             }
         }
 
+        // Übergabe A1.1 (18.12.2026): Anlage, Zubereitung, Zutaten und Standard-Darreichung als EINE Transaktion —
+        // scheitert ein Schritt (z. B. Non-Food als Zutat), bleibt keine leere Rezept-Hülle stehen.
+        $standardForm = null;
         try {
+            $recipe = \Illuminate\Support\Facades\DB::transaction(function () use ($svc, $team, $arguments, $fach, $externalRef, &$standardForm) {
             $recipe = $svc->create($team, [
                 'name' => (string) $arguments['name'],
                 'category_id' => $arguments['category_id'] ?? null,
@@ -158,13 +169,17 @@ class RecipesPostTool extends FoodAlchemistTool implements ToolContract, ToolMet
                 $recipe = $svc->syncIngredients($team, $recipe->id, $this->normalisiereZutatZeilen($team, $arguments['zutaten']));
             }
             // M4: VK-Gericht bekommt sofort eine Standard-Darreichung (Preis-Wahrheit) — created_via=mcp.
-            $standardForm = null;
             if ((bool) ($arguments['is_sales_recipe'] ?? false)) {
                 $standard = app(\Platform\FoodAlchemist\Services\Rezept\DarreichungService::class)
                     ->ensureStandard($team, $recipe->id, 'mcp');
                 $standardForm = $standard?->serving_form_id;
                 $recipe = $recipe->refresh();
             }
+
+            $this->externalRefMerken($team, 'recipe', $externalRef, (int) $recipe->id);   // A1.2: in derselben Transaktion — paralleler Lauf mit gleichem Schlüssel scheitert am eindeutigen Index
+
+            return $recipe;
+            });
         } catch (\Platform\FoodAlchemist\Exceptions\GpImGerichtException $e) {
             return ToolResult::error($e->getMessage(), \Platform\FoodAlchemist\Exceptions\GpImGerichtException::CODE);
         } catch (\RuntimeException $e) {

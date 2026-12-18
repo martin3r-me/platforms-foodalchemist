@@ -15,6 +15,8 @@ use Platform\FoodAlchemist\Services\Rezept\SalesRecipeService;
  */
 class VerkaufsrezeptePostTool extends FoodAlchemistTool implements ToolContract, ToolMetadataContract
 {
+    use Concerns\ExternalRefAnlage;
+
     public function getName(): string
     {
         return 'foodalchemist.verkaufsrezepte.POST';
@@ -34,6 +36,7 @@ class VerkaufsrezeptePostTool extends FoodAlchemistTool implements ToolContract,
             'type' => 'object',
             'properties' => [
                 'name' => ['type' => 'string', 'description' => 'Name des Gerichts: [HG] Leitkomponente | Baustein | Baustein (VK §1).'],
+                'external_ref' => ['type' => 'string', 'description' => 'Optionaler Fremdschlüssel aus dem Import, z. B. "necta:9183493". Gibt es ihn im Team schon, wird nichts angelegt und das bestehende Objekt zurückgegeben (bereits_vorhanden=true).'],
                 'basis_recipe_id' => ['type' => 'integer', 'description' => 'Optionales Basisrezept als erste Komponente (sichtbar).'],
             ],
             'required' => ['name'],
@@ -46,6 +49,10 @@ class VerkaufsrezeptePostTool extends FoodAlchemistTool implements ToolContract,
         if ($team === null) {
             return ToolResult::error('Kein Team im Kontext.', 'NO_TEAM');
         }
+        [$externalRef, $treffer] = $this->externalRefVorab($team, 'recipe', $arguments);
+        if ($treffer !== null) {
+            return $treffer;
+        }
         $name = trim((string) ($arguments['name'] ?? ''));
         if ($name === '') {
             return ToolResult::error('name ist Pflicht.', 'VALIDATION_ERROR');
@@ -54,14 +61,14 @@ class VerkaufsrezeptePostTool extends FoodAlchemistTool implements ToolContract,
         $svc = app(SalesRecipeService::class);
         $basisId = isset($arguments['basis_recipe_id']) ? (int) $arguments['basis_recipe_id'] : 0;
         try {
-            if ($basisId > 0) {
-                if (! FoodAlchemistRecipe::visibleToTeam($team)->where('is_sales_recipe', false)->whereKey($basisId)->exists()) {
-                    return ToolResult::error('basis_recipe_id nicht sichtbar/vorhanden.', 'NOT_FOUND');
-                }
-                $vk = $svc->createFromBasis($team, $basisId, $name);
-            } else {
-                $vk = $svc->createLeer($team, $name);
+            if ($basisId > 0 && ! FoodAlchemistRecipe::visibleToTeam($team)->where('is_sales_recipe', false)->whereKey($basisId)->exists()) {
+                return ToolResult::error('basis_recipe_id nicht sichtbar/vorhanden.', 'NOT_FOUND');
             }
+            // Übergabe A1.1: alles oder nichts — eine Ablehnung unterwegs hinterlässt kein Rumpf-Gericht
+            $vk = \Illuminate\Support\Facades\DB::transaction(fn () => $basisId > 0
+                ? $svc->createFromBasis($team, $basisId, $name)
+                : $svc->createLeer($team, $name));
+            $this->externalRefMerken($team, 'recipe', $externalRef, (int) $vk->id);
         } catch (\RuntimeException $e) {
             return ToolResult::error($e->getMessage(), 'VALIDATION_ERROR');
         }
