@@ -299,3 +299,14 @@ it('Nachtest #1041: eine optionale Position steckt nicht in MEK und Zeit der Kal
     $extra->update(['is_pflicht' => true]);   // Gegenprobe: als Pflicht zählt sie
     expect($svc->costConcept($this->rootTeam, $this->concept->refresh(), 100)['mek'])->toBeGreaterThan($nur['mek']);
 });
+
+it('Hotfix 18.12.: nur optionale Positionen (Auswahl) — Kalkulation rechnet sie wie Pflichtpositionen, nicht 0 €', function () {
+    $svc = app(OrderCostingService::class);
+    $pflicht = $svc->costConcept($this->rootTeam, $this->concept->refresh(), 100);
+    $this->concept->slots()->update(['is_pflicht' => false]);
+    $auswahl = $svc->costConcept($this->rootTeam, $this->concept->refresh(), 100);
+
+    expect($auswahl['mek'])->toBe($pflicht['mek'])->toBeGreaterThan(0)
+        ->and($auswahl['catalog_price_per_person'])->toBe($pflicht['catalog_price_per_person'])
+        ->and($auswahl['optionale_positionen'])->toBe([]);
+});

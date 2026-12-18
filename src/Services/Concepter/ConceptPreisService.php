@@ -115,6 +115,7 @@ class ConceptPreisService
         $fehlende = [];
         $vkLuecke = false;   // CQ price_incomplete: eingebettetes eigenes Paket mit Teil-Preis
 
+        $optionaleAusserhalb = \Platform\FoodAlchemist\Models\FoodAlchemistConcept::optionaleAusserhalb($slots);
         foreach ($slots as $slot) {
             if (in_array($slot->type, ConceptService::STRUKTUR_TYPEN, true)) {
                 continue;
@@ -123,7 +124,7 @@ class ConceptPreisService
             // Übergabe A2.4 (18.12.2026): eine optionale Position (is_pflicht=false) ist ein Zusatz, kein Teil des Grundpreises —
             // sie zählte in die Auto-Summe (Lunchbuffets 25,90 statt 21,90 €). Sie bleibt sichtbar, mit eigenem Preis, aber außerhalb der Summe;
             // eine optionale Position ohne Preis macht den Konzeptpreis auch nicht unvollständig.
-            if ($slot->is_pflicht === false) {
+            if ($optionaleAusserhalb && $slot->is_pflicht === false) {
                 $zeilen[] = $z['zeile'] + ['optional' => true];
 
                 continue;

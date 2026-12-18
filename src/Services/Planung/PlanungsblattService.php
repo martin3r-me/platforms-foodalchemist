@@ -228,10 +228,11 @@ class PlanungsblattService
         ]);
 
         $tops = [];
+        $optionaleAusserhalb = $ohneOptionale && \Platform\FoodAlchemist\Models\FoodAlchemistConcept::optionaleAusserhalb($concept->slots);
         foreach ($concept->slots as $slot) {
             $slot->setRelation('concept', $concept);
             // Nachtest #1041: in der Konzept-Kalkulation zählt eine optionale Position (Zusatz) nicht — wie in der Preissumme (A2.4)
-            if ($ohneOptionale && $slot->is_pflicht === false) {
+            if ($optionaleAusserhalb && $slot->is_pflicht === false) {
                 continue;
             }
             if ($slot->embeddedConcept) {
