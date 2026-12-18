@@ -36,6 +36,7 @@ class VerkaufsrezeptePostTool extends FoodAlchemistTool implements ToolContract,
             'type' => 'object',
             'properties' => [
                 'name' => ['type' => 'string', 'description' => 'Name des Gerichts: [HG] Leitkomponente | Baustein | Baustein (VK §1).'],
+                'anreichern' => $this->anreichernSchema(),
                 'external_ref' => ['type' => 'string', 'description' => 'Optionaler Fremdschlüssel aus dem Import, z. B. "necta:9183493". Gibt es ihn im Team schon, wird nichts angelegt und das bestehende Objekt zurückgegeben (bereits_vorhanden=true).'],
                 'basis_recipe_id' => ['type' => 'integer', 'description' => 'Optionales Basisrezept als erste Komponente (sichtbar).'],
             ],
@@ -77,7 +78,8 @@ class VerkaufsrezeptePostTool extends FoodAlchemistTool implements ToolContract,
         return ToolResult::success($this->mitReife(
             ['id' => (int) $vk->id, 'name' => $vk->name, 'status' => $this->statusWert($vk),
                 'warnungen' => $this->gerichtNamensWarnungen($team, (int) $vk->id, (string) $vk->name),
-                'naechste_schritte' => $this->gerichtNaechsteSchritte($context, $team, (int) $vk->id)],
+                'naechste_schritte' => $this->gerichtNaechsteSchritte($context, $team, (int) $vk->id)]
+                + $this->anreicherungStarten($context, $team, (int) $vk->id, true, $arguments),
             $team, (int) $vk->id, true
         ));
     }

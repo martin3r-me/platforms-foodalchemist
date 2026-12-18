@@ -41,6 +41,7 @@ class RecipeIngredientsPutTool extends FoodAlchemistTool implements ToolContract
         return [
             'type' => 'object',
             'properties' => [
+                'anreichern' => $this->anreichernSchema(),
                 'recipe_id' => ['type' => 'integer'],
                 'zutaten' => [
                     'type' => 'array',
@@ -132,6 +133,7 @@ class RecipeIngredientsPutTool extends FoodAlchemistTool implements ToolContract
             return ToolResult::error($validator->errors()->first(), 'VALIDATION_ERROR');
         }
 
+        $vorherOhneZutaten = ! \Platform\FoodAlchemist\Models\FoodAlchemistRecipeIngredient::where('recipe_id', $recipe->id)->whereNull('deleted_at')->exists();
         try {
             $recipe = $hatVerluste
                 ? app(RecipeService::class)->updateCookingLosses($team, $recipe->id, $arguments['garverluste'])
@@ -150,7 +152,9 @@ class RecipeIngredientsPutTool extends FoodAlchemistTool implements ToolContract
                 'yield_kg' => $recipe->yield_kg, 'ek_total_eur' => $recipe->ek_total_eur,
                 'n_ingredients_total' => $recipe->n_ingredients_total, 'n_ingredients_unmapped' => $recipe->n_ingredients_unmapped,
             ],
-        ], $team, (int) $recipe->id, (bool) $recipe->is_sales_recipe));
+        ] + ($hatZutaten && $vorherOhneZutaten   // „Anlegen heißt Anreichern": das zutatenlos angelegte Rezept startet mit den ersten Zutaten
+            ? $this->anreicherungStarten($context, $team, (int) $recipe->id, (bool) $recipe->is_sales_recipe, $arguments) : []),
+            $team, (int) $recipe->id, (bool) $recipe->is_sales_recipe));
     }
 
     /**
