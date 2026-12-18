@@ -141,6 +141,18 @@ class RecipeReifeAdapter implements ReifeAdapter
             $erfuellt[] = 'zutaten_offen';
         }
 
+        // Übergabe A1.5 (18.12.2026): eine Stück-/Zähl-Zeile ohne Gewicht stand still in der Reife — Grammatur, Produktionsmenge und EK
+        // je kg bleiben vorläufig. Jetzt eine Lücke mit Namen und Pflege-Weg (gp_forms.PUT bzw. Ertrag/Stückzahl am Basisrezept).
+        $ohneGewicht = \Platform\FoodAlchemist\Services\GpStamm\StueckOhneGewicht::zeilen($r, $team);
+        if ($ohneGewicht !== []) {
+            $luecken[] = $this->luecke('stueckgewicht_fehlt', $istVk ? 'gericht' : 'basisrezept', 'wichtig',
+                'Stück ohne Gewicht: ' . \Platform\FoodAlchemist\Services\GpStamm\StueckOhneGewicht::text($ohneGewicht)
+                    . '. EK, Grammatur und Produktionsmenge bleiben vorläufig. Stückgewicht am Grundprodukt (Form) bzw. Ertrag/Stückzahl am Basisrezept pflegen.',
+                'foodalchemist.gp_forms.PUT');
+        } else {
+            $erfuellt[] = 'stueckgewicht_fehlt';
+        }
+
         // Entscheid Dominique 17.11.2026: ein Gericht besteht nur aus Basisrezepten. Altbestand mit GP direkt im Gericht wird
         // nicht automatisch umgebaut — je Gericht ein Befund mit dem Umbau-Weg (Basisrezept anlegen, Zeile umhängen).
         if ($istVk) {
@@ -325,6 +337,8 @@ class RecipeReifeAdapter implements ReifeAdapter
         $aus[] = $aspekt('aufschlagsklasse', 'wichtig', $vk, 'gericht');
         $aus[] = $aspekt('dichteklasse', 'wichtig', null, 'gericht');
         $aus[] = $aspekt('gp_im_gericht', 'wichtig', self::TOOL_GP_UMBAU, 'gericht');   // Gericht = nur Basisrezepte (17.11.2026)
+        $aus[] = $aspekt('stueckgewicht_fehlt', 'wichtig', 'foodalchemist.gp_forms.PUT', 'basisrezept');   // Übergabe A1.5
+        $aus[] = $aspekt('stueckgewicht_fehlt', 'wichtig', 'foodalchemist.gp_forms.PUT', 'gericht');
 
         // Aus der Datenqualitaets-Ampel gespiegelt — kein eigenes Werkzeug.
         foreach (['br_ek_null', 'br_ek_teil', 'br_anker_fehlt'] as $code) {

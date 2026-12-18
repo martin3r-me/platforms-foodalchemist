@@ -120,6 +120,19 @@ it('MCP im Lockstep: recipes.GET und recipe_ingredients.PUT melden zutaten_ohne_
     expect($get()->data)->not->toHaveKey('zutaten_ohne_gewicht');
 });
 
+it('Übergabe A1.5: die Reifeprüfung meldet stueckgewicht_fehlt mit Namen und Pflege-Weg, nach der Pflege nicht mehr', function () {
+    $luecke = fn () => collect(app(\Platform\FoodAlchemist\Services\Reife\RecipeReifeAdapter::class)->messe($this->rootTeam, $this->basis->id)['luecken'] ?? [])
+        ->firstWhere('code', 'stueckgewicht_fehlt');
+
+    expect($luecke())->not->toBeNull()
+        ->and($luecke()['schwere'])->toBe('wichtig')
+        ->and($luecke()['was'])->toContain('Ei (1 Stück)')
+        ->and($luecke()['wie']['tool'] ?? null)->toBe('foodalchemist.gp_forms.PUT');
+
+    $this->ei->update(['piece_default_g' => 60]);
+    expect($luecke())->toBeNull();
+});
+
 it('Unterrezept in Stück ohne Ertrag bzw. Stückzahl: zweite Pflegeliste, Hinweis mit Link ins Basisrezept, nach der Pflege weg (Kurator 26.11.)', function () {
     [$broetchen] = ($this->rezept)('broetchen', 'Brötchen', [[$this->linsen, 400]]);
     $broetchen->update(['is_sales_recipe' => false, 'status' => 'draft', 'yield_pieces' => null]);
