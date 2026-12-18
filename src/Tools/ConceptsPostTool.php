@@ -11,6 +11,8 @@ use Platform\FoodAlchemist\Services\Concepter\ConceptService;
 /** Phase C: Gerichte-Konzept anlegen — immer status=draft (Aktivierung menschlich). */
 class ConceptsPostTool extends FoodAlchemistTool implements ToolContract, ToolMetadataContract
 {
+    use Concerns\ExternalRefAnlage;
+
     public function getName(): string
     {
         return 'foodalchemist.concepts.POST';
@@ -32,6 +34,7 @@ class ConceptsPostTool extends FoodAlchemistTool implements ToolContract, ToolMe
             'type' => 'object',
             'properties' => [
                 'name' => ['type' => 'string'],
+                'external_ref' => ['type' => 'string', 'description' => 'Optionaler Fremdschlüssel aus dem Import, z. B. "necta:9183493". Gibt es ihn im Team schon, wird nichts angelegt und das bestehende Objekt zurückgegeben (bereits_vorhanden=true).'],
                 'kind' => ['type' => 'string', 'enum' => ['konzept', 'paket'], 'description' => 'konzept (Default) oder paket. paket legt ein Concepter-Paket an (Reiter „Pakete“); geruest ist dann nicht erlaubt.'],
                 'occasion' => ['type' => 'string'],
                 'level' => ['type' => 'string'],
@@ -68,6 +71,10 @@ class ConceptsPostTool extends FoodAlchemistTool implements ToolContract, ToolMe
         $team = $this->team($context);
         if ($team === null) {
             return ToolResult::error('Kein Team im Kontext.', 'NO_TEAM');
+        }
+        [$externalRef, $treffer] = $this->externalRefVorab($team, 'concept', $arguments);
+        if ($treffer !== null) {
+            return $treffer;
         }
         $svc = app(ConceptService::class);
         $kind = strtolower(trim((string) ($arguments['kind'] ?? 'konzept')));
@@ -126,6 +133,7 @@ class ConceptsPostTool extends FoodAlchemistTool implements ToolContract, ToolMe
                         ->all(),
                 ];
             }
+            $this->externalRefMerken($team, 'concept', $externalRef, (int) $c->id);
         } catch (\RuntimeException $e) {
             return ToolResult::error($e->getMessage(), 'VALIDATION_ERROR');
         }

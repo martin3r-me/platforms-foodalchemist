@@ -81,7 +81,19 @@ class ConceptSlotsPutTool extends FoodAlchemistTool implements ToolContract, Too
             \Illuminate\Support\Facades\DB::transaction(function () use ($svc, $team, $slotId, $felder) {
                 $svc->updateSlot($team, $slotId, $felder);
                 if (! empty($felder['recipe_id']) || ! empty($felder['embedded_concept_id'])) {
-                    $svc->fillSlot($team, $slotId, array_intersect_key($felder, array_flip(['recipe_id', 'embedded_concept_id', 'type', 'quantity', 'unit_vocab_id'])));
+                    $fuellung = array_intersect_key($felder, array_flip(['recipe_id', 'embedded_concept_id', 'type', 'quantity', 'unit_vocab_id']));
+                    // Übergabe A2.5 (18.12.2026): fillSlot leert Menge/Einheit, wenn sie fehlen — beim PUT bleiben
+                    // nicht genannte Felder unverändert (Menge immer, Einheit nur beim selben Gericht).
+                    if (! empty($fuellung['recipe_id'])) {
+                        $alt = \Platform\FoodAlchemist\Models\FoodAlchemistConceptSlot::visibleToTeam($team)->whereKey($slotId)->first(['id', 'recipe_id', 'quantity', 'unit_vocab_id']);
+                        if ($alt !== null && ! array_key_exists('quantity', $fuellung)) {
+                            $fuellung['quantity'] = $alt->quantity;
+                        }
+                        if ($alt !== null && ! array_key_exists('unit_vocab_id', $fuellung) && (int) $alt->recipe_id === (int) $fuellung['recipe_id']) {
+                            $fuellung['unit_vocab_id'] = $alt->unit_vocab_id;
+                        }
+                    }
+                    $svc->fillSlot($team, $slotId, $fuellung);
                 }
                 if (array_key_exists('wording', $felder)) {
                     $svc->setSlotWording($team, $slotId, ($felder['wording'] ?? '') !== '' ? (string) $felder['wording'] : null);
@@ -95,8 +107,12 @@ class ConceptSlotsPutTool extends FoodAlchemistTool implements ToolContract, Too
                         array_key_exists('dish_brief_note', $felder) ? (string) ($felder['dish_brief_note'] ?? '') : (string) $alt?->dish_brief_note,
                     );
                 }
-                if (array_key_exists('quantity', $felder)) {
-                    $svc->setSlotMengeEinheit($team, $slotId, $felder['quantity'] !== null ? (float) $felder['quantity'] : null, isset($felder['unit_vocab_id']) ? (int) $felder['unit_vocab_id'] : null);
+                if (array_key_exists('quantity', $felder) || array_key_exists('unit_vocab_id', $felder)) {
+                    // A2.5: nur genannte Felder ändern — fehlende Menge bzw. Einheit behält den bisherigen Wert
+                    $jetzt = \Platform\FoodAlchemist\Models\FoodAlchemistConceptSlot::visibleToTeam($team)->whereKey($slotId)->first(['id', 'quantity', 'unit_vocab_id']);
+                    $menge = array_key_exists('quantity', $felder) ? ($felder['quantity'] !== null ? (float) $felder['quantity'] : null) : ($jetzt?->quantity !== null ? (float) $jetzt->quantity : null);
+                    $einheit = array_key_exists('unit_vocab_id', $felder) ? (! empty($felder['unit_vocab_id']) ? (int) $felder['unit_vocab_id'] : null) : ($jetzt?->unit_vocab_id !== null ? (int) $jetzt->unit_vocab_id : null);
+                    $svc->setSlotMengeEinheit($team, $slotId, $menge, $einheit);
                 }
             });
         } catch (ModelNotFoundException $e) {

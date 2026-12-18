@@ -13,6 +13,8 @@ use Platform\FoodAlchemist\Services\Concepter\ConceptService;
 /** Concepter-Paket (kind=paket-Concept) als Entwurf anlegen; Gerichte danach via paket_gerichte.SET. */
 class PaketePostTool extends FoodAlchemistTool implements ToolContract, ToolMetadataContract
 {
+    use Concerns\ExternalRefAnlage;
+
     public function getName(): string
     {
         return 'foodalchemist.pakete.POST';
@@ -31,6 +33,7 @@ class PaketePostTool extends FoodAlchemistTool implements ToolContract, ToolMeta
             'type' => 'object',
             'properties' => [
                 'name' => ['type' => 'string', 'description' => 'Paket-Name (intern).'],
+                'external_ref' => ['type' => 'string', 'description' => 'Optionaler Fremdschlüssel aus dem Import, z. B. "necta:9183493". Gibt es ihn im Team schon, wird nichts angelegt und das bestehende Objekt zurückgegeben (bereits_vorhanden=true).'],
                 'consumer_name' => ['type' => 'string', 'description' => 'Kundenseitiger Name (Stationszeile in Angebot/Präsentation).'],
                 'class' => ['type' => 'string', 'description' => 'Klasse.'],
                 'level' => ['type' => 'string', 'description' => 'Niveau.'],
@@ -49,6 +52,10 @@ class PaketePostTool extends FoodAlchemistTool implements ToolContract, ToolMeta
         if ($team === null) {
             return ToolResult::error('Kein Team im Kontext.', 'NO_TEAM');
         }
+        [$externalRef, $treffer] = $this->externalRefVorab($team, 'concept', $arguments);
+        if ($treffer !== null) {
+            return $treffer;
+        }
         if (trim((string) ($arguments['name'] ?? '')) === '') {
             return ToolResult::error('name ist Pflicht.', 'VALIDATION_ERROR');
         }
@@ -60,6 +67,7 @@ class PaketePostTool extends FoodAlchemistTool implements ToolContract, ToolMeta
         try {
             $svc = app(ConceptPaketService::class);
             $paket = $svc->create($team, $arguments);
+            $this->externalRefMerken($team, 'concept', $externalRef, (int) $paket->id);
         } catch (\RuntimeException $e) {
             return ToolResult::error($e->getMessage(), 'VALIDATION_ERROR');
         }
