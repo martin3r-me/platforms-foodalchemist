@@ -50,7 +50,9 @@ it('Antwortschemata werden aus der Prompt-Konfiguration abgeleitet, nicht abgesc
         ->toBe(['recipe.garverlust' => '{verluste: {<nummer>: pct}}']);
 
     // ändert sich der Prompt, ändert sich die Auskunft
-    config(['foodalchemist.prompts.recipe.category.task' => 'Neu: werte = {kategorie_id}.']);
+    $prompts = config('foodalchemist.prompts');
+    $prompts['recipe.category']['task'] = 'Neu: werte = {kategorie_id}.';
+    config(['foodalchemist.prompts' => $prompts]);
     expect(VorgangsRegisterService::antwortSchemata(['recipe.'], ['recipe.category']))->toBe(['recipe.category' => '{kategorie_id}']);
 });
 

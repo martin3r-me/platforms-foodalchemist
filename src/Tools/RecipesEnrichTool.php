@@ -34,18 +34,16 @@ class RecipesEnrichTool extends FoodAlchemistTool implements ToolContract, ToolM
 
     public function getDescription(): string
     {
-        return 'Reichert ein BESTEHENDES Basisrezept an; Ablauf: foodalchemist.ablauf.GET(vorgang="basisrezept_anreichern"). Der Weg, den es bisher nur im Editor gab: '
+        return 'Reichert ein BESTEHENDES Basisrezept an; Ablauf: foodalchemist.ablauf.GET(vorgang="basisrezept_anreichern"). Es '
             . 'füllt die leeren Zielfelder der Schrittfolge und mintet fehlende GPs. Verkaufsgerichte laufen '
             . 'getrennt über foodalchemist.verkaufsrezepte.ENRICH. '
             . 'Schrittfolge Basisrezept: Beschreibung, 186er-Kategorie, Geschmacksrichtung, Dichteklasse + Behälter '
             . '(Abfüllen/Regenerieren), Regeneration (Gerät/Temperatur/Zeit oder bewusst kalt) und Garverlust je Zutat '
             . '(Reduktion/Fond → Ausbeute). '
             . 'Nährwerte, Allergene und Zusatzstoffe kommen NICHT aus der KI, sondern aus den Lieferantenartikeln. '
-            . 'Sub-Rezepte laufen mit. Läuft ASYNCHRON über den Worker — die Antwort liefert cascade_run_id und step_id, '
-            . 'den Fortschritt zeigt foodalchemist.planung_kaskade.GET, das Ergebnis foodalchemist.recipes.REIFE. '
+            . 'Sub-Rezepte laufen mit. Läuft asynchron: die Antwort liefert cascade_run_id und den nächsten Schritt, das Ergebnis zeigt foodalchemist.recipes.REIFE. '
             . 'Override-First: handgepflegte Felder (Quelle manual — Beschreibung, Schritte, Sensorik, Rollen) werden nie angetastet; '
-            . 'gefüllte Zeiten/Chargen/Temperatur/Funktion bleiben stehen; KI-erzeugte Schritte und Sensorik eines früheren Laufs '
-            . 'zieht der Coverage-Pass nach. Kostet Provider-Calls je fehlendem Feld.';
+            . 'gefüllte Zeiten/Chargen/Temperatur/Funktion bleiben stehen. Kostet Provider-Calls je fehlendem Feld.';
     }
 
     public function getSchema(): array
