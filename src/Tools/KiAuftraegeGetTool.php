@@ -28,7 +28,7 @@ class KiAuftraegeGetTool extends FoodAlchemistTool implements ToolContract, Tool
 
     public function getDescription(): string
     {
-        return 'Listet OFFENE KI-Aufträge (externer Anbieter-Weg) mit vollem Prompt (messages) und Antwort-Vorgabe. '
+        return 'Listet OFFENE KI-Aufträge (externer Anbieter-Weg) mit vollem Prompt und Antwort-Vorgabe; Ablauf und Antwortschemata: foodalchemist.ablauf.GET(vorgang="ki_auftraege_beantworten"). '
             . 'Beantworte jeden Auftrag exakt nach dem Umschlag in den messages (JSON) und sende ihn per foodalchemist.ki_auftraege.ANTWORT zurück. '
             . 'Aufträge entstehen, wenn ein KI-Lauf im externen Modus (per MCP gestartete Kaskade, Backfill --anbieter=extern) keinen Plattform-Provider ruft. '
             . 'Das Paket ist auf max_zeichen Prompt-Text begrenzt (Standard ' . self::MAX_ZEICHEN_STANDARD . '): es kommen so viele Aufträge, wie hineinpassen, '

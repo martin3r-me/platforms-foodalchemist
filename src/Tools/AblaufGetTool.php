@@ -36,11 +36,9 @@ class AblaufGetTool extends FoodAlchemistTool implements ToolContract, ToolMetad
 
     public function getDescription(): string
     {
-        return 'Das Vorgangs-Register: wie ein Vorgang im Food Alchemist abläuft — Einstiegs-Tool, '
-            . 'Werkzeug-Kette, Soll-Aspekte (woran das Ergebnis gemessen wird), geltende Regelwerke '
-            . 'und das Workflow-Dossier mit Anti-Patterns. VOR dem Anlegen von Rezept, Gericht, Konzept, '
-            . 'Foodbook, Angebot, Speiseplan, Speisekarte, Format oder GP aufrufen. Ohne vorgang: Liste aller Vorgänge. '
-            . 'Mit mit_wissen=true kommen die Kanon-Dossiers als VOLLTEXT mit — ein Aufruf statt einem je Dossier.';
+        return 'Vorgangs-Register: Anleitung je Vorgang (anlegen, anreichern, KI-Fragen beantworten, Import, Konzept, Foodbook, Angebot) — '
+            . 'Einstieg, Kette, Soll-Aspekte, Regelwerke, Dossier mit Stolperfallen. VOR dem Anlegen oder Anreichern aufrufen. '
+            . 'Ohne vorgang: Liste. mit_wissen=true: Kanon-Dossiers als Volltext in einem Aufruf.';
     }
 
     public function getSchema(): array
@@ -163,13 +161,15 @@ class AblaufGetTool extends FoodAlchemistTool implements ToolContract, ToolMetad
     {
         return [
             'category' => 'query',
-            'tags' => ['foodalchemist', 'ablauf', 'workflow', 'vorgang', 'anleitung'],
+            'tags' => ['foodalchemist', 'ablauf', 'workflow', 'vorgang', 'anleitung', 'skill', 'anreichern', 'fragen', 'import', 'wie geht'],
             'read_only' => true, 'idempotent' => true, 'risk_level' => 'safe',
             'requires_auth' => true, 'requires_team' => false, 'cost_class' => 'local_db',
             'related_tools' => ['foodalchemist.regelwerk.GET', 'foodalchemist.reife.GET', 'foodalchemist.knowledge.GET'],
             'examples' => [
                 'Wie lege ich ein Gericht an?',
                 'Welche Vorgänge kennst du?',
+                'Wie reichere ich ein Rezept an und beantworte die offenen Fragen?',
+                'Wie importiere ich viele Rezepte auf einmal?',
                 'Was gehört zu einem vollständigen Konzept?',
             ],
         ];

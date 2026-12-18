@@ -34,18 +34,16 @@ class RecipesEnrichTool extends FoodAlchemistTool implements ToolContract, ToolM
 
     public function getDescription(): string
     {
-        return 'Reichert ein BESTEHENDES Basisrezept an (der Weg, den es bisher nur im Editor gab): '
+        return 'Reichert ein BESTEHENDES Basisrezept an; Ablauf: foodalchemist.ablauf.GET(vorgang="basisrezept_anreichern"). Es '
             . 'füllt die leeren Zielfelder der Schrittfolge und mintet fehlende GPs. Verkaufsgerichte laufen '
             . 'getrennt über foodalchemist.verkaufsrezepte.ENRICH. '
             . 'Schrittfolge Basisrezept: Beschreibung, 186er-Kategorie, Geschmacksrichtung, Dichteklasse + Behälter '
             . '(Abfüllen/Regenerieren), Regeneration (Gerät/Temperatur/Zeit oder bewusst kalt) und Garverlust je Zutat '
             . '(Reduktion/Fond → Ausbeute). '
             . 'Nährwerte, Allergene und Zusatzstoffe kommen NICHT aus der KI, sondern aus den Lieferantenartikeln. '
-            . 'Sub-Rezepte laufen mit. Läuft ASYNCHRON über den Worker — die Antwort liefert cascade_run_id und step_id, '
-            . 'den Fortschritt zeigt foodalchemist.planung_kaskade.GET, das Ergebnis foodalchemist.recipes.REIFE. '
+            . 'Sub-Rezepte laufen mit. Läuft asynchron: die Antwort liefert cascade_run_id und den nächsten Schritt, das Ergebnis zeigt foodalchemist.recipes.REIFE. '
             . 'Override-First: handgepflegte Felder (Quelle manual — Beschreibung, Schritte, Sensorik, Rollen) werden nie angetastet; '
-            . 'gefüllte Zeiten/Chargen/Temperatur/Funktion bleiben stehen; KI-erzeugte Schritte und Sensorik eines früheren Laufs '
-            . 'zieht der Coverage-Pass nach. Kostet Provider-Calls je fehlendem Feld.';
+            . 'gefüllte Zeiten/Chargen/Temperatur/Funktion bleiben stehen. Kostet Provider-Calls je fehlendem Feld.';
     }
 
     public function getSchema(): array
@@ -98,7 +96,7 @@ class RecipesEnrichTool extends FoodAlchemistTool implements ToolContract, ToolM
             return ToolResult::error($e->getMessage(), 'ENRICH_FEHLGESCHLAGEN');
         }
 
-        return ToolResult::success([
+        return ToolResult::success(array_filter([
             'run_namespace' => 'planung_kaskade',
             'cascade_run_id' => (int) $run->id,
             'status_tool' => 'foodalchemist.planung_kaskade.GET',
@@ -111,7 +109,12 @@ class RecipesEnrichTool extends FoodAlchemistTool implements ToolContract, ToolM
                 . 'Läuft asynchron. Fortschritt ausschließlich mit foodalchemist.planung_kaskade.GET '
                 . '(run_id = cascade_run_id) abfragen; foodalchemist.runs.GET liest eine andere ID-Tabelle. '
                 . 'Danach foodalchemist.recipes.REIFE für den neuen Stand. Freigabe bleibt menschlich.',
-        ]);
+            // 18.12.2026: der Ablauf kommt in der Antwort mit — der Agent muss nicht wissen, dass es ihn gibt.
+            'naechster_schritt' => $extern
+                ? 'foodalchemist.planung_kaskade.WEITER(run_id=' . (int) $run->id . ', compact=true) aufrufen und die Fragen beantworten, bis zustand=tor oder fertig.'
+                : null,
+            'ablauf' => app(\Platform\FoodAlchemist\Services\Planung\VorgangsRegisterService::class)->zeiger($recipe->is_sales_recipe ? 'gericht_anreichern' : 'basisrezept_anreichern', $team),
+        ], fn ($v) => $v !== null));
     }
 
     protected function salesRecipeExpected(): bool

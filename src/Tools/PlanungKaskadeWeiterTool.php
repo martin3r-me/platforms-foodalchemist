@@ -131,6 +131,12 @@ class PlanungKaskadeWeiterTool extends FoodAlchemistTool implements ToolContract
                 'weitere' => $fragen->data['weitere'],
                 'auftraege' => $fragen->data['auftraege'],
             ] + (isset($fragen->data['vorlagen']) ? ['vorlagen' => $fragen->data['vorlagen'], 'vorlagen_hinweis' => $fragen->data['vorlagen_hinweis']] : []) + [
+                // 18.12.2026: Schema der gefragten Features (abgeleitet aus der Prompt-Konfiguration) und der Ablauf-Zeiger
+                'antwort_schemata' => \Platform\FoodAlchemist\Services\Planung\VorgangsRegisterService::antwortSchemata(
+                    ['recipe.', 'vk.', 'gp.'],
+                    array_values(array_unique(array_filter(array_map(static fn ($a) => is_array($a) ? ($a['feature'] ?? null) : null, (array) $fragen->data['auftraege'])))),
+                ),
+                'ablauf' => app(\Platform\FoodAlchemist\Services\Planung\VorgangsRegisterService::class)->zeiger('ki_auftraege_beantworten', $team),
                 'naechster_schritt' => 'Jede Frage genau nach dem Umschlag in ihren messages beantworten (JSON) und zurückgeben: '
                     . 'planung_kaskade.WEITER(run_id=' . $runId . ', antworten=[{auftrag_id, werte}], anbieter, modell). '
                     . 'Trägt eine Frage teil/teile, erst alle Teile holen (auftrag_id + teil), dann antworten. Die Plattform prüft und verarbeitet die Antwort selbst.',

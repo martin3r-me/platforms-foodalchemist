@@ -12,7 +12,7 @@ class VerkaufsrezepteEnrichTool extends RecipesEnrichTool
 
     public function getDescription(): string
     {
-        return 'Reichert ein BESTEHENDES Verkaufsgericht an. Füllt die VK-Schrittfolge '
+        return 'Reichert ein BESTEHENDES Verkaufsgericht an; Ablauf: foodalchemist.ablauf.GET(vorgang="gericht_anreichern"). Füllt die VK-Schrittfolge '
             . '(Beschreibung, Wording, Plating, Speisen-Klasse, Geschmack, Servier-Vehikel und Zutaten-Rollen). '
             . 'Basisrezepte laufen getrennt über foodalchemist.recipes.ENRICH. Läuft asynchron; die Antwort '
             . 'liefert eine cascade_run_id für foodalchemist.planung_kaskade.GET.';
