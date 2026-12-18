@@ -310,3 +310,12 @@ it('Hotfix 18.12.: nur optionale Positionen (Auswahl) — Kalkulation rechnet si
         ->and($auswahl['catalog_price_per_person'])->toBe($pflicht['catalog_price_per_person'])
         ->and($auswahl['optionale_positionen'])->toBe([]);
 });
+
+it('Konzept ohne Gesamtpreis (einzel): Kalkulation warnt, dass die Summe kein Verkaufspreis ist, und nennt den ab-Preis', function () {
+    $this->concept->update(['price_display' => 'einzel']);
+    $r = app(OrderCostingService::class)->costConcept($this->rootTeam, $this->concept->refresh(), 100);
+
+    expect($r['einzelpreise'])->toBeTrue()
+        ->and($r['ab_preis'])->toBeGreaterThan(0)
+        ->and(implode(' ', $r['warnings']))->toContain('ohne Gesamtpreis');
+});

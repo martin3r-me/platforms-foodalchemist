@@ -124,15 +124,17 @@ class ConceptsListTool extends FoodAlchemistTool implements ToolContract, ToolMe
         $eventtyp = $c->eventType;
         $servierform = $c->servingForm;
 
-        return [
+        return array_filter([
             'id' => $c->id, 'name' => $c->name, 'kind' => $c->kind === 'paket' ? 'paket' : 'konzept', 'status' => $c->status, 'class' => $c->class,
             'occasion' => $c->occasion, 'level' => $c->level, 'slots' => $c->slots_count,
             'eventtyp' => $eventtyp !== null ? ['id' => (int) $eventtyp->id, 'name' => $eventtyp->name] : null,
             'servierform' => $servierform !== null ? ['id' => (int) $servierform->id, 'name' => $servierform->label] : null,
             'preis_pro_person' => $preis, 'ek_pro_person' => $ek,
+            // 18.12.2026: Konzept ohne Gesamtpreis (Auswahl) — preis_pro_person null heisst dann „Preise je Paket", nicht „fehlt"
+            'einzelpreise' => $c->kind !== 'paket' && method_exists($c, 'istEinzelpreis') && $c->istEinzelpreis() ? true : null,
             'price_incomplete' => $c->price_incomplete,   // true = Preis ist nur die Summe der bekannten Positionen; null = noch nicht berechnet
             'wareneinsatz_pct' => MargeService::wareneinsatzPct($ek, $preis),
-        ];
+        ], fn ($v, $k) => $v !== null || $k !== 'einzelpreise', ARRAY_FILTER_USE_BOTH);
     }
 
     public function getMetadata(): array
