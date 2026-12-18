@@ -629,7 +629,7 @@
             }
         ],
         "listDocuments": {
-            "total": 33,
+            "total": 37,
             "offset": 2,
             "limit": 5,
             "next_offset": 7,
@@ -647,7 +647,7 @@
                 "regelwerk": 3,
                 "technik": 1,
                 "trend": 1,
-                "workflow": 4,
+                "workflow": 8,
                 "zutat": 5
             },
             "documents": [
@@ -762,7 +762,7 @@
                 "regelwerk": 3,
                 "technik": 1,
                 "trend": 1,
-                "workflow": 4,
+                "workflow": 8,
                 "zutat": 5
             },
             "documents": [
@@ -841,11 +841,15 @@
             "techniken",
             "trend-mit-frontmatter",
             "workflow.basisrezept_abschluss",
+            "workflow.basisrezept_anreichern",
             "workflow.basisrezept_erzeugen",
             "workflow.basisrezept_komponenten",
             "workflow.basisrezept_regeln",
             "workflow.gericht_anlegen_mcp",
+            "workflow.gericht_anreichern",
+            "workflow.ki_auftraege_beantworten_stufen",
             "workflow.rezept_anlegen_mcp",
+            "workflow.sammelimport",
             "zutat.tomate--steckbrief",
             "zutat.tomate--verhalten-hitze",
             "zutat.tomate--verhalten-saeure",
@@ -879,11 +883,15 @@
             "techniken",
             "trend-mit-frontmatter",
             "workflow.basisrezept_abschluss",
+            "workflow.basisrezept_anreichern",
             "workflow.basisrezept_erzeugen",
             "workflow.basisrezept_komponenten",
             "workflow.basisrezept_regeln",
             "workflow.gericht_anlegen_mcp",
+            "workflow.gericht_anreichern",
+            "workflow.ki_auftraege_beantworten_stufen",
             "workflow.rezept_anlegen_mcp",
+            "workflow.sammelimport",
             "zutat.tomate--steckbrief",
             "zutat.tomate--verhalten-hitze",
             "zutat.tomate--verhalten-saeure",
