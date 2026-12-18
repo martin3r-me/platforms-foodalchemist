@@ -53,7 +53,8 @@ it('importiert Klasse A, ist idempotent und zählt version bei Inhalts-Änderung
 
     // 2. Lauf: nichts ändert sich (idempotent)
     $this->artisan('foodalchemist:knowledge-import', ['--vault' => $this->vault, '--rust-src' => $this->rustSrc])->assertSuccessful();
-    expect(DB::table('foodalchemist_knowledge_documents')->where('version', '>', 1)->count())->toBe(0);
+    // nur die importierten Kategorien: workflow.basisrezept_regeln steht nach der Migration 2026_12_18 (Kette ergänzt) schon auf v2
+    expect(DB::table('foodalchemist_knowledge_documents')->whereIn('category', ['cross_cutting', 'domain', 'pairing'])->where('version', '>', 1)->count())->toBe(0);
 
     // Inhalts-Änderung ⇒ version+1, Hash neu
     file_put_contents("{$this->vault}/07.02_Flavor_Pairing/pairings/salbei.md", "# Salbei\nNEUES Pairing-Wissen");
