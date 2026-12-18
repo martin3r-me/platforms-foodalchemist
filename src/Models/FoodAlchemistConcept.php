@@ -277,4 +277,24 @@ class FoodAlchemistConcept extends Model
     {
         return $this->hasMany(FoodAlchemistDishIdeaGroup::class, 'concept_id');
     }
+
+    /**
+     * Optionale Positionen zählen nicht in Preis und Kalkulation (A2.4) — aber nur, wenn das Konzept auch Pflichtpositionen hat.
+     * Ein Konzept nur aus optionalen Positionen ist eine Auswahl (City Rush, Bausteine): dort zählt wie vor A2.4 alles (Hotfix 18.12.2026).
+     *
+     * @param  iterable<\Platform\FoodAlchemist\Models\FoodAlchemistConceptSlot>  $slots
+     */
+    public static function optionaleAusserhalb(iterable $slots): bool
+    {
+        foreach ($slots as $slot) {
+            if (in_array($slot->type, \Platform\FoodAlchemist\Services\Concepter\ConceptService::STRUKTUR_TYPEN, true)) {
+                continue;
+            }
+            if ($slot->is_pflicht !== false) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

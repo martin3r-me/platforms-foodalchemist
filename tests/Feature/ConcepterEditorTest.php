@@ -349,6 +349,21 @@ it('Übergabe A2.4: optionale Positionen zählen nicht in die Auto-Summe, bleibe
         ->and($zeilen->where('optional', true)->count())->toBe(1);
 });
 
+it('Hotfix 18.12.: ein Konzept nur aus optionalen Positionen (Auswahl wie City Rush) rechnet wie vorher — Summe, nicht 0 €', function () {
+    \Platform\FoodAlchemist\Models\FoodAlchemistVocabEinheit::create([
+        'team_id' => $this->rootTeam->id, 'slug' => 'portion', 'display_de' => 'Portion', 'dimension' => 'count',
+    ]);
+    $comp = Livewire::test(Editor::class)->call('oeffnen', 'concepts', $this->concept->id);
+    $comp->call('positionEinfuegen', 'gericht', $this->green->id);   // green: vk_netto 2.00
+    $comp->call('positionEinfuegen', 'gericht', $this->green->id);
+    $this->concept->slots()->update(['is_pflicht' => false]);
+
+    $cockpit = app(ConceptService::class)->preisCockpit($this->concept->fresh());
+    expect((float) $cockpit['summe_pro_person'])->toBe(4.0)
+        ->and((float) $cockpit['price_per_person'])->toBe(4.0)
+        ->and(collect($cockpit['zeilen'])->where('optional', true)->count())->toBe(0);
+});
+
 it('Concept-VK: auto = Summe der Positionen, manuell überschreibt sie (EK bleibt aus Positionen)', function () {
     \Platform\FoodAlchemist\Models\FoodAlchemistVocabEinheit::create([
         'team_id' => $this->rootTeam->id, 'slug' => 'portion', 'display_de' => 'Portion', 'dimension' => 'count',

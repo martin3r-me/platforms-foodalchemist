@@ -34,6 +34,7 @@ final class CockpitZeilen
             'slots.dish:id,name,ek_total_eur,yield_kg,yield_pieces', 'slots.dish.standardPresentation']);
 
         $r = ['zeilen' => [], 'vk' => 0.0, 'ek' => 0.0, 'hat_stale' => false, 'hat_leer' => false, 'hat_ek_luecke' => false, 'hat_vk_luecke' => false];
+        $optionaleAusserhalb = \Platform\FoodAlchemist\Models\FoodAlchemistConcept::optionaleAusserhalb($concept->slots);
         foreach ($concept->slots as $slot) {
             if (in_array($slot->type, ConceptService::STRUKTUR_TYPEN, true)) {
                 continue; // Struktur-Blöcke (Text/Leerzeile/Header) sind keine Preis-Positionen
@@ -61,7 +62,7 @@ final class CockpitZeilen
                 $zeile = $basis + ['type' => 'leer', 'label' => $slot->title ?? '(leer)', 'price' => null, 'ek' => null, 'ek_fehlt' => false, 'vk_fehlt' => false, 'stale' => false];
             }
             // Übergabe A2.4 (18.12.2026): eine optionale Position ist ein Zusatz — sichtbar mit Preis, aber nicht in Summe und Lücken.
-            if ($slot->is_pflicht === false) {
+            if ($optionaleAusserhalb && $slot->is_pflicht === false) {
                 unset($zeile['_vk_roh'], $zeile['_ek_roh']);
                 $r['zeilen'][] = $zeile + ['optional' => true];
                 continue;
