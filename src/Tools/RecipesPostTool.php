@@ -19,6 +19,7 @@ use Platform\FoodAlchemist\Tools\Concerns\RezeptFachfelder;
 class RecipesPostTool extends FoodAlchemistTool implements ToolContract, ToolMetadataContract
 {
     use Concerns\ExternalRefAnlage;
+    use Concerns\AnreicherungNachAnlage;
 
     use RezeptFachfelder;
 

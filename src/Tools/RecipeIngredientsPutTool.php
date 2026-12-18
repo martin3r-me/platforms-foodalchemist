@@ -14,6 +14,8 @@ use Platform\FoodAlchemist\Services\Rezept\RecipeService;
  */
 class RecipeIngredientsPutTool extends FoodAlchemistTool implements ToolContract, ToolMetadataContract
 {
+    use Concerns\AnreicherungNachAnlage;
+
     public function getName(): string
     {
         return 'foodalchemist.recipe_ingredients.PUT';

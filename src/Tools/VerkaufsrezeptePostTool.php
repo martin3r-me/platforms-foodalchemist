@@ -16,6 +16,7 @@ use Platform\FoodAlchemist\Services\Rezept\SalesRecipeService;
 class VerkaufsrezeptePostTool extends FoodAlchemistTool implements ToolContract, ToolMetadataContract
 {
     use Concerns\ExternalRefAnlage;
+    use Concerns\AnreicherungNachAnlage;
 
     public function getName(): string
     {
