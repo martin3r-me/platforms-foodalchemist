@@ -321,6 +321,12 @@ class RecipeOneShotService
 
                 continue;
             }
+            // Nachtest #1041 (18.12.2026): der Posten liest das Equipment mit — vor dessen Antwort gefragt, kam er danach mit neuem Kontext doppelt.
+            if ($name === 'posten' && ($out['equipment']['status'] ?? null) === 'wartet_auf_ki') {
+                $out[$name] = ['status' => 'wartet_auf_equipment'];
+
+                continue;
+            }
             $out[$name] = $glied();
         }
 
@@ -516,6 +522,8 @@ class RecipeOneShotService
             return ['status' => $ids->isEmpty() ? 'leer' : 'aktualisiert',
                 'n_equipment' => count($behalten) + count($neu),
                 'manuell_geschuetzt' => $manuell->count()];
+        } catch (\Platform\FoodAlchemist\Exceptions\KiAuftragAusstehendException) {
+            return ['status' => 'wartet_auf_ki'];
         } catch (\Throwable $e) {
             return ['status' => 'fehler', 'fehler' => mb_strimwidth($e->getMessage(), 0, 300)];
         }
@@ -553,6 +561,8 @@ class RecipeOneShotService
             $recipe->forceFill(['default_station_id' => $station->id])->save();
 
             return ['status' => 'aktualisiert', 'station_id' => (int) $station->id, 'station' => $station->name];
+        } catch (\Platform\FoodAlchemist\Exceptions\KiAuftragAusstehendException) {
+            return ['status' => 'wartet_auf_ki'];
         } catch (\Throwable $e) {
             return ['status' => 'fehler', 'fehler' => mb_strimwidth($e->getMessage(), 0, 300)];
         }

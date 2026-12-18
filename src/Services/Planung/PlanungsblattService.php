@@ -61,7 +61,7 @@ class PlanungsblattService
      * Liefert die zu produzierenden Rezepte in Reihenfolge (Top zuerst, dann Basisrezepte)
      * + eine GP-Bedarfs-Zusammenfassung. Rezept-orientiert = Übergabe zum Anlegen.
      *
-     * @param  array{concept_id?:int, recipe_id?:int, persons?:int|float, portions?:int|float}  $ziel
+     * @param  array{concept_id?:int, recipe_id?:int, persons?:int|float, portions?:int|float, ohne_optionale?:bool}  $ziel
      */
     public function produktionsblatt(Team $team, array $ziel): array
     {
@@ -84,7 +84,7 @@ class PlanungsblattService
      * Spec 20 · E3: optionaler $strategieOverride (Preisstrategie je Schiene) wird bis in
      * die Lead-LA-Rangliste durchgereicht; NULL = Team-Haupteinstellung.
      *
-     * @param  array{concept_id?:int, recipe_id?:int, persons?:int|float, portions?:int|float}  $ziel
+     * @param  array{concept_id?:int, recipe_id?:int, persons?:int|float, portions?:int|float, ohne_optionale?:bool}  $ziel
      */
     public function bestellvorschlag(Team $team, array $ziel, ?LeadLaStrategie $strategieOverride = null, ?array &$rezeptLager = null): array
     {
@@ -188,7 +188,7 @@ class PlanungsblattService
                 $personen = max(1, (int) ($ziel['persons'] ?? 0));
                 $skalierung ??= ['modus' => 'personen', 'wert' => $personen];
                 $zielLabels[] = "{$concept->name} ({$personen} P.)";
-                foreach ($this->konzeptTops($concept, $personen, $warnungen) as $t) {
+                foreach ($this->konzeptTops($concept, $personen, $warnungen, [], ! empty($ziel['ohne_optionale'])) as $t) {
                     $tops[] = $t;
                 }
             } elseif (! empty($ziel['recipe_id'])) {
@@ -211,7 +211,7 @@ class PlanungsblattService
     }
 
     /** Konzept-Slots (Pakete + feste Gerichte) → Top-Produktionen für N Personen. */
-    private function konzeptTops(FoodAlchemistConcept $concept, int $personen, array &$warnungen, array $conceptPath = []): array
+    private function konzeptTops(FoodAlchemistConcept $concept, int $personen, array &$warnungen, array $conceptPath = [], bool $ohneOptionale = false): array
     {
         if (in_array((int) $concept->id, $conceptPath, true)) {
             $warnungen[] = "Konzept „{$concept->name}“: zyklisch eingebettetes Paket — nicht erneut aufgelöst.";
@@ -230,8 +230,12 @@ class PlanungsblattService
         $tops = [];
         foreach ($concept->slots as $slot) {
             $slot->setRelation('concept', $concept);
+            // Nachtest #1041: in der Konzept-Kalkulation zählt eine optionale Position (Zusatz) nicht — wie in der Preissumme (A2.4)
+            if ($ohneOptionale && $slot->is_pflicht === false) {
+                continue;
+            }
             if ($slot->embeddedConcept) {
-                foreach ($this->konzeptTops($slot->embeddedConcept, $personen, $warnungen, $conceptPath) as $top) {
+                foreach ($this->konzeptTops($slot->embeddedConcept, $personen, $warnungen, $conceptPath, $ohneOptionale) as $top) {
                     $tops[] = $top;
                 }
             } elseif ($slot->dish) {

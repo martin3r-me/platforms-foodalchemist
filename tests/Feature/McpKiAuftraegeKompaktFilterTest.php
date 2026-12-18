@@ -131,3 +131,15 @@ it('B3: Auswahllisten im Kontext (Kategorien) kommen je Paket nur einmal, rezept
         expect($v[$m['vorlage']]['content'])->toBe($kopf)->and($kontext)->toBe(json_decode($json, true));
     }
 });
+
+it('Nachtest #1041: ziel_recipe_ids findet auch Aufträge, die unter Schritte/Equipment/Eignung geführt werden', function () {
+    ($this->auftrag)('s1', 'recipe.steps', 'recipe-enrich:1:10', 10, 'Schritte 10');
+    ($this->auftrag)('e1', 'recipe.equipment', 'recipe-enrich:1:10', 10, 'Equipment 10');
+    ($this->auftrag)('x1', 'recipe.steps', 'recipe-enrich:1:11', 11, 'Schritte 11');
+    \Illuminate\Support\Facades\DB::table('foodalchemist_ki_auftraege')->where('uuid', 's1')->update(['target_table' => 'foodalchemist_recipe_steps']);
+    \Illuminate\Support\Facades\DB::table('foodalchemist_ki_auftraege')->where('uuid', 'e1')->update(['target_table' => 'foodalchemist_recipe_equipment']);
+    \Illuminate\Support\Facades\DB::table('foodalchemist_ki_auftraege')->where('uuid', 'x1')->update(['target_table' => 'foodalchemist_recipe_steps']);
+
+    expect(($this->ids)(($this->get)(['ziel_recipe_ids' => [10], 'nur_kopf' => true])))->toBe(['a1', 'a3', 's1', 'e1'])
+        ->and(($this->ids)(($this->get)(['ziel' => ['tabelle' => 'foodalchemist_recipes', 'ids' => [10]], 'nur_kopf' => true])))->toBe(['a1', 'a3']);
+});

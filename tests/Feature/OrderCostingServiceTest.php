@@ -280,3 +280,22 @@ it('CQ 2.3f: eingebettetes Paket (kind=paket-Concept) kostet wie dasselbe Gerich
         ->and($r['kitchen_person_minutes'])->toBe($direkt['kitchen_person_minutes'])
         ->and(collect($r['requirements'])->pluck('recipe_id')->all())->toBe(collect($direkt['requirements'])->pluck('recipe_id')->all());
 });
+
+it('Nachtest #1041: eine optionale Position steckt nicht in MEK und Zeit der Kalkulation, steht aber als Zusatz mit Preis da', function () {
+    $svc = app(OrderCostingService::class);
+    $nur = $svc->costConcept($this->rootTeam, $this->concept->refresh(), 100);
+
+    $concepts = app(ConceptService::class);
+    $extra = $concepts->fillSlot($this->rootTeam, $concepts->addSlot($this->rootTeam, $this->concept->id, ['role' => 'Zusatz'])->id, ['recipe_id' => $this->recipe->id]);
+    $extra->update(['quantity' => 1, 'unit_vocab_id' => $this->concept->slots()->first()->unit_vocab_id, 'is_pflicht' => false]);
+    $mit = $svc->costConcept($this->rootTeam, $this->concept->refresh(), 100);
+
+    expect($mit['mek'])->toBe($nur['mek'])
+        ->and($mit['active_person_minutes'])->toBe($nur['active_person_minutes'])
+        ->and($mit['catalog_price_per_person'])->toBe($nur['catalog_price_per_person'])
+        ->and($mit['optionale_positionen'])->toHaveCount(1)
+        ->and($mit['optionale_positionen'][0]['price'])->toBeGreaterThan(0);
+
+    $extra->update(['is_pflicht' => true]);   // Gegenprobe: als Pflicht zählt sie
+    expect($svc->costConcept($this->rootTeam, $this->concept->refresh(), 100)['mek'])->toBeGreaterThan($nur['mek']);
+});

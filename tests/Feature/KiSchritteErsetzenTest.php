@@ -106,6 +106,11 @@ it('externer Weg: Equipment, Posten, Eignung und Sensorik werden erst nach den S
     app()->instance(LLMProviderContract::class, $wirft);
     \Platform\FoodAlchemist\Models\FoodAlchemistProductionStation::create(['team_id' => $this->rootTeam->id, 'name' => 'Gardemanger', 'slug' => 'gardemanger', 'is_inactive' => false]);
     $haengen = ['recipe.equipment', 'recipe.posten', 'recipe.sektor', 'recipe.level', 'recipe.sensorik'];
+    // Nachtest #1041: Equipment liefert ein Gerät — der Posten-Kontext ändert sich dadurch; vorher kam recipe.posten danach doppelt
+    \Platform\FoodAlchemist\Models\FoodAlchemistVocabKochequipment::create(['team_id' => null, 'slug' => 'topf', 'name' => 'Topf']);
+    $basis = $this->antwort;
+    $this->antwort = fn (string $feature, array $messages): array => $feature === 'recipe.equipment'
+        ? ['equipment_slugs' => ['topf']] : $basis($feature, $messages);
 
     $res = $this->registry->get('foodalchemist.recipes.ENRICH')->execute(['recipe_id' => $this->recipe->id, 'complete_coverage' => true], $this->mcp);
     expect($res->success)->toBeTrue($res->error ?? '');
@@ -120,7 +125,9 @@ it('externer Weg: Equipment, Posten, Eignung und Sensorik werden erst nach den S
     foreach ($haengen as $f) {
         expect((int) ($jeFeature[$f] ?? 0))->toBeLessThanOrEqual(1, "{$f} doppelt gefragt");
     }
-    expect(($this->texte)('produktion'))->toBe(['1 Neu eins.', '2 Neu zwei.', '3 Neu drei.']);
+    expect(($this->texte)('produktion'))->toBe(['1 Neu eins.', '2 Neu zwei.', '3 Neu drei.'])
+        ->and($this->recipe->fresh()->equipment()->pluck('slug')->all())->toBe(['topf'])
+        ->and((int) ($jeFeature['recipe.posten'] ?? 0))->toBe(1);
 });
 
 it('Plattformweg: die Anreicherung (One-Shot) ersetzt die Produktions-Schritte, Anrichten bleibt, Prompt zeigt den Bestand der Ebene', function () {
