@@ -67,6 +67,7 @@ class PlanungKaskadeWeiterTool extends FoodAlchemistTool implements ToolContract
                 'auftrag_id' => ['type' => 'string', 'description' => 'optional: nur diese Frage (für weitere Teile eines übergroßen Prompts)'],
                 'teil' => ['type' => 'integer', 'description' => 'optional: Teil eines übergroßen Prompts, ab 1'],
                 'max_zeichen' => ['type' => 'integer', 'description' => 'optional: Obergrenze Prompt-Text je Antwort (Standard ' . KiAuftraegeGetTool::MAX_ZEICHEN_STANDARD . ')'],
+                'compact' => ['type' => 'boolean', 'description' => 'optional: Fragen kompakt wie ki_auftraege.GET(compact=true) — gleiche Prompt-Teile und Auswahllisten nur einmal unter `vorlagen`.'],
             ],
             'required' => ['run_id'],
         ];
@@ -118,6 +119,7 @@ class PlanungKaskadeWeiterTool extends FoodAlchemistTool implements ToolContract
                 'auftrag_id' => $arguments['auftrag_id'] ?? null,
                 'teil' => $arguments['teil'] ?? null,
                 'max_zeichen' => $arguments['max_zeichen'] ?? null,
+                'compact' => ! empty($arguments['compact']) ? true : null,
             ], static fn ($v): bool => $v !== null && $v !== ''), $context);
             if (! $fragen->success) {
                 return $fragen;
@@ -128,6 +130,7 @@ class PlanungKaskadeWeiterTool extends FoodAlchemistTool implements ToolContract
                 'anzahl' => $fragen->data['anzahl'],
                 'weitere' => $fragen->data['weitere'],
                 'auftraege' => $fragen->data['auftraege'],
+            ] + (isset($fragen->data['vorlagen']) ? ['vorlagen' => $fragen->data['vorlagen'], 'vorlagen_hinweis' => $fragen->data['vorlagen_hinweis']] : []) + [
                 'naechster_schritt' => 'Jede Frage genau nach dem Umschlag in ihren messages beantworten (JSON) und zurückgeben: '
                     . 'planung_kaskade.WEITER(run_id=' . $runId . ', antworten=[{auftrag_id, werte}], anbieter, modell). '
                     . 'Trägt eine Frage teil/teile, erst alle Teile holen (auftrag_id + teil), dann antworten. Die Plattform prüft und verarbeitet die Antwort selbst.',

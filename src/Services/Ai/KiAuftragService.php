@@ -267,23 +267,38 @@ class KiAuftragService
      * @param  list<string>|null  $uuids nur diese Aufträge (Einzelabruf, Aufträge eines Laufs); null = alle
      * @return list<object> offene, nicht abgelaufene Aufträge des Teams (inkl. vollem Prompt)
      */
-    public function offene(int $teamId, int $limit = 50, ?string $feature = null, ?array $uuids = null): array
+    public function offene(int $teamId, int $limit = 50, ?string $feature = null, ?array $uuids = null, array $filter = []): array
     {
         $this->laufAb($teamId);
 
-        return DB::table('foodalchemist_ki_auftraege')->where('team_id', $teamId)->where('status', 'offen')
+        return $this->mitFilter(DB::table('foodalchemist_ki_auftraege')->where('team_id', $teamId)->where('status', 'offen')
             ->when($feature, fn ($q) => $q->where('feature', $feature))
-            ->when($uuids !== null, fn ($q) => $q->whereIn('uuid', $uuids))
+            ->when($uuids !== null, fn ($q) => $q->whereIn('uuid', $uuids)), $filter)
             ->orderBy('id')->limit(max(1, min(50, $limit)))->get()->all();
     }
 
-    /** Wie viele Aufträge sind zu diesem Filter insgesamt offen (über das Paket hinaus)? @param list<string>|null $uuids */
-    public function offenAnzahl(int $teamId, ?string $feature = null, ?array $uuids = null): int
+    /**
+     * Übergabe B4 (18.12.2026): weitere Filter, serverseitig. Schlüssel: `features` (Liste), `lauf` (Präfix des Lauf-Schlüssels,
+     * z. B. „recipe-enrich:1:“), `ziel_tabelle` + `ziel_ids` (Ziel des Auftrags).
+     *
+     * @param  array{features?: list<string>, lauf?: string, ziel_tabelle?: string, ziel_ids?: list<int>}  $filter
+     */
+    private function mitFilter(\Illuminate\Database\Query\Builder $q, array $filter): \Illuminate\Database\Query\Builder
     {
-        return (int) DB::table('foodalchemist_ki_auftraege')->where('team_id', $teamId)->where('status', 'offen')
+        return $q
+            ->when(! empty($filter['features']), fn ($q) => $q->whereIn('feature', $filter['features']))
+            ->when(($filter['lauf'] ?? '') !== '', fn ($q) => $q->whereRaw('SUBSTR(lauf_key, 1, ?) = ?', [strlen((string) $filter['lauf']), (string) $filter['lauf']]))   // Präfix ohne LIKE-Platzhalter (MySQL und SQLite gleich)
+            ->when(($filter['ziel_tabelle'] ?? '') !== '', fn ($q) => $q->where('target_table', $filter['ziel_tabelle']))
+            ->when(isset($filter['ziel_ids']), fn ($q) => $q->whereIn('target_id', $filter['ziel_ids']));
+    }
+
+    /** Wie viele Aufträge sind zu diesem Filter insgesamt offen (über das Paket hinaus)? @param list<string>|null $uuids */
+    public function offenAnzahl(int $teamId, ?string $feature = null, ?array $uuids = null, array $filter = []): int
+    {
+        return (int) $this->mitFilter(DB::table('foodalchemist_ki_auftraege')->where('team_id', $teamId)->where('status', 'offen')
             ->where('laeuft_ab_at', '>', now())
             ->when($feature, fn ($q) => $q->where('feature', $feature))
-            ->when($uuids !== null, fn ($q) => $q->whereIn('uuid', $uuids))
+            ->when($uuids !== null, fn ($q) => $q->whereIn('uuid', $uuids)), $filter)
             ->count();
     }
 

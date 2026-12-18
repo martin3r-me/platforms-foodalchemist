@@ -186,6 +186,15 @@ it('planung_kaskade.WEITER führt den Lauf: Frage → Antwort → Tor → Freiga
         ->and($frage->data['auftraege'][0]['messages'])->not->toBeEmpty()
         ->and($frage->data['naechster_schritt'])->toContain('planung_kaskade.WEITER');
 
+    // Übergabe B3: compact reicht WEITER an ki_auftraege.GET durch und liefert die Vorlagen mit
+    $kompakt = $weiter(['compact' => true]);
+    expect($kompakt->success)->toBeTrue($kompakt->error ?? '')
+        ->and($kompakt->data['zustand'])->toBe('frage')
+        ->and($kompakt->data)->toHaveKey('vorlagen')
+        ->and($kompakt->data['vorlagen'])->not->toBeEmpty()
+        ->and($kompakt->data['auftraege'][0]['auftrag_id'])->toBe($frage->data['auftraege'][0]['auftrag_id'])
+        ->and($frage->data)->not->toHaveKey('vorlagen');
+
     // 2) Antwort mit demselben Werkzeug zurück → der Job läuft weiter, der Plan steht am Tor
     $tor = $weiter(['anbieter' => 'anthropic', 'modell' => 'claude-opus-5-5', 'antworten' => [[
         'auftrag_id' => $frage->data['auftraege'][0]['auftrag_id'],
