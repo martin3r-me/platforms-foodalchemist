@@ -19,6 +19,7 @@ use Platform\FoodAlchemist\Tools\Concerns\RezeptFachfelder;
 class RecipesPostTool extends FoodAlchemistTool implements ToolContract, ToolMetadataContract
 {
     use Concerns\ExternalRefAnlage;
+    use Concerns\AnreicherungNachAnlage;
 
     use RezeptFachfelder;
 
@@ -44,6 +45,7 @@ class RecipesPostTool extends FoodAlchemistTool implements ToolContract, ToolMet
             'type' => 'object',
             'properties' => [
                 'name' => ['type' => 'string', 'description' => 'Rezept-Name nach Basisrezept-Regelwerk §1'],
+                'anreichern' => $this->anreichernSchema(),
                 'external_ref' => ['type' => 'string', 'description' => 'Optionaler Fremdschlüssel aus dem Import, z. B. "necta:9183493". Gibt es ihn im Team schon, wird nichts angelegt und das bestehende Objekt zurückgegeben (bereits_vorhanden=true).'],
                 'category_id' => ['type' => 'integer'],
                 'is_sales_recipe' => ['type' => 'boolean', 'default' => false],
@@ -219,7 +221,8 @@ class RecipesPostTool extends FoodAlchemistTool implements ToolContract, ToolMet
             // Agentenpfad 13.11.2026: Gericht-Name gegen VK §1 (warnen, nicht blockieren) + Weg zum fertigen Gericht.
             'warnungen' => $this->gerichtNamensWarnungen($team, (int) $recipe->id, (string) $recipe->name),
             'naechste_schritte' => $this->gerichtNaechsteSchritte($context, $team, (int) $recipe->id),
-        ] : []), $team, (int) $recipe->id, (bool) $recipe->is_sales_recipe));
+        ] : []) + $this->anreicherungStarten($context, $team, (int) $recipe->id, (bool) $recipe->is_sales_recipe, $arguments),
+            $team, (int) $recipe->id, (bool) $recipe->is_sales_recipe));
     }
 
     public function getMetadata(): array
