@@ -314,3 +314,28 @@ it('Testbefund 19.12.2026 (2): Zukaufware ohne Gerät, Deckel und Durchgänge; D
     $b = $this->pts->calculate($this->rootTeam, $kopie->fresh(), 600, 'kg');
     expect($b['geraet']['variante'] ?? null)->toBe($a['geraet']['variante'] ?? null);
 });
+
+it('Testbefund 19.12.2026 (3): Zukauf = „Zukauf“ im Namen oder convenience mit höchstens einer Zutat; Reife ohne Dichte- und Je-kg-Lücke', function () {
+    $ist = fn ($r) => \Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::istZukauf($r->fresh());
+
+    // Bavarois: Convenience-Pulver + Sahne + Wasser, wird aufgeschlagen → KEIN Zukauf
+    $bav = $this->makeRecipe($this->rootTeam, 'Bavarois: Klassisch TEST', ['production_depth' => 'convenience']);
+    foreach (['Pulver', 'Sahne', 'Wasser'] as $i => $z) {
+        $this->makeIngredient($bav, $z, null, '100', $i + 1);
+    }
+    expect($ist($bav))->toBeFalse();
+
+    // convenience mit einer Zutat → Zukauf
+    $eine = $this->makeRecipe($this->rootTeam, 'Crumble: Nachochips TEST', ['production_depth' => 'convenience']);
+    $this->makeIngredient($eine, 'Nachochips');
+    expect($ist($eine))->toBeTrue();
+
+    // „(TK, Zukauf)“ im Namen, ohne Fertigungstiefe → Zukauf; „Zukaufware“ als Wortteil nicht
+    expect($ist($this->makeRecipe($this->rootTeam, 'Brot: Brötchen, 70 g (TK, Zukauf)', ['production_depth' => null])))->toBeTrue()
+        ->and($ist($this->makeRecipe($this->rootTeam, 'Zukaufware-Test hausgemacht', ['production_depth' => null])))->toBeFalse();
+
+    // Reife: Zukauf ohne Dichteklasse und ohne Zeit je kg → keine Lücke dafür
+    $z = $this->makeRecipe($this->rootTeam, 'Hackbällchen REIFE (Zukauf)', ['production_depth' => 'convenience', 'dichteklasse' => null, 'variable_work_time_min' => null]);
+    $codes = array_column(app(\Platform\FoodAlchemist\Services\Reife\RecipeReifeAdapter::class)->messe($this->rootTeam, $z->id)['luecken'], 'schwere', 'code');
+    expect($codes)->not->toHaveKey('dichteklasse')->not->toHaveKey('schrittzeiten')->not->toHaveKey('geraetetyp');
+});
