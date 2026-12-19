@@ -274,3 +274,18 @@ it('planung_kaskade.ABBRECHEN (19.12.2026): schließt einen an einer KI-Frage h�
     $r = $tool->execute(['run_id' => $tor->id, 'dry_run' => false], $this->mcp);
     expect($r->success)->toBeTrue($r->error ?? '')->and($r->data['status_vorher'])->toBe('review')->and($tor->fresh()->status)->toBe('failed');
 });
+
+it('planung_kaskade.ABBRECHEN nennt nur Entwürfe, die es noch gibt (gelöschte Rezepte fallen weg)', function () {
+    $run = \Platform\FoodAlchemist\Models\FoodAlchemistCascadeRun::create(['team_id' => $this->rootTeam->id, 'scope' => 'rezept', 'status' => 'review', 'staged' => false, 'brief' => 'x']);
+    $bleibt = $this->makeRecipe($this->rootTeam, 'Fond: bleibt');
+    $weg = $this->makeRecipe($this->rootTeam, 'Fond: gelöscht');
+    foreach ([$bleibt, $weg] as $i => $r) {
+        FoodAlchemistCascadeRunStep::create(['team_id' => $this->rootTeam->id, 'cascade_run_id' => $run->id, 'kind' => 'rezept',
+            'status' => 'done', 'label' => $r->name, 'sort' => $i + 1, 'ref_type' => 'recipe', 'ref_id' => $r->id]);
+    }
+    $weg->delete();
+
+    $r = $this->registry->get('foodalchemist.planung_kaskade.ABBRECHEN')->execute(['run_id' => $run->id, 'dry_run' => false], $this->mcp);
+    expect($r->success)->toBeTrue($r->error ?? '')
+        ->and(array_column($r->data['entwuerfe'], 'ref_id'))->toBe([(int) $bleibt->id]);
+});
