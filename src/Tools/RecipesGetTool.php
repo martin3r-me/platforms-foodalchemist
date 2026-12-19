@@ -84,6 +84,13 @@ class RecipesGetTool extends FoodAlchemistTool implements ToolContract, ToolMeta
             'variable_work_time_min' => $r->variable_work_time_min,
             'variable_work_time_basis' => $r->variable_work_time_basis,
             'batch_max_kg' => $r->batch_max_kg,
+            // Wareneinsatz nach Bedarf (19.12.2026): wirksame Mindestmenge (Zukauf: Gebinde des Leit-Artikels, live)
+            ...(! $r->is_sales_recipe ? (function () use ($r, $team) {
+                $mm = app(\Platform\FoodAlchemist\Services\Produktion\MindestmengeService::class)->fuer($team, $r);
+
+                return ['ansatz_min_kg' => $mm['kg'], 'ansatz_min_quelle' => $mm['quelle'], 'ansatz_min_volle_gebinde' => $mm['volle_gebinde'],
+                    'ansatz_min_gebinde' => $mm['gebinde'], 'ansatz_min_hinweis' => $mm['hinweis']];
+            })() : []),
             'batch_max_pieces' => $r->batch_max_pieces,
             'default_station_id' => $r->default_station_id,
             'max_vorlauf_tage' => $r->max_vorlauf_tage,

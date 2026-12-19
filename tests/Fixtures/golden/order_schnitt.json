@@ -92,9 +92,9 @@
                         "manuell": true,
                         "preis": 1.0,
                         "summe": 3.0,
-                        "bedarf_g": 1000.0,
+                        "bedarf_g": 750.0,
                         "quellen": {
-                            "recipe:2@958cb3aa52": 1000.0
+                            "recipe:2@958cb3aa52": 750.0
                         },
                         "eingang": null,
                         "rechnung": [
@@ -173,9 +173,9 @@
                         "manuell": false,
                         "preis": 1.0,
                         "summe": 1.0,
-                        "bedarf_g": 1000.0,
+                        "bedarf_g": 750.0,
                         "quellen": {
-                            "event:Bankett": 1000.0
+                            "event:Bankett": 750.0
                         },
                         "eingang": null,
                         "rechnung": [
@@ -206,9 +206,9 @@
                         "manuell": false,
                         "preis": 12.0,
                         "summe": 12.0,
-                        "bedarf_g": 1000.0,
+                        "bedarf_g": 750.0,
                         "quellen": {
-                            "event:Bankett": 1000.0
+                            "event:Bankett": 750.0
                         },
                         "eingang": null,
                         "rechnung": [
@@ -308,9 +308,9 @@
                         "manuell": false,
                         "preis": 1.0,
                         "summe": 1.0,
-                        "bedarf_g": 1000.0,
+                        "bedarf_g": 750.0,
                         "quellen": {
-                            "event:Bankett": 1000.0
+                            "event:Bankett": 750.0
                         },
                         "eingang": null,
                         "rechnung": [
@@ -349,9 +349,9 @@
                         "manuell": false,
                         "preis": 12.0,
                         "summe": 12.0,
-                        "bedarf_g": 1000.0,
+                        "bedarf_g": 750.0,
                         "quellen": {
-                            "event:Bankett": 1000.0
+                            "event:Bankett": 750.0
                         },
                         "eingang": null,
                         "rechnung": [
@@ -387,8 +387,8 @@
                         "packaging_unit": "Sack",
                         "pack_price": 1.0,
                         "line_total": 3.0,
-                        "needed_base_g": 1000.0,
-                        "needed_display": 1.0,
+                        "needed_base_g": 750.0,
+                        "needed_display": 0.75,
                         "needed_unit": "kg",
                         "bestellbar": true,
                         "nachfuellen": false,
@@ -460,8 +460,8 @@
                 "packaging_unit": "Sack",
                 "pack_price": 12.0,
                 "line_total": 12.0,
-                "needed_base_g": 1000.0,
-                "needed_display": 1.0,
+                "needed_base_g": 750.0,
+                "needed_display": 0.75,
                 "needed_unit": "kg",
                 "bestellbar": true,
                 "nachfuellen": false,

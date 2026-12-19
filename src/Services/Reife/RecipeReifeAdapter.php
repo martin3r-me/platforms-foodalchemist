@@ -219,6 +219,20 @@ class RecipeReifeAdapter implements ReifeAdapter
             }
         }
 
+        // ── 3c. Mindestmenge je Basisrezept (Wareneinsatz nach Bedarf, 19.12.2026) ──────────────────────────────────
+        // Pflichtangabe: 0 = beliebig teilbar ist eine gültige Antwort. Zukauf: das Gebinde des Leit-Artikels (automatisch).
+        if (! $istVk) {
+            $mm = app(\Platform\FoodAlchemist\Services\Produktion\MindestmengeService::class)->fuer($team, $r);
+            if ($mm['kg'] === null) {
+                $luecken[] = $this->luecke('mindestmenge', 'basisrezept', 'wichtig', $mm['zukauf']
+                    ? 'Zukauf ohne Gebinde am Leit-Lieferantenartikel — die Kalkulation kann keine vollen Gebinde anrechnen und rechnet nach Bedarf. Gebinde am Artikel pflegen oder ansatz_min_kg setzen.'
+                    : 'Mindestmenge fehlt (ansatz_min_kg): kleinste Menge, die technisch gelingt (Emulsion, Gel, Karamell, Biskuit); 0 = beliebig teilbar. Ohne Angabe rechnet die Kalkulation genau nach Bedarf.',
+                    'foodalchemist.recipes.PUT');
+            } else {
+                $erfuellt[] = 'mindestmenge';
+            }
+        }
+
         // ── 4. VK-Vorbedingungen (read-only, Etappe 2) ───────────────────────────────
         if ($istVk) {
             $vk = $this->oneShot->vkVorbedingungen($team, $r);
@@ -243,7 +257,8 @@ class RecipeReifeAdapter implements ReifeAdapter
                 // Die Aufschlagsklasse blockiert den Preis nicht (neutraler Faktor 100 %),
                 // aber „nur ableitbar" ist etwas anderes als „gesetzt" — und genau das
                 // verwischt der Schreib-Pfad, weil er sie festschreibt.
-                if ($vk['aufschlagsklasse_quelle'] !== 'gesetzt') {
+                // Preisklassen neu (19.12.2026): greift der Team-Standard, ist das keine Lücke
+                if (! in_array($vk['aufschlagsklasse_quelle'], ['gesetzt', 'team'], true)) {
                     $luecken[] = $this->luecke('aufschlagsklasse', 'gericht',
                         $vk['aufschlagsklasse_quelle'] === 'keine' ? 'wichtig' : 'hinweis',
                         $vk['aufschlagsklasse_quelle'] === 'keine'
@@ -440,6 +455,7 @@ class RecipeReifeAdapter implements ReifeAdapter
         $aus[] = $aspekt('schrittzeiten', 'wichtig', 'foodalchemist.recipe_steps.PUT', 'basisrezept');
         $aus[] = $aspekt('kombi_behaelter', 'wichtig', 'foodalchemist.recipe_container.PUT', 'basisrezept', 'kombidaempfer');
         $aus[] = $aspekt('schrittzeiten_abweichung', 'hinweis', $br, 'basisrezept', 'zeiten_quelle_manuell');
+        $aus[] = $aspekt('mindestmenge', 'wichtig', $br, 'basisrezept');   // Wareneinsatz nach Bedarf (19.12.2026)
         $aus[] = $aspekt('default_station_id', 'wichtig', $br, 'gericht');   // Spec 83 B2: auch am Gericht (recipes.PUT gilt für beide Ebenen)
 
         // Nur am Gericht: die VK-Vorbedingungen (T2) und die Dichteklasse fuer den Behaelter.

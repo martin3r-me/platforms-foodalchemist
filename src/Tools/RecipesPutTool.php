@@ -60,6 +60,12 @@ class RecipesPutTool extends FoodAlchemistTool implements ToolContract, ToolMeta
                 'variable_work_time_min' => ['type' => 'number', 'description' => 'Personenminuten je Mengeneinheit (siehe variable_work_time_basis), zusätzlich zur Arbeitszeit je Koch-Vorgang; wächst mit der Menge'],
                 'variable_work_time_basis' => ['type' => 'string', 'enum' => \Platform\FoodAlchemist\Models\FoodAlchemistRecipe::ZEIT_BASEN, 'description' => 'Bezug der variablen Zeit: kg | piece (Stück) | portion. Ohne Angabe bleibt die bisherige Basis; neue Rezepte starten mit kg'],
                 'batch_max_kg' => ['type' => 'number', 'description' => 'Topf-Deckel: max kg je Koch-Vorgang'],
+                // Wareneinsatz nach Bedarf (19.12.2026): Mindestmenge je Basisrezept, Pflicht in REIFE
+                'ansatz_min_kg' => ['description' => 'Mindestmenge je Produktion in kg (Zahl ≥ 0; 0 = beliebig teilbar; null = zurücksetzen). '
+                    . 'Die Kalkulation rechnet den Bedarf, nur die Mindestmenge hebt ihn an. Zukauf: Standard ist das Gebinde des Leit-Artikels (volle Gebinde); '
+                    . 'ein gesetzter Wert mit Quelle manuell überschreibt das. Gepflegte Werte (manuell) überschreibt weder KI noch Gebinde-Automatik.'],
+                'ansatz_min_quelle' => ['type' => 'string', 'enum' => ['technik', 'manuell', 'ki'],
+                    'description' => 'Quelle der Mindestmenge; ohne Angabe manuell. gebinde setzt das System selbst (Zukauf).'],
                 'batch_max_pieces' => ['type' => 'number', 'description' => 'Topf-Deckel: max Stück je Koch-Vorgang'],
                 'max_vorlauf_tage' => ['type' => 'integer', 'description' => 'Vorproduzierbarkeit in Tagen (0 = nur am Produktionstag)'],
                 'storage_type' => ['enum' => ['gekuehlt', 'tiefgekuehlt', 'trocken', null], 'description' => 'Text oder null (null hebt auf) — Übliche Lagerart (Vorgabe für Etikett und Einlagerung)'],
@@ -127,9 +133,29 @@ class RecipesPutTool extends FoodAlchemistTool implements ToolContract, ToolMeta
             $in['status'] = 'review';
         }
 
+        $mindest = null;
+        if (array_key_exists('ansatz_min_kg', $arguments)) {
+            $wert = $arguments['ansatz_min_kg'];
+            if ($wert !== null && (! is_numeric($wert) || (float) $wert < 0)) {
+                return ToolResult::error('ansatz_min_kg muss eine Zahl ≥ 0 sein (0 = beliebig teilbar) oder null.', 'VALIDATION_ERROR');
+            }
+            if ($recipe->is_sales_recipe) {
+                return ToolResult::error('Die Mindestmenge gibt es nur am Basisrezept.', 'VALIDATION_ERROR');
+            }
+            $quelle = $arguments['ansatz_min_quelle'] ?? 'manuell';
+            if (! in_array($quelle, ['technik', 'manuell', 'ki'], true)) {
+                return ToolResult::error('ansatz_min_quelle: technik | manuell | ki.', 'VALIDATION_ERROR');
+            }
+            $mindest = $wert === null ? ['ansatz_min_kg' => null, 'ansatz_min_quelle' => null]
+                : ['ansatz_min_kg' => round((float) $wert, 3), 'ansatz_min_quelle' => $quelle];
+        }
+
         try {
             if ($in !== []) {
                 $recipe = app(RecipeService::class)->update($team, $recipe->id, $in);
+            }
+            if ($mindest !== null) {
+                $recipe = app(\Platform\FoodAlchemist\Services\Produktion\MindestmengeService::class)->setze($recipe, $mindest);
             }
             if (array_key_exists('rollen', $arguments)) {
                 app(\Platform\FoodAlchemist\Services\Rezept\RecipeRollenService::class)->setze((int) $recipe->id, (array) $arguments['rollen'], 'manuell');

@@ -96,6 +96,26 @@ it('Preisklasse: anlegen, Faktor ändern, Bezeichnung bleibt', function () {
         ->and((float) DB::table('foodalchemist_markup_classes')->where('id', $id)->value('class_factor_pct'))->toBe(135.5);
 });
 
+it('Preisklassen lesbar: Faktor, Service inkludiert, MwSt.-Profil, Rundung, aktiv (19.12.2026)', function () {
+    $id = ($this->run)('POST', ['liste' => 'preisklassen', 'felder' => ['code' => 'res', 'label' => 'Restaurant', 'class_factor_pct' => '100',
+        'service_inkludiert' => true, 'vat_profile_key' => 'regulaer', 'rounding_decimals' => '1', 'rounding_mode' => 'up']])->data['id'];
+    $std = ($this->run)('POST', ['liste' => 'preisklassen', 'felder' => ['code' => 'std', 'label' => 'Standard', 'class_factor_pct' => '100']])->data['id'];
+
+    $zeilen = collect(($this->run)('GET', ['liste' => 'preisklassen'])->data['eintraege']);
+    $res = $zeilen->firstWhere('id', $id);
+    $s = $zeilen->firstWhere('id', $std);
+    expect($res)->toMatchArray(['code' => 'RES', 'class_factor_pct' => 100.0, 'service_inkludiert' => true, 'vat_profile_key' => 'regulaer',
+        'rounding_decimals' => 1, 'aktiv' => true])
+        ->and($s)->toHaveKeys(['vat_profile_key', 'rounding_decimals', 'rounding_mode'])
+        ->and($s['service_inkludiert'])->toBeFalse()->and($s['vat_profile_key'])->toBeNull();
+
+    // Faktor ändern lässt den Service-Schalter stehen; ausdrücklich umschalten geht
+    ($this->run)('PUT', ['liste' => 'preisklassen', 'id' => $id, 'felder' => ['class_factor_pct' => '110']]);
+    expect((bool) DB::table('foodalchemist_markup_classes')->where('id', $id)->value('service_inkludiert'))->toBeTrue();
+    ($this->run)('PUT', ['liste' => 'preisklassen', 'id' => $id, 'felder' => ['service_inkludiert' => false]]);
+    expect((bool) DB::table('foodalchemist_markup_classes')->where('id', $id)->value('service_inkludiert'))->toBeFalse();
+});
+
 it('Küchenrolle: Stundensatz ändern; Konzept-Merkmal und Wissens-Kategorie anlegen', function () {
     $id = ($this->run)('POST', ['liste' => 'kuechenrollen', 'felder' => ['name' => 'Patissier', 'satz' => '38']])->data['id'];
     expect(($this->run)('PUT', ['liste' => 'kuechenrollen', 'id' => $id, 'felder' => ['satz' => '42,50']])->success)->toBeTrue();

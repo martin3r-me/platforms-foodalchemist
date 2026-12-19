@@ -36,7 +36,7 @@ class EinstellungsListenService
         'servier_vehikel' => ['label' => 'Servier-Vehikel', 'seite' => 'behaelter', 'tabelle' => 'foodalchemist_vocab_serving_vehicles', 'name' => 'name', 'gruppe' => 'group_name', 'aktiv' => 'is_inactive',
             'felder' => 'name*, group_name', 'aendern' => false],
         'preisklassen' => ['label' => 'Preisklassen', 'seite' => 'aufschlagsklassen', 'tabelle' => 'foodalchemist_markup_classes', 'name' => 'label', 'gruppe' => 'bereich', 'aktiv' => 'is_inactive',
-            'felder' => 'code* (nur anlegen), label*, class_factor_pct* (> 0), bereich speisen|leistungen (nur anlegen), note, vat_profile_key regulaer|ermaessigt, rounding_decimals 0–4, rounding_mode', 'aendern' => true],
+            'felder' => 'code* (nur anlegen), label*, class_factor_pct* (> 0; 100 = Vollkosten plus Marge, also kostendeckend mit Marge; mehr = bewusster Aufschlag, weniger = bewusster Verzicht), service_inkludiert ja/nein (ja = Lohn vor Ort steckt im Speisenpreis), bereich speisen|leistungen (nur anlegen), note, vat_profile_key regulaer|ermaessigt, rounding_decimals 0–4, rounding_mode', 'aendern' => true],
         'leistungskategorien' => ['label' => 'Leistungskategorien', 'seite' => 'leistungskategorien', 'tabelle' => 'foodalchemist_vocab_leistungskategorien', 'name' => 'name', 'gruppe' => null, 'aktiv' => 'is_inactive',
             'felder' => 'name*, sort_order (nur ändern)', 'aendern' => true],
         'schreibstile' => ['label' => 'Schreibstile', 'seite' => 'schreibstile', 'tabelle' => 'foodalchemist_writing_styles', 'name' => 'name', 'gruppe' => null, 'aktiv' => 'is_inactive',
@@ -88,6 +88,9 @@ class EinstellungsListenService
         }
         $spalten = array_values(array_filter(['id', 'team_id', $m['name'], $m['gruppe'], $m['aktiv'], $liste === 'preisklassen' ? 'code' : null,
             $liste === 'kuechenrollen' ? 'stundensatz_eur' : null]));
+        if ($liste === 'preisklassen') {   // Preisklassen neu (19.12.2026): Faktor, Service, MwSt.-Profil und Rundung lesbar
+            $spalten = [...$spalten, 'class_factor_pct', 'service_inkludiert', 'vat_profile_key', 'rounding_decimals', 'rounding_mode'];
+        }
         if ($liste === 'equipment') {   // Spec Geräte/Ansatz §9: Typen und Größen-Varianten mit Kapazität
             $spalten = [...$spalten, 'parent_id', 'kapazitaet_art', 'volumen_l', 'einschuebe', 'zuschlag_je_durchgang_min', 'zuschlag_rolle_id'];
         }
@@ -96,6 +99,11 @@ class EinstellungsListenService
             'id' => (int) $z->id,
             'name' => $z->{$m['name']},
             'code' => $liste === 'preisklassen' ? $z->code : null,
+            'class_factor_pct' => $liste === 'preisklassen' ? (float) $z->class_factor_pct : null,
+            'service_inkludiert' => $liste === 'preisklassen' ? (bool) $z->service_inkludiert : null,
+            'vat_profile_key' => $liste === 'preisklassen' ? $z->vat_profile_key : null,
+            'rounding_decimals' => $liste === 'preisklassen' && $z->rounding_decimals !== null ? (int) $z->rounding_decimals : null,
+            'rounding_mode' => $liste === 'preisklassen' ? $z->rounding_mode : null,
             'typ_id' => $liste === 'equipment' && $z->parent_id !== null ? (int) $z->parent_id : null,
             'kapazitaet_art' => $liste === 'equipment' ? $z->kapazitaet_art : null,
             'volumen_l' => $liste === 'equipment' && $z->volumen_l !== null ? (float) $z->volumen_l : null,
@@ -107,7 +115,9 @@ class EinstellungsListenService
             'gruppe' => $m['gruppe'] !== null ? $z->{$m['gruppe']} : null,
             'aktiv' => $this->istAktiv($m, $z),
             'eigen' => TeamScope::owns($z->team_id, $team),
-        ], fn ($v) => $v !== null))->values()->all();
+            // Preisklassen: MwSt.-Profil und Rundung auch leer zeigen (leer = Verkaufsform bzw. Team-Rundung entscheidet)
+        ], fn ($v, $k) => $v !== null || ($liste === 'preisklassen' && in_array($k, ['vat_profile_key', 'rounding_decimals', 'rounding_mode'], true)),
+            ARRAY_FILTER_USE_BOTH))->values()->all();
     }
 
     /** @return array{id: int|null, name: string} */

@@ -100,20 +100,20 @@ it('addTarget aggregiert zwei verschiedene Ziele desselben Tages in einen Auftra
         ->and($order->lines()->where('recipe_id', $this->sauce->id)->count())->toBe(1); // EIN gemeinsamer Sauce-Bedarf, nicht zwei Zeilen
 });
 
-it('Flaggschiff: zwei Ziele mit je <1 Ansatz derselben Sub-Rezept-Zutat runden GEMEINSAM auf einen Ansatz', function () {
+it('Flaggschiff: zwei Ziele derselben Sub-Rezept-Zutat addieren den Bedarf zu EINER Zeile (nach Bedarf, 19.12.2026)', function () {
     $order = $this->svc->draftForDate($this->rootTeam, '2026-08-01');
 
     // Nur Kuchen (20 Portionen ÷ 10 = 2 Ansätze): Sauce-Bedarf 150g×2=300g ÷ 1000g = 0,3 → einzeln aufgerundet 1.
     $order = $this->svc->addTarget($this->rootTeam, $order->id, ['recipe_id' => $this->kuchen->id, 'portions' => 20], 'a');
     $sauceLine = $order->lines()->where('recipe_id', $this->sauce->id)->first();
-    expect((float) $sauceLine->ansaetze)->toBe(1.0);
+    expect((float) $sauceLine->ansaetze)->toBe(0.3);
 
     // + Tarte (20 Portionen ÷ 10 = 2 Ansätze): Sauce-Bedarf 100g×2=200g ÷ 1000g = 0,2 (einzeln auch aufgerundet 1).
     // Additiv-falsch gerechnet wären das 1+1=2 Ansätze. Richtig: 0,3+0,2=0,5 GEMEINSAM gerundet → weiterhin 1.
     $order = $this->svc->addTarget($this->rootTeam, $order->id, ['recipe_id' => $this->tarte->id, 'portions' => 20], 'b');
     $sauceLine = $order->lines()->where('recipe_id', $this->sauce->id)->first();
     expect((float) $sauceLine->benoetigt_ansaetze)->toBe(0.5)
-        ->and((float) $sauceLine->ansaetze)->toBe(1.0); // NICHT 2
+        ->and((float) $sauceLine->ansaetze)->toBe(0.5); // eine Zeile, nach Bedarf
 });
 
 it('removeTarget entfernt den Beitrag vollständig, nicht nur genullt', function () {
@@ -497,14 +497,14 @@ it('V1: draftForDate bleibt MCP-Kompat-Pfad (findOrCreate, ohne name = erster ge
         ->and($a->name)->toBe('Produktion 01.08.2026');
 });
 
-it('P1: Basisrezept-Ziel nach kg → kg ÷ Basis-Yield, auf ganze Ansätze aufgerundet', function () {
+it('P1: Basisrezept-Ziel nach kg → kg ÷ Basis-Yield, nach Bedarf (19.12.2026)', function () {
     // Vanillesauce: Basis-Yield 1,0 kg. 2,5 kg-Ziel → 2,5 Roh-Ansätze → aufgerundet 3.
     $order = $this->svc->saveNew($this->rootTeam, '2026-08-01', 'Mise en place', [
         ['recipe_id' => $this->sauce->id, 'amount_kg' => 2.5, 'source_ref' => 'recipe:sauce@2.5kg'],
     ]);
 
     $line = $order->lines()->where('recipe_id', $this->sauce->id)->first();
-    expect((int) $line->ansaetze)->toBe(3)
+    expect((float) $line->ansaetze)->toBe(2.5)
         ->and((float) $line->benoetigt_ansaetze)->toBe(2.5)
         ->and($order->targets[0]['label'])->toBe('Vanillesauce (2,5 kg)');
 });
@@ -545,7 +545,7 @@ it('P1 UI: Editor legt ein Basisrezept-kg-Ziel an (Einheiten-Umschalter kg)', fu
     $order = FoodAlchemistProductionOrder::where('name', 'Vorbereitung')->firstOrFail();
     expect((float) $order->targets[0]['amount_kg'])->toBe(2.5)
         ->and($order->targets[0])->not->toHaveKey('portions')
-        ->and((int) $order->lines()->where('recipe_id', $this->sauce->id)->first()->ansaetze)->toBe(3);
+        ->and((float) $order->lines()->where('recipe_id', $this->sauce->id)->first()->ansaetze)->toBe(2.5);
 });
 
 it('P1 UI: Basisrezept-Zieltyp sucht im Basis-Scope, VK-Scope blendet Basisrezepte aus', function () {
@@ -569,7 +569,7 @@ it('P1 MCP: produktionsblatt/bestellvorschlag/ADD_TARGET akzeptieren amount_kg',
         ->execute(['recipe_id' => $this->sauce->id, 'amount_kg' => 2.5], $kontext);
     expect($blatt->success)->toBeTrue();
     $sauceRow = collect($blatt->data['rezepte'])->firstWhere('recipe_id', $this->sauce->id);
-    expect((int) $sauceRow['ansaetze'])->toBe(3);
+    expect((float) $sauceRow['ansaetze'])->toBe(2.5);
 
     // write: ADD_TARGET mit amount_kg legt ein kg-Ziel an.
     $add = $registry->get('foodalchemist.production_orders.ADD_TARGET')

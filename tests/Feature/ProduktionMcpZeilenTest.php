@@ -135,8 +135,8 @@ it('UPDATE trägt buffer_pct und rechnet die Explosion neu', function () {
 
     expect($r->success)->toBeTrue()
         ->and($r->data['buffer_pct'])->toBe(50.0)
-        // 6 kg + 50 % = 9 kg ÷ 2 kg Basis-Yield ⇒ 5 Ansätze (aufgerundet)
-        ->and((float) ($this->zeile)()->ansaetze)->toBe(5.0);
+        // 6 kg + 50 % = 9 kg ÷ 2 kg Basis-Yield ⇒ 4,5 Ansätze (nach Bedarf, 19.12.2026)
+        ->and((float) ($this->zeile)()->ansaetze)->toBe(4.5);
 });
 
 it('DELETE löscht den geplanten Auftrag, nicht den laufenden', function () {

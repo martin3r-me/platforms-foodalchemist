@@ -89,8 +89,8 @@ class OrderCostingService
         $explodedMek = collect($sheet['gp_bedarf'])->sum(fn (array $gp) => (float) ($gp['ek_eur'] ?? 0));
         $mekComplete = collect($sheet['gp_bedarf'])->every(fn (array $gp) => (bool) ($gp['ek_bekannt'] ?? false));
         $warnings = $sheet['warnungen'];
-        // Katalog und Auftrag müssen dieselbe Positionsbasis enthalten. Ganze Ansätze
-        // können den realen Bedarf erhöhen, aber niemals unter den bereits je
+        // Katalog und Auftrag müssen dieselbe Positionsbasis enthalten. Mindestmengen und
+        // volle Zukauf-Gebinde können den realen Bedarf erhöhen, aber niemals unter den bereits je
         // Darreichung ausgewiesenen Katalog-MEK drücken. Der Floor verhindert, dass
         // eine unvollständige Explosion eine scheinbar profitable Empfehlung erzeugt.
         $catalogCockpit = $this->concepts->preisCockpit($concept, $outlet, $team);
@@ -106,6 +106,14 @@ class OrderCostingService
                 $catalogMekTotal,
             );
         }
+
+        // Wareneinsatz nach Bedarf (19.12.2026): Mehrmenge entsteht nur aus Mindestmenge bzw. vollen Zukauf-Gebinden
+        $ueber = collect($sheet['rezepte'])->filter(fn ($r) => (float) ($r['ueberproduktion_kg'] ?? 0) > 0)
+            ->map(fn ($r) => ['recipe_id' => $r['recipe_id'], 'name' => $r['name'], 'bedarf_kg' => $r['bedarf_kg'] ?? null,
+                'produziert_kg' => $r['produzierte_menge_kg'] ?? null, 'ueberproduktion_kg' => (float) $r['ueberproduktion_kg'],
+                'ueberproduktion_eur' => (float) ($r['ueberproduktion_eur'] ?? 0), 'grund' => ($r['mindestmenge']['volle_gebinde'] ?? false)
+                    ? 'volle Gebinde (Zukauf)' : 'Mindestmenge', 'quelle' => $r['mindestmenge']['quelle'] ?? null])
+            ->values()->all();
 
         $z = $this->lohnAusBlatt($team, $sheet, $outlet);
         [$activeMinutes, $serviceMinutes, $timeQuantitiesComplete, $fek, $fekTeile, $direct, $stationLoad, $recipesWithoutActiveTime, $timeBreakdown]
@@ -207,6 +215,9 @@ class OrderCostingService
             'catalog_mek_total' => round($catalogMekTotal, 4),
             'exploded_mek' => round($explodedMek, 4),
             'mek' => round($mek, 4),
+            'ueberproduktion_kg' => round(array_sum(array_column($ueber, 'ueberproduktion_kg')), 3),
+            'ueberproduktion_eur' => round(array_sum(array_column($ueber, 'ueberproduktion_eur')), 2),
+            'ueberproduktion' => $ueber,
             'fek' => round($fek, 4),
             'fek_teile' => array_map(fn ($v) => round($v, 4), $fekTeile),
             'direct_costs' => round($direct, 4),
