@@ -40,16 +40,16 @@
                         <li class="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 {{ ($e['ist_variante'] ?? false) ? 'pl-6' : '' }}" wire:key="tp-eq-{{ $e['equipment_id'] }}" data-teamprofil-equipment="{{ $e['equipment_id'] }}"
                             @if($e['ist_variante'] ?? false) data-teamprofil-variante="{{ $e['typ_id'] }}" @endif>
                             <span class="min-w-0 flex-1 fa-t-body">
-                                @if($e['ist_variante'] ?? false)<span class="text-[var(--fa-ink-3)]" aria-hidden="true">└ </span>@endif{{ $e['name'] }}
+                                @if($e['ist_variante'] ?? false)<span class="fa-t-muted" aria-hidden="true">└ </span>@endif{{ $e['name'] }}
                                 @if($e['standard'] && ! ($e['ist_variante'] ?? false))<x-fa::badge tone="neutral" class="ml-1" title="Standardausstattung: gilt ohne Angabe als vorhanden">Standard</x-fa::badge>@endif
-                                @if($e['kapazitaet'] ?? null)<span class="ml-1 text-[length:var(--fa-text-xs)] text-[var(--fa-ink-3)]">{{ $e['kapazitaet'] }}</span>@endif
+                                @if($e['kapazitaet'] ?? null)<span class="ml-1 fa-t-muted">{{ $e['kapazitaet'] }}</span>@endif
                             </span>
                             @if($e['ist_variante'] ?? false)
                                 {{-- Spec Geräte/Ansatz §9: Anzahl je Größe. Eine Anzahl hakt die Größe als vorhanden an; daraus wählt die Produktionszeit das Gerät. --}}
                                 <span class="inline-flex items-center gap-1.5">
                                     <x-fa::input size="sm" type="number" min="0" max="999" class="w-20" value="{{ $e['anzahl'] }}" placeholder="–"
                                         wire:change="anzahlSetzen({{ $e['equipment_id'] }}, $event.target.value)" aria-label="Anzahl {{ $e['name'] }}" data-teamprofil-anzahl />
-                                    <span class="text-[length:var(--fa-text-xs)] text-[var(--fa-ink-3)]">Stück</span>
+                                    <span class="fa-t-muted">Stück</span>
                                 </span>
                             @endif
                             <x-fa::select size="sm" class="w-44" aria-label="{{ $e['name'] }}"

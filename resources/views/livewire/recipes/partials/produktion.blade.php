@@ -25,7 +25,7 @@
         <div class="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-3 pb-3 border-b border-[var(--fa-line)]" data-equipment-gewaehlt>
             <span class="sm:w-32 shrink-0 fa-t-label">Gewählt</span>
             @if($eqGewaehlt->isNotEmpty())
-                <span class="text-[length:var(--fa-text-md)] font-medium text-[var(--fa-accent)] leading-snug">{{ $eqGewaehlt->pluck('name')->join(' · ') }}</span>
+                <span class="fa-t-strong text-[var(--fa-accent)] leading-snug">{{ $eqGewaehlt->pluck('name')->join(' · ') }}</span>
             @else
                 <span class="{{ $hinweis }}">Noch nichts gewählt.</span>
             @endif
@@ -72,7 +72,7 @@
         @endif
 
         @if($p !== null && $p['aktiv'] && $p['kueche'] !== [])
-            <p class="text-[length:var(--fa-text-sm)] leading-snug" data-in-deiner-kueche>
+            <p class="fa-t-body leading-snug" data-in-deiner-kueche>
                 <span class="fa-t-label">In deiner Küche:</span>
                 {{ collect($p['kueche'])->map(fn ($k) => $k['variante'] . ' = ' . $zahl($k['ansatz_kg']) . ' kg')->join(', ') }} je Durchgang
             </p>
@@ -99,7 +99,7 @@
         </div>
         @if($p !== null && $p['aktiv'] && $p['summen'] !== null)
             @php $s = $p['summen']; @endphp
-            <p class="text-[length:var(--fa-text-sm)] tabular-nums" data-zeiten-summe>
+            <p class="fa-t-body tabular-nums" data-zeiten-summe>
                 Rüsten {{ $zahl($s['setup']) }} min · je kg {{ $zahl($s['je_kg'], 2) }} min · je Durchgang {{ $zahl($s['je_durchgang']) }} min · passiv {{ $zahl($s['passiv']) }} min
                 <span class="{{ $hinweis }}">({{ $s['schritte'] - $s['ohne_zeit'] }} von {{ $s['schritte'] }} Schritten mit Zeit)</span>
             </p>
@@ -135,9 +135,9 @@
     @if($p !== null && $p['aktiv'])
         <div class="flex flex-col gap-3 pt-4 mt-1 border-t border-[var(--fa-line)]" data-rezept-vorschau>
             @if($p['standard_lohn'] !== null)
-                <div class="rounded-[var(--fa-radius-control)] bg-[var(--fa-accent-soft,var(--fa-surface-2))] px-3 py-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1" data-standard-lohn>
-                    <span class="text-[length:var(--fa-text-md)] font-semibold">{{ $p['standard_lohn']['text'] }}</span>
-                    <span class="{{ $hinweis }} tabular-nums">{{ $dauer($p['standard_lohn']['lohnzeit_min']) }} Lohnzeit · {{ $zahl($p['standard_lohn']['lohn_eur'], 2) }} € je Ansatz@if($p['standard_lohn']['lohn_je_portion'] !== null) · {{ $zahl($p['standard_lohn']['lohn_je_portion'], 2) }} € je Portion@endif</span>
+                <div class="rounded-[var(--fa-radius-control)] bg-[var(--fa-accent-soft)] px-3 py-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1" data-standard-lohn>
+                    <span class="fa-t-strong font-semibold">{{ $p['standard_lohn']['text'] }}</span>
+                    <span class="{{ $hinweis }} tabular-nums">{{ $dauer($p['standard_lohn']['lohnzeit_min']) }} Lohnzeit · {{ $zahl($p['standard_lohn']['lohn_eur'], 2) }} € je Ansatz{{ $p['standard_lohn']['lohn_je_portion'] !== null ? ' · ' . $zahl($p['standard_lohn']['lohn_je_portion'], 2) . ' € je Portion' : '' }}</span>
                 </div>
             @else
                 <x-fa::signal tone="warn" data-standard-lohn-fehlt>Kein Standardansatz: ein Gerät mit Kapazität wählen (und im Teamprofil eine Größe anhaken).</x-fa::signal>

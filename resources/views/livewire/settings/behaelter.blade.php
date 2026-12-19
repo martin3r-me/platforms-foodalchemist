@@ -78,7 +78,7 @@
     {{-- Spec Geräte/Ansatz §9: Größen je Gerät — daraus (und aus der Anzahl im Teamprofil) rechnet die Produktion Ansatz und Durchgänge. --}}
     @if($geraeteGroessen->isNotEmpty())
         <div class="flex flex-col gap-2" data-geraete-groessen>
-            <h3 class="text-[length:var(--fa-text-md)] font-semibold text-[var(--fa-ink)]">Größen je Gerät</h3>
+            <h3 class="fa-t-strong font-semibold">Größen je Gerät</h3>
             <p class="fa-t-muted">Welche Größen es gibt und was je Durchgang zusätzlich anfällt. Welche davon in deiner Küche stehen, hakst du im Teamprofil an.</p>
             <x-fa::table compact>
                 <thead><tr><th>Gerät</th><th>Größen</th><th>Neue Größe</th><th>Zuschlag je Durchgang</th></tr></thead>
@@ -86,7 +86,7 @@
                     @foreach($geraeteGroessen as $g)
                         <tr wire:key="gg-{{ $g['typ']->id }}" data-geraet-typ="{{ $g['typ']->id }}">
                             <td class="font-medium">{{ $g['typ']->name }}
-                                <span class="block text-[length:var(--fa-text-xs)] text-[var(--fa-ink-3)]">{{ $g['typ']->kapazitaet_art === 'einschuebe' ? 'Einschübe (GN 1/1)' : 'Volumen (l)' }}</span>
+                                <span class="block fa-t-muted">{{ $g['typ']->kapazitaet_art === 'einschuebe' ? 'Einschübe (GN 1/1)' : 'Volumen (l)' }}</span>
                             </td>
                             <td>
                                 <span class="flex flex-wrap gap-1">
@@ -101,7 +101,7 @@
                                 <span class="inline-flex items-center gap-1.5">
                                     <x-fa::input size="sm" inputmode="decimal" class="w-20" wire:model="groesseNeu.{{ $g['typ']->id }}"
                                         placeholder="{{ $g['typ']->kapazitaet_art === 'einschuebe' ? '10' : '80' }}" aria-label="Neue Größe {{ $g['typ']->name }}" data-groesse-neu />
-                                    <span class="text-[length:var(--fa-text-xs)] text-[var(--fa-ink-3)]">{{ $g['typ']->kapazitaet_art === 'einschuebe' ? 'Einschübe' : 'l' }}</span>
+                                    <span class="fa-t-muted">{{ $g['typ']->kapazitaet_art === 'einschuebe' ? 'Einschübe' : 'l' }}</span>
                                     <x-fa::icon-button icon="heroicon-m-plus" size="sm" label="Größe anlegen" wire:click="groesseAnlegen({{ $g['typ']->id }})" data-groesse-anlegen />
                                 </span>
                             </td>
@@ -110,7 +110,7 @@
                                     <span class="inline-flex items-center gap-1.5">
                                         <x-fa::input size="sm" inputmode="decimal" class="w-20" value="{{ (float) $g['typ']->zuschlag_je_durchgang_min > 0 ? rtrim(rtrim(number_format((float) $g['typ']->zuschlag_je_durchgang_min, 1, ',', ''), '0'), ',') : '' }}"
                                             placeholder="0" wire:change="zuschlagSetzen({{ $g['typ']->id }}, $event.target.value)" aria-label="Zuschlag {{ $g['typ']->name }}" data-zuschlag />
-                                        <span class="text-[length:var(--fa-text-xs)] text-[var(--fa-ink-3)]">min</span>
+                                        <span class="fa-t-muted">min</span>
                                     </span>
                                 @else
                                     <span class="tabular-nums" title="Standard-Vokabular: pflegt das Plattform-Team">{{ (float) $g['typ']->zuschlag_je_durchgang_min > 0 ? rtrim(rtrim(number_format((float) $g['typ']->zuschlag_je_durchgang_min, 1, ',', ''), '0'), ',') . ' min' : '–' }}</span>

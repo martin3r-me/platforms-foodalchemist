@@ -66,8 +66,8 @@ trait HatRezeptProduktion
     /** Zeitfelder wieder aus den Schritten rechnen (hebt „manuell" auf). */
     public function zeitenAusSchritten(): void
     {
-        $r = $this->recipeId !== null ? FoodAlchemistRecipe::find($this->recipeId) : null;
         $team = Auth::user()?->currentTeamRelation;
+        $r = $this->sichtbaresRezept();
         if ($r === null || $team === null || (int) $r->team_id !== (int) $team->id) {
             return;
         }
@@ -82,7 +82,7 @@ trait HatRezeptProduktion
         if ($this->recipeId === null || ($recipeId !== null && $recipeId !== (int) $this->recipeId)) {
             return;
         }
-        $r = FoodAlchemistRecipe::find($this->recipeId);
+        $r = $this->sichtbaresRezept();
         if ($r !== null) {
             $this->zeitfelderUebernehmen($r);
         }
@@ -101,14 +101,22 @@ trait HatRezeptProduktion
     /** @return array<string, mixed>|null */
     protected function produktionSicht(): ?array
     {
-        $r = $this->recipeId !== null ? FoodAlchemistRecipe::find($this->recipeId) : null;
         $team = Auth::user()?->currentTeamRelation;
+        $r = $this->sichtbaresRezept();
         if ($r === null || $team === null) {
             return null;
         }
         $kg = trim(str_replace(',', '.', $this->vorschauKg));
 
         return app(RezeptProduktionsSicht::class)->fuer($team, $r, is_numeric($kg) && (float) $kg > 0 ? min(100000.0, (float) $kg) : null);
+    }
+
+    /** Das Rezept des Modals, nur wenn es fürs aktive Team sichtbar ist (Spec 84). */
+    private function sichtbaresRezept(): ?FoodAlchemistRecipe
+    {
+        $team = Auth::user()?->currentTeamRelation;
+
+        return $this->recipeId !== null && $team !== null ? FoodAlchemistRecipe::visibleToTeam($team)->find($this->recipeId) : null;
     }
 
     private function norm(mixed $v): mixed
