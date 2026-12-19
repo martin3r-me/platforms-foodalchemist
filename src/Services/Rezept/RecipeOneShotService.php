@@ -167,7 +167,12 @@ class RecipeOneShotService
         $ergebnis['kohaerenz_urteil'] = $this->kohaerenzGlied($team, $recipe->fresh() ?? $recipe);
         $ergebnis['wirtschaftlichkeit'] = $this->wirtschaftlichkeitsGlied($team, $recipe->fresh() ?? $recipe, $zielVk);
         if ($completeCoverage) {
-            $ergebnis['coverage'] = $this->coverageGlieder($team, $recipe->fresh() ?? $recipe, $shouldStop, $refresh);
+            // Testbefund 19.12.2026 (#2860, Lauf 466): wartet der Anreicherungs-Pass noch auf KI-Antworten (Kategorie, Dichteklasse,
+            // Garverlust …), fragen die Glieder erst in der nächsten Runde — sie lesen, was der Pass schreibt (Equipment liest die
+            // Dichteklasse), und kämen sonst mit neuem Kontext ein zweites Mal (Equipment doppelt gefragt).
+            $ergebnis['coverage'] = app(\Platform\FoodAlchemist\Services\Ai\KiExternModus::class)->wartet()
+                ? ['status' => 'wartet_auf_anreicherung']
+                : $this->coverageGlieder($team, $recipe->fresh() ?? $recipe, $shouldStop, $refresh);
         }
 
         return $ergebnis;
@@ -334,6 +339,19 @@ class RecipeOneShotService
 
                 continue;
             }
+            // Testbefund 19.12.2026: die Lagerung liest Temperatur und Funktion, die die Eigenschaften schreiben — sonst doppelt gefragt.
+            if ($name === 'lagerung' && str_starts_with((string) ($out['eigenschaften']['status'] ?? ''), 'wartet')) {
+                $out[$name] = ['status' => 'wartet_auf_eigenschaften'];
+
+                continue;
+            }
+            // Testbefund 19.12.2026: die Schrittzeiten lesen den Standardansatz (Geräte, Höchstmenge aus den Eigenschaften, Behälter,
+            // Posten) — sie fragen erst, wenn kein Glied davor mehr auf eine Antwort wartet.
+            if ($name === 'schritt_zeiten' && app(\Platform\FoodAlchemist\Services\Ai\KiExternModus::class)->wartet()) {
+                $out[$name] = ['status' => 'wartet_auf_vorgaenger'];
+
+                continue;
+            }
             $out[$name] = $glied();
         }
 
@@ -374,16 +392,22 @@ class RecipeOneShotService
     /** @return array{status:string,work_time_min?:?int,setup_time_min?:?int,variable_work_time_min?:?float,variable_work_time_basis?:?string,standzeit_min?:?int,max_vorlauf_tage?:?int,temperature?:?string,function?:?string,fehler?:string} */
     private function eigenschaftenGlied(FoodAlchemistRecipe $recipe, bool $refresh = false): array
     {
+        // Testbefund 19.12.2026: hat das Basisrezept Produktionsschritte, kommen die Zeiten aus den Schritten (recipe.schritt_zeiten) —
+        // dann fragt dieses Glied keine Zeitfelder mehr ab und übernimmt keine (sonst zwei Zeitquellen im selben Lauf).
+        $zeitenAusSchritten = ! $recipe->is_sales_recipe && $recipe->steps()->exists();
+        $zeitfelder = $zeitenAusSchritten ? ['zeiten_aus_schritten' => true] : [
+            'work_time_min' => $recipe->work_time_min,
+            'setup_time_min' => $recipe->setup_time_min,
+            'variable_work_time_min' => $recipe->variable_work_time_min,
+            'variable_work_time_basis' => $recipe->variable_work_time_basis,
+            'standzeit_min' => $recipe->standzeit_min,
+        ];
         try {
             $vorschlag = app(\Platform\FoodAlchemist\Services\Ai\AiGatewayService::class)->propose('recipe.eigenschaften', [
                 'name' => $recipe->name,
                 'haltbarkeit_tage' => null,
                 'transportstabilitaet' => null,
-                'work_time_min' => $recipe->work_time_min,
-                'setup_time_min' => $recipe->setup_time_min,
-                'variable_work_time_min' => $recipe->variable_work_time_min,
-                'variable_work_time_basis' => $recipe->variable_work_time_basis,
-                'standzeit_min' => $recipe->standzeit_min,
+                ...$zeitfelder,
                 'max_vorlauf_tage' => $recipe->max_vorlauf_tage,
                 'temperature' => $recipe->temperature,
                 'function' => $recipe->function,
@@ -417,6 +441,9 @@ class RecipeOneShotService
             }
             if (isset($vorschlag->werte['standzeit_min']) && is_numeric($vorschlag->werte['standzeit_min'])) {
                 $update['standzeit_min'] = max(0, (int) $vorschlag->werte['standzeit_min']);
+            }
+            if ($zeitenAusSchritten) {
+                unset($update['work_time_min'], $update['setup_time_min'], $update['variable_work_time_min'], $update['variable_work_time_basis'], $update['standzeit_min']);
             }
             if (! $recipe->is_sales_recipe
                 && isset($vorschlag->werte['max_vorlauf_tage']) && is_numeric($vorschlag->werte['max_vorlauf_tage'])) {
@@ -484,6 +511,8 @@ class RecipeOneShotService
                 'batch_max_kg' => $update['batch_max_kg'] ?? $recipe->batch_max_kg,
                 'batch_max_pieces' => $update['batch_max_pieces'] ?? $recipe->batch_max_pieces,
             ];
+        } catch (\Platform\FoodAlchemist\Exceptions\KiAuftragAusstehendException) {
+            return ['status' => 'wartet_auf_ki'];   // externer Weg: die Lagerung wartet darauf (liest Temperatur und Funktion)
         } catch (\Throwable $e) {
             return ['status' => 'fehler', 'fehler' => mb_strimwidth($e->getMessage(), 0, 300)];
         }
@@ -611,19 +640,23 @@ class RecipeOneShotService
                 'standardansatz' => $std !== null ? ['geraet' => $std['variante'], 'kg_je_durchgang' => $std['ansatz_kg']] : null,
                 'geraete' => $recipe->equipment()->pluck('name')->all(),
                 'zutaten' => $recipe->ingredients()->whereNull('deleted_at')->with(['gp:id,name', 'referencedRecipe:id,name'])->orderBy('position')->limit(30)->get()->map->anzeigeName()->filter()->values()->all(),
-                'schritte' => $steps->map(fn ($st) => ['id' => (int) $st->id, 'nr' => (int) $st->position, 'phase' => $st->phase, 'text' => $st->text,
-                    'zeit_art' => $st->zeit_art, 'offen' => $offen->contains('id', $st->id)])->values()->all(),
+                // Testbefund 19.12.2026: NUR die Nummer, keine Schritt-ID. Im externen Weg legt jede Runde die Schritte neu an (Rollback,
+                // neue IDs 11218 → 11226 → …) — mit der ID im Prompt bekam der Auftrag jede Runde einen neuen Fingerabdruck (Endlosschleife).
+                'schritte' => $steps->values()->map(fn ($st, $i) => ['nr' => $i + 1, 'phase' => $st->phase, 'text' => $st->text,
+                    'zeit_art' => $st->zeit_art, 'offen' => $offen->contains('id', $st->id)])->all(),
             ], [
                 'target_table' => 'foodalchemist_recipe_steps',
                 'target_id' => $recipe->id,
             ]);
             $zeilen = [];
+            $nachNr = $steps->values();
             foreach ((array) ($vorschlag->werte['schritte'] ?? []) as $z) {
-                if (! is_array($z) || ! isset($z['id']) || ! $offen->contains('id', (int) $z['id'])
+                $step = is_array($z) && is_numeric($z['nr'] ?? null) ? $nachNr->get((int) $z['nr'] - 1) : null;
+                if ($step === null || ! $offen->contains('id', $step->id)
                     || ! in_array($z['zeit_art'] ?? null, \Platform\FoodAlchemist\Models\FoodAlchemistRecipeStep::ZEIT_ARTEN, true)) {
                     continue;
                 }
-                $zeilen[] = ['id' => (int) $z['id'], 'zeit_art' => $z['zeit_art'],
+                $zeilen[] = ['id' => (int) $step->id, 'zeit_art' => $z['zeit_art'],
                     'zeit_fix_min' => is_numeric($z['zeit_fix_min'] ?? null) ? min(600.0, max(0.0, (float) $z['zeit_fix_min'])) : null,
                     'zeit_je_kg_min' => is_numeric($z['zeit_je_kg_min'] ?? null) ? min(30.0, max(0.0, (float) $z['zeit_je_kg_min'])) : null];
             }

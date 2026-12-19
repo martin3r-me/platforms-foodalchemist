@@ -83,7 +83,8 @@ it('externer Weg: recipes.ENRICH + Antwort ersetzt die Produktions-Schritte, Anr
 
     $res = $this->registry->get('foodalchemist.recipes.ENRICH')->execute(['recipe_id' => $this->recipe->id, 'complete_coverage' => true], $this->mcp);
     expect($res->success)->toBeTrue($res->error ?? '')->and($res->data['extern'])->toBeTrue();
-    expect(DB::table('foodalchemist_ki_auftraege')->where('feature', 'recipe.steps')->exists())->toBeTrue();
+    // Testbefund 19.12.2026: die Schritte kommen erst, wenn der Anreicherungs-Pass (Beschreibung, Kategorie …) beantwortet ist
+    expect(DB::table('foodalchemist_ki_auftraege')->where('status', 'offen')->exists())->toBeTrue();
 
     ($this->beantworteAlle)();
 
@@ -115,8 +116,7 @@ it('externer Weg: Equipment, Posten, Eignung und Sensorik werden erst nach den S
     $res = $this->registry->get('foodalchemist.recipes.ENRICH')->execute(['recipe_id' => $this->recipe->id, 'complete_coverage' => true], $this->mcp);
     expect($res->success)->toBeTrue($res->error ?? '');
     $ersteRunde = DB::table('foodalchemist_ki_auftraege')->pluck('feature')->all();
-    expect($ersteRunde)->toContain('recipe.steps')
-        ->and(array_values(array_intersect($ersteRunde, $haengen)))->toBe([], 'vor den Schritten gefragt: '.implode(', ', array_intersect($ersteRunde, $haengen)));
+    expect(array_values(array_intersect($ersteRunde, $haengen)))->toBe([], 'vor den Schritten gefragt: '.implode(', ', array_intersect($ersteRunde, $haengen)));
 
     ($this->beantworteAlle)();
 

@@ -48,12 +48,17 @@ it('wählt keine Variante, die im Teamprofil nicht angehakt ist', function () {
     expect($kandidaten)->not->toContain('Topf 20 l')->not->toContain('Kippbratpfanne 150 l');
 });
 
-it('rechnet ohne Gerät mit dem Ertrag und meldet „Gerät fehlt"', function () {
+it('rechnet ohne Gerät die ganze Menge in einem Durchgang und meldet „Gerät fehlt" (Testbefund 19.12.: nicht der Ertrag)', function () {
     $r = FoodAlchemistRecipe::create(['team_id' => $this->rootTeam->id, 'recipe_key' => 'ohne', 'name' => 'Ohne Gerät',
-        'status' => 'draft', 'is_sales_recipe' => false, 'yield_kg' => 8]);
-    $e = $this->svc->waehle($this->rootTeam, $r, 20);
-    expect($e['ansatz_kg'])->toBe(8.0)->and($e['durchgaenge'])->toBe(3)->and($e['quelle'])->toBe('ertrag')
+        'status' => 'draft', 'is_sales_recipe' => false, 'yield_kg' => 1.1]);
+    $e = $this->svc->waehle($this->rootTeam, $r, 600);
+    expect($e['ansatz_kg'])->toBe(600.0)->and($e['durchgaenge'])->toBe(1)->and($e['quelle'])->toBe('ohne_geraet')
         ->and(implode(' ', $e['hinweise']))->toContain('Gerät fehlt');
+
+    // eine technische Höchstmenge deckelt weiterhin
+    $r->forceFill(['batch_max_kg' => 250])->save();
+    $d = $this->svc->waehle($this->rootTeam, $r->fresh(), 600);
+    expect($d['ansatz_kg'])->toBe(250.0)->and($d['durchgaenge'])->toBe(3)->and($d['quelle'])->toBe('deckel');
 });
 
 it('lässt die Dichteklasse wirken', function () {
@@ -97,12 +102,12 @@ it('nimmt beim Garen ohne Garbehälter den Abfüllbehälter', function () {
     expect($k['zweck'])->toBe('abfuellen')->and($k['einschuebe_belegt'])->toBe(12)->and($k['durchgaenge'])->toBe(1);
 });
 
-it('meldet beim Kombi ohne Behälter „Behälter fehlt" und rechnet mit dem Ertrag', function () {
+it('meldet beim Kombi ohne Behälter „Behälter fehlt" und rechnet mit einem Durchgang', function () {
     $r = FoodAlchemistRecipe::create(['team_id' => $this->rootTeam->id, 'recipe_key' => 'kombi3', 'name' => 'Ohne GN',
         'status' => 'draft', 'is_sales_recipe' => false, 'yield_kg' => 10]);
     $this->rezeptGeraete($r, ['Kombidämpfer' => []]);
     $e = $this->svc->waehle($this->rootTeam, $r, 30);
-    expect($e['quelle'])->toBe('ertrag')->and($e['durchgaenge'])->toBe(3)
+    expect($e['quelle'])->toBe('ohne_geraet')->and($e['durchgaenge'])->toBe(1)
         ->and(implode(' ', $e['hinweise']))->toContain('Behälter fehlt');
 });
 

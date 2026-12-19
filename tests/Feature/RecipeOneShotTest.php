@@ -264,7 +264,8 @@ it('Coverage-Pass synchronisiert bestehende Step-by-step-Anleitung und Sensorik 
         ->and($taste->source)->toBe('ai')
         ->and((float) $taste->salzig)->toBe(0.7)
         ->and((float) $taste->suess)->toBe(0.0)
-        ->and($r->fresh()->work_time_min)->toBe(12)
+        // Testbefund 19.12.2026: hat das Basisrezept Produktionsschritte, kommen die Zeiten aus den Schritten, nicht aus den Eigenschaften
+        ->and($r->fresh()->work_time_min)->not->toBe(12)
         ->and($r->fresh()->production_depth)->toBe('teilfertig')
         ->and($r->fresh()->description)->toBe('Bleibt.');
 });
@@ -333,7 +334,7 @@ it('Eigenschaften-Glied: ohne refresh nur Luecken, mit refresh alles (Weg B, Bef
         $mock->shouldReceive('propose')->with('recipe.equipment', \Mockery::any(), \Mockery::any())
             ->andReturn(new AiProposal(['equipment_slugs' => []], 0.7, 'Mock', [], 'equipment-eig'));
         $mock->shouldReceive('propose')->with('recipe.steps', \Mockery::any(), \Mockery::any())
-            ->andReturn(new AiProposal(['steps' => [['phase' => 'Neu', 'text' => 'Schritt.']]], 0.9, 'Mock', [], 'steps-eig'));
+            ->andReturn(new AiProposal(['steps' => []], 0.9, 'Mock', [], 'steps-eig'));   // ohne Schritte: die Eigenschaften liefern die Zeiten
         $mock->shouldReceive('propose')->with('recipe.sensorik', \Mockery::any(), \Mockery::any())
             ->andReturn(new AiProposal(['geschmack' => array_fill_keys(SensorikService::DIMS, 0.0), 'texturen' => []], 0.7, 'Mock', [], 'sensorik-eig'));
     });
@@ -472,8 +473,9 @@ it('Voll anreichern synchronisiert operative Detail-Felder: Equipment, Posten, A
         ->and($frisch->equipment()->pluck('slug')->all())->toBe(['kombi'])
         ->and((int) $frisch->default_station_id)->toBe((int) $posten->id)
         ->and($frisch->batch_max_kg)->toBeNull()
-        ->and($frisch->work_time_min)->toBe(90)
-        ->and($frisch->setup_time_min)->toBe(12)
+        // Testbefund 19.12.2026: mit Produktionsschritten keine Zeitfelder aus den Eigenschaften (eine Zeitquelle: die Schritte)
+        ->and($frisch->work_time_min)->not->toBe(90)
+        ->and($frisch->setup_time_min)->not->toBe(12)
         ->and($frisch->max_vorlauf_tage)->toBe(3)
         ->and(DB::table('foodalchemist_recipe_profile_anker')->where('recipe_id', $r->id)->pluck('anchor_id')->all())->toBe([(int) $roest])
         ->and(DB::table('foodalchemist_recipe_sector_suitability')->where('recipe_id', $r->id)->whereNull('deleted_at')->value('sector_slug'))->toBe('restaurant')

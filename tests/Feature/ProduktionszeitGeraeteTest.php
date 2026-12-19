@@ -259,3 +259,33 @@ it('Produktionsauftrag mit drei Zielen: eine Zeile, ein Lauf (600 kg, 3 Durchgä
     expect($nach['sicht'])->toBe('nach')
         ->and(collect($nach['ziele'])->pluck('lohnzeit_min', 'source_ref')->all())->toBe(['a' => 280.0, 'b' => 350.0, 'c' => 210.0]);
 });
+
+it('Testbefund 19.12.2026: REIFE meldet „keine Zeit je kg" ohne Schritte; PREVIEW nennt die Herkunft der Dichte; ohne Gerät ein Durchgang', function () {
+    $reife = app(\Platform\FoodAlchemist\Services\Reife\RecipeReifeAdapter::class);
+    $codes = fn (FoodAlchemistRecipe $r) => array_column($reife->messe($this->rootTeam, $r->id)['luecken'], 'was', 'code');
+
+    // ohne Schritte und ohne Zeit je kg → wichtig; mit Zeit je kg → erfüllt
+    $leer = $this->gulasch($this->rootTeam, ['name' => 'Ohne Schritte'], false);
+    expect($codes($leer))->toHaveKey('schrittzeiten')
+        ->and($codes($leer)['schrittzeiten'])->toContain('Keine Zeit je kg');
+    $leer->forceFill(['variable_work_time_min' => 1.2, 'variable_work_time_basis' => 'kg'])->save();
+    expect($codes($leer->fresh()))->not->toHaveKey('schrittzeiten');
+
+    // Dichte: Herkunft in der Kapazitätsangabe; ohne Dichteklasse Hinweis + 1,0
+    $mit = app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->waehle($this->rootTeam, $this->gulasch, 120);
+    expect($mit['kapazitaet_info'])->toContain('Dichteklasse fluessig');
+    $ohneDichte = $this->gulasch($this->rootTeam, ['name' => 'Ohne Dichte', 'dichteklasse' => null], false);
+    $o = app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->waehle($this->rootTeam, $ohneDichte, 120);
+    expect($o['kapazitaet_info'])->toContain('ohne Dichteklasse')
+        ->and(implode(' ', $o['hinweise']))->toContain('Dichte fehlt');
+
+    // ohne Gerät: 600 kg bei 1,1 kg Ertrag = 1 Durchgang (vorher 540)
+    $nackt = $this->gulasch($this->rootTeam, ['name' => 'Ohne Gerät', 'yield_kg' => 1.112], false);
+    DB::table('foodalchemist_recipe_equipment')->where('recipe_id', $nackt->id)->delete();
+    $n = app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->waehle($this->rootTeam, $nackt->fresh(), 600);
+    expect($n['durchgaenge'])->toBe(1)->and(implode(' ', $n['hinweise']))->toContain('Gerät fehlt');
+
+    // recipes.GET zeigt die Dichteklasse
+    $get = app(ToolRegistry::class)->get('foodalchemist.recipes.GET')->execute(['id' => $this->gulasch->id], new ToolContext($this->user, $this->rootTeam))->data;
+    expect($get['dichteklasse'] ?? null)->toBe('fluessig');
+});

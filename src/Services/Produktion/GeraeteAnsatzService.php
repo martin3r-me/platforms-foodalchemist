@@ -19,7 +19,9 @@ use Platform\FoodAlchemist\Support\Profiltraeger;
  *     Einschübe (Kombidämpfer) = über die GN-Behälter des Rezepts ({@see kombiDurchgaenge}). Danach gedeckelt durch die
  *     technische Höchstmenge am Rezept (`batch_max_kg`) und das Posten-Limit.
  *  3. Gewählt wird die kleinste Variante, deren Ansatz die Menge in einem Durchgang schafft, sonst die größte.
- *  4. Kein passendes Gerät: der Ertrag des Rezepts ist der Ansatz, Hinweis „Gerät fehlt".
+ *  4. Kein passendes Gerät: die ganze Menge in einem Ansatz (1 Durchgang je Lauf), Hinweis „Gerät fehlt". Testbefund 19.12.2026:
+ *     der Ertrag (bei necta-Rezepten ~1 kg Bezugsmenge) als Ansatz ergab 540 Durchgänge für 600 kg. Eine technische Höchstmenge
+ *     (batch_max_kg) oder ein Posten-Limit deckelt weiterhin.
  *
  * Der Team-Standard („Topf-Deckel", default_topf_deckel_kg) zählt nicht mehr (E10). Mehrere gleiche Geräte gleichzeitig
  * (Parallelbetrieb) kommen später (E6): gerechnet wird nacheinander.
@@ -174,13 +176,13 @@ class GeraeteAnsatzService
     {
         $typen = $this->rezeptTypen($recipe);
         if ($typen->isEmpty()) {
-            $hinweise[] = sprintf('Gerät fehlt: „%s" hat keinen Gerätetyp mit Kapazität — gerechnet mit dem Ertrag.', $recipe->name);
+            $hinweise[] = sprintf('Gerät fehlt: „%s" hat keinen Gerätetyp mit Kapazität — gerechnet mit einem Ansatz für die ganze Menge.', $recipe->name);
 
             return [];
         }
         $varianten = $this->teamVarianten($team)->whereIn('parent_id', $typen->pluck('id'));
         if ($varianten->isEmpty()) {
-            $hinweise[] = sprintf('Gerät fehlt: keine Variante von %s im Teamprofil angehakt — gerechnet mit dem Ertrag.',
+            $hinweise[] = sprintf('Gerät fehlt: keine Variante von %s im Teamprofil angehakt — gerechnet mit einem Ansatz für die ganze Menge.',
                 $typen->pluck('name')->implode(', '));
 
             return [];
@@ -225,12 +227,15 @@ class GeraeteAnsatzService
             }
             $fuellgrad = $typ->fuellgrad_pct !== null ? (int) $typ->fuellgrad_pct : self::FUELLGRAD_STANDARD;
             $dichte = BehaelterRechner::DICHTE[$recipe->dichteklasse ?? ''] ?? null;
+            // Testbefund 19.12.2026: die Herkunft der Dichte gehört in die Ausgabe (Dichteklasse des Rezepts oder Ersatzwert 1,0)
+            $herkunft = $dichte !== null ? 'Dichteklasse '.$recipe->dichteklasse : 'ohne Dichteklasse';
             if ($dichte === null) {
                 $eigene[] = sprintf('Dichte fehlt: „%s" ohne Dichteklasse — gerechnet mit 1,0 kg/l.', $recipe->name);
                 $dichte = 1.0;
             }
             $ansatz = $volumen * $fuellgrad / 100 * $dichte;
-            $info = sprintf('%s × %d %% × %s kg/l', GeraeteKatalogService::kapazitaetText($v, $art), $fuellgrad, rtrim(rtrim(number_format($dichte, 2, ',', ''), '0'), ','));
+            $info = sprintf('%s × %d %% × %s kg/l (%s)', GeraeteKatalogService::kapazitaetText($v, $art), $fuellgrad,
+                rtrim(rtrim(number_format($dichte, 2, ',', ''), '0'), ','), $herkunft);
         }
 
         $deckel = $this->deckel($recipe, $station);
@@ -247,11 +252,13 @@ class GeraeteAnsatzService
             'deckel' => $deckel, 'durchgaenge_fest' => $durchgaengeFest, 'hinweise' => $eigene];
     }
 
-    /** Kein Gerät: Ertrag als Ansatz (gedeckelt). Ohne Ertrag und Deckel: ein Durchgang. */
+    /**
+     * Kein Gerät: die ganze Menge in einem Ansatz (ein Durchgang je Lauf), gedeckelt durch Höchstmenge/Posten-Limit.
+     * Nicht mehr der Ertrag: der ist bei Bezugsrezepten die Rechengröße (~1 kg), kein Topf (Testbefund 19.12.2026, #2860: 540 Durchgänge).
+     */
     private function ohneGeraet(FoodAlchemistRecipe $recipe, float $mengeKg, ?FoodAlchemistProductionStation $station, array $hinweise): array
     {
-        $ertrag = (float) ($recipe->yield_kg_manual ?? $recipe->yield_kg ?? 0);
-        $ansatz = $ertrag > 0 ? $ertrag : null;
+        $ansatz = $mengeKg > 0 ? $mengeKg : null;
         $deckel = $this->deckel($recipe, $station);
         if ($deckel !== null && ($ansatz === null || $deckel['wert'] < $ansatz)) {
             $ansatz = $deckel['wert'];
@@ -263,7 +270,7 @@ class GeraeteAnsatzService
         return ['geraet' => null, 'geraet_id' => null, 'variante' => null, 'variante_id' => null, 'kapazitaet_art' => null,
             'kapazitaet_info' => null, 'ansatz_kg' => $ansatz !== null ? round($ansatz, 3) : null, 'durchgaenge' => $durchgaenge,
             'zuschlag_je_durchgang_min' => 0.0, 'fuellgrad_pct' => null, 'dichte' => null, 'deckel' => $deckel,
-            'quelle' => $deckel !== null ? 'deckel' : ($ansatz !== null ? 'ertrag' : 'ohne'), 'kandidaten' => [], 'hinweise' => $hinweise];
+            'quelle' => $deckel !== null ? 'deckel' : 'ohne_geraet', 'kandidaten' => [], 'hinweise' => $hinweise];
     }
 
     /** Technische Höchstmenge am Rezept und Posten-Limit — der kleinere gilt. @return array{wert:float, quelle:string}|null */

@@ -61,7 +61,7 @@ beforeEach(function () {
             'zutaten' => [['text' => 'Schalotten', 'slug' => 'schalotten', 'quantity' => 300, 'unit' => 'g']]];
     };
     // MCP-Client-Schleife: offene Aufträge holen, beantworten (ANTWORT startet die Jobs neu), bis nichts mehr offen ist
-    $this->beantworteAlle = function (int $maxRunden = 15): int {
+    $this->beantworteAlle = function (int $maxRunden = 20): int {   // Testbefund 19.12.2026: Glieder, die Geschriebenes lesen, warten eine Runde (Vollkaskade ~16)
         $runden = 0;
         while ($runden < $maxRunden) {
             $offen = $this->registry->get('foodalchemist.ki_auftraege.GET')->execute([], $this->mcp)->data['auftraege'];

@@ -311,13 +311,17 @@ class RecipeReifeAdapter implements ReifeAdapter
         $behaelter = $kombi && $db::table('foodalchemist_recipe_containers')->where('recipe_id', $r->id)->whereNull('deleted_at')
             ->whereIn('zweck', ['garen', 'abfuellen'])->whereNotNull('container_vocab_id')->exists();
 
+        // Testbefund 19.12.2026: ohne Schritte UND ohne Zeit je kg galt die Prüfung als erfüllt — dann fehlt jede mengenabhängige Zeit
+        $ohneJeKg = $nSteps === 0 && ! ((float) ($r->variable_work_time_min ?? 0) > 0);
+        $zeitText = $nSteps === 0 ? 'Keine Zeit je kg und keine Schrittzeiten — die Lohnzeit wächst nicht mit der Menge.'
+            : ($ohneZeit > 0 ? "{$ohneZeit} von {$nSteps} Produktionsschritten ohne Zeit (einmal | je_durchgang | passiv)." : 'Schritte ohne Zeit.');
+
         return [
-            ['geraetetyp', 'wichtig', 'Kein Gerätetyp mit Kapazität (Topf, iVario, Kippbratpfanne, Kochkessel, Kombidämpfer) — die Produktion rechnet mit dem Ertrag als Ansatz („Gerät fehlt“).',
+            ['geraetetyp', 'wichtig', 'Kein Gerätetyp mit Kapazität (Topf, iVario, Kippbratpfanne, Kochkessel, Kombidämpfer) — die Produktion rechnet die ganze Menge in einem Durchgang („Gerät fehlt“).',
                 'foodalchemist.recipes.PUT', $typen->isEmpty()],
             ['standardgeraet', 'hinweis', 'Kein Standardgerät — der Produktionslohn bei Standardansatz nimmt das größte Gerät des Teamprofils.',
                 'foodalchemist.recipes.PUT', $typen->isNotEmpty() && ! $typen->contains(fn ($t) => (bool) $t->ist_standard)],
-            ['schrittzeiten', 'wichtig', $ohneZeit > 0 ? "{$ohneZeit} von {$nSteps} Produktionsschritten ohne Zeit (einmal | je_durchgang | passiv)." : 'Schritte ohne Zeit.',
-                'foodalchemist.recipe_steps.PUT', $nSteps > 0 && $ohneZeit > 0],
+            ['schrittzeiten', 'wichtig', $zeitText, 'foodalchemist.recipe_steps.PUT', ($nSteps > 0 && $ohneZeit > 0) || $ohneJeKg],
             ['kombi_behaelter', 'wichtig', 'Kombidämpfer ohne Behälter zum Garen oder Abfüllen — die Einschübe und Durchgänge sind nicht rechenbar („Behälter fehlt“).',
                 'foodalchemist.recipe_container.PUT', $kombi && ! $behaelter],
             ['schrittzeiten_abweichung', 'hinweis', 'Schrittzeiten weichen von den Feldern ab (Felder von Hand gesetzt): '.implode('; ', $abweichung).'. Mit zeiten_quelle=schritte zurück auf die Schritte.',
@@ -377,7 +381,7 @@ class RecipeReifeAdapter implements ReifeAdapter
         // Spec Geräte/Ansatz §10a: Gerät, Ansatz und Schrittzeiten (nur Basisrezepte auf kg-Basis)
         $aus[] = $aspekt('geraetetyp', 'wichtig', $br, 'basisrezept');
         $aus[] = $aspekt('standardgeraet', 'hinweis', $br, 'basisrezept');
-        $aus[] = $aspekt('schrittzeiten', 'wichtig', 'foodalchemist.recipe_steps.PUT', 'basisrezept', 'schritte');
+        $aus[] = $aspekt('schrittzeiten', 'wichtig', 'foodalchemist.recipe_steps.PUT', 'basisrezept');
         $aus[] = $aspekt('kombi_behaelter', 'wichtig', 'foodalchemist.recipe_container.PUT', 'basisrezept', 'kombidaempfer');
         $aus[] = $aspekt('schrittzeiten_abweichung', 'hinweis', $br, 'basisrezept', 'zeiten_quelle_manuell');
         $aus[] = $aspekt('default_station_id', 'wichtig', $br, 'gericht');   // Spec 83 B2: auch am Gericht (recipes.PUT gilt für beide Ebenen)
