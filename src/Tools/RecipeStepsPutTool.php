@@ -35,7 +35,7 @@ class RecipeStepsPutTool extends FoodAlchemistTool implements ToolContract, Tool
             . 'für den MCP-Pfad locked. '
             . 'ZEITEN (Spec Geräte/Ansatz, nur Basisrezepte, Ebene produktion): je Schritt zeit_art einmal (einmal je Auftrag, wächst mit '
             . 'den kg: Schneiden, Schälen, Abwiegen) | je_durchgang (in jedem Geräte-Durchgang: Anbraten, Ablöschen, Abfüllen in '
-            . 'Produktions-GN, Reinigen) | passiv (Schmoren, Garen, Abkühlen — kein Lohn), dazu zeit_fix_min und zeit_je_kg_min. Abfüllen meint '
+            . 'Produktions-GN) | passiv (Schmoren, Garen, Abkühlen — kein Lohn), dazu zeit_fix_min und zeit_je_kg_min. Gerät reinigen ist KEIN Schritt: das rechnet der Gerätezuschlag je Durchgang am Gerätetyp. Abfüllen meint '
             . 'nur Produktions-GN; das Abfüllen in Ausgabe- oder Kundenbehälter gehört zur Darreichung. Nur Zeiten ändern, ohne die Liste zu '
             . 'ersetzen: `zeiten` [{id, zeit_art, zeit_fix_min, zeit_je_kg_min}] (Teil-Update je Schritt-id, auch bei freigegebenen Rezepten; '
             . 'dry_run=true zeigt nur die neuen Summen). Danach rechnet das Rezept Rüstzeit, Zeit je kg, Zeit je Durchgang und Standzeit '

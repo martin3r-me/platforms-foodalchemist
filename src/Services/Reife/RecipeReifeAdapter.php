@@ -83,7 +83,12 @@ class RecipeReifeAdapter implements ReifeAdapter
         // ── 1. Zielfelder der Schrittfolge ───────────────────────────────────────────
         $schritte = $istVk ? BulkEnrichService::SCHRITTE_VK : BulkEnrichService::SCHRITTE;
         $offen = $this->bulk->luecken($r, $schritte);
+        // Testbefund 19.12.2026: Zukaufware hat kein Gerät — die Dichteklasse (Gerätefüllung) ist dort nicht nötig
+        $zukaufWare = ! $istVk && \Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::istZukauf($r);
         foreach ($schritte as $schritt) {
+            if ($zukaufWare && $schritt === 'dichteklasse') {
+                continue;
+            }
             if (in_array($schritt, $offen, true)) {
                 $luecken[] = $this->luecke(
                     $schritt, $istVk ? 'gericht' : 'basisrezept', 'wichtig',
@@ -100,7 +105,7 @@ class RecipeReifeAdapter implements ReifeAdapter
         if ($r->work_time_min === null) {
             $luecken[] = $this->luecke('work_time_min', $istVk ? 'gericht' : 'basisrezept', 'blockiert',
                 'Ohne Arbeitszeit kann der Produktionslauf keine Lohnkosten rechnen (FEK). '
-                    . 'Die Katalog-Kalkulation (kalkulation.GET) zeigt Lohn grundsätzlich nicht — FEK = 0 dort ist kein Fehler.',
+                    . 'Die Kalkulation (kalkulation.GET) rechnet den Lohn am Gericht je Portion bei 100 Portionen; das Basisrezept zeigt ihn als Produktionslohn bei Standardansatz.',
                 $istVk ? 'foodalchemist.verkaufsrezepte.PUT' : 'foodalchemist.recipes.PUT');
         } else {
             $erfuellt[] = 'work_time_min';
@@ -317,6 +322,7 @@ class RecipeReifeAdapter implements ReifeAdapter
             : ($ohneZeit > 0 ? "{$ohneZeit} von {$nSteps} Produktionsschritten ohne Zeit (einmal | je_durchgang | passiv)." : 'Schritte ohne Zeit.');
 
         $zukauf = \Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::istZukauf($r);   // Zukaufware braucht kein Gerät
+        $ohneJeKg = $ohneJeKg && ! $zukauf;   // Zukauf: keine mengenabhängige Zeit nötig (Auspacken, Portionieren in festen Minuten)
 
         return [
             ['geraetetyp', 'wichtig', 'Kein Gerätetyp mit Kapazität (Topf, iVario, Kippbratpfanne, Kochkessel, Kombidämpfer) — die Produktion rechnet die ganze Menge in einem Durchgang („Gerät fehlt“).',

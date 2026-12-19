@@ -280,12 +280,22 @@ class GeraeteAnsatzService
             'quelle' => $deckel !== null ? 'deckel' : 'ohne_geraet', 'kandidaten' => [], 'hinweise' => $hinweise];
     }
 
-    /** Zukauf-Basisrezept (gekaufte Ware, {@see \Platform\FoodAlchemist\Services\Rezept\ZukaufBasisrezeptService}): production_depth „convenience“. */
+    /**
+     * Zukauf-Basisrezept (gekaufte Ware, {@see \Platform\FoodAlchemist\Services\Rezept\ZukaufBasisrezeptService}).
+     * Zukauf ist: „Zukauf“ im Namen (auch „(TK, Zukauf)“) ODER Fertigungstiefe convenience mit höchstens einer Zutat.
+     * Testbefund 19.12.2026: convenience allein reicht nicht — „Bavarois: Klassisch“ (Pulver + Sahne + Wasser) ist convenience,
+     * wird aber in der Küche im Planetenrührwerk aufgeschlagen und braucht Gerät und Durchgänge.
+     */
     public static function istZukauf(FoodAlchemistRecipe $recipe): bool
     {
-        // Bestand 19.12.2026: rund 470 Zukauf-Rezepte tragen nur den Namenszusatz, keine Fertigungstiefe — beides zählt
-        return ! $recipe->is_sales_recipe && ($recipe->production_depth === 'convenience'
-            || str_ends_with(trim((string) $recipe->name), \Platform\FoodAlchemist\Services\Rezept\ZukaufBasisrezeptService::ZUSATZ));
+        if ($recipe->is_sales_recipe) {
+            return false;
+        }
+        if (preg_match('/\bZukauf\b/u', (string) $recipe->name) === 1) {
+            return true;
+        }
+
+        return $recipe->production_depth === 'convenience' && $recipe->ingredients()->count() <= 1;
     }
 
     /** Technische Höchstmenge am Rezept und Posten-Limit — der kleinere gilt. @return array{wert:float, quelle:string}|null */
