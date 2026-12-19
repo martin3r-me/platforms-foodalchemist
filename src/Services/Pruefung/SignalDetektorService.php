@@ -839,7 +839,7 @@ class SignalDetektorService
 
     /**
      * Marge unter Ziel: Verkaufsrezepte (Gerichte), deren HK2-Deckungsbeitrag (db_pct)
-     * unter der Zielmarge (settings.margePct, aus recipeHk) liegt. Ein Signal je Gericht
+     * unter dem Ziel-DB liegt (Aufschlag settings.margePct in DB umgerechnet: m / (1 + m)). Ein Signal je Gericht
      * (ref auf das Gericht), severity nach Schwere (negativer DB = kritisch).
      */
     public function margeUnterZiel(Team $team, ?FoodAlchemistOutlet $outlet = null): int
@@ -857,7 +857,10 @@ class SignalDetektorService
             // Der Betrieb steckt in outlet_id + payload + UI-Lane-Badge — NICHT im Titel (Längen-Limit).
             $hk = $kalk->recipeHk($team, $r, $outlet);
             $db = $hk['db_pct'] ?? null;
-            $ziel = (float) ($hk['marge_pct'] ?? 0);
+            // Dominique 19.12.2026: die Marge ist ein AUFSCHLAG auf HK2 (VK = HK2 × (1 + m)); der Deckungsbeitrag ist % vom VK.
+            // Ziel-DB = m / (1 + m) — 20 % Aufschlag = 16,7 % DB. Vorher wurde DB direkt gegen m geprüft und schlug am VK-Vorschlag an.
+            $aufschlag = (float) ($hk['marge_pct'] ?? 0);
+            $ziel = $aufschlag > 0 ? round($aufschlag / (100 + $aufschlag) * 100, 1) : 0.0;
             if ($db === null || $ziel <= 0 || $db >= $ziel) {
                 continue;
             }
@@ -865,14 +868,14 @@ class SignalDetektorService
                 $team,
                 SignalTyp::MargeUnterZiel,
                 $db < 0 ? SignalSeverity::Kritisch : SignalSeverity::Warnung,
-                $r->name . ': Deckungsbeitrag ' . number_format((float) $db, 1, ',', '.') . ' %, Ziel ' . number_format($ziel, 1, ',', '.') . ' %',
+                $r->name . ': Deckungsbeitrag ' . number_format((float) $db, 1, ',', '.') . ' %, Ziel ' . number_format($ziel, 1, ',', '.') . ' % (Aufschlag ' . number_format($aufschlag, 0, ',', '.') . ' %)',
                 [
                     'dedup_key' => 'marge-recipe-' . $r->id,
                     'outlet_id' => $outlet?->id,
                     'ref_type' => 'recipe',
                     'ref_id' => $r->id,
                     'description' => 'Der Deckungsbeitrag liegt unter der Zielmarge. Verkaufspreis erhöhen oder Wareneinsatz und Kosten senken.',
-                    'payload' => ['db_pct' => (float) $db, 'ziel_pct' => $ziel, 'sales_net' => (float) ($hk['sales_net'] ?? 0), 'outlet_id' => $outlet?->id],
+                    'payload' => ['db_pct' => (float) $db, 'ziel_pct' => $ziel, 'aufschlag_pct' => $aufschlag, 'sales_net' => (float) ($hk['sales_net'] ?? 0), 'outlet_id' => $outlet?->id],
                 ]
             );
             $keys[] = 'marge-recipe-' . $r->id;
