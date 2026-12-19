@@ -43,8 +43,10 @@ class KalkulationService
      * @return array{bloecke: list<array{key:string,label:string,typ:string,betrag:float}>,
      *               hk2: float, hk: float, mek: float, fek: float, marge_pct: float, vk_vorschlag: float}
      */
-    public function berechne(Team $team, float $we, float $arbeitszeitMin = 0.0, float $nebenkosten = 0.0, ?FoodAlchemistOutlet $outlet = null): array
+    public function berechne(Team $team, float $we, float $arbeitszeitMin = 0.0, float $nebenkosten = 0.0, ?FoodAlchemistOutlet $outlet = null, ?float $lohnEur = null): array
     {
+        // $lohnEur: fertig bewerteter Lohn (Stundensätze je Posten + LNK, z. B. Gericht aus dem Produktionsblatt) statt Minuten × Satz
+        $lohnOffen = $lohnEur !== null ? max(0.0, $lohnEur) : null;   // geht ganz an den ersten Lohn-Block
         $stundensatz = $this->settings->stundensatz($team, $outlet);
         // M-K6: Schema mit aus Fixkosten abgeleiteten %-Sätzen (abgeleitete Blöcke).
         $schema = $this->fixkosten->aufgeloestesSchema($team, $outlet);
@@ -60,10 +62,14 @@ class KalkulationService
         $direkt = abs($nebenkosten) > 1e-9 ? $nebenkosten : 0.0;
         foreach ($aktiv as $b) {
             if ($b['type'] === 'arbeitszeit') {
-                $fek += $arbeitszeitMin / 60 * $rate($b);
+                $fek += $lohnEur !== null ? 0.0 : $arbeitszeitMin / 60 * $rate($b);
             } elseif ($b['type'] === 'eur_pro_portion') {
                 $direkt += (float) $b['value'];
             }
+        }
+        $hatLohnBlock = collect($aktiv)->contains(fn ($b) => $b['type'] === 'arbeitszeit');
+        if ($lohnEur !== null && $hatLohnBlock) {
+            $fek += max(0.0, $lohnEur);
         }
         $mgkTotal = 0.0;
         $fgkTotal = 0.0;
@@ -81,7 +87,7 @@ class KalkulationService
         $hkgkTotal = 0.0;
         foreach ($aktiv as $b) {
             $betrag = match ($b['type']) {
-                'arbeitszeit' => $arbeitszeitMin / 60 * $rate($b),
+                'arbeitszeit' => $lohnOffen !== null ? $this->nimm($lohnOffen) : $arbeitszeitMin / 60 * $rate($b),
                 'eur_pro_portion' => (float) $b['value'],
                 'pct_mek' => $mek * ($b['value'] / 100),
                 'pct_fek' => $fek * ($b['value'] / 100),
@@ -111,6 +117,14 @@ class KalkulationService
         ];
     }
 
+    /** Gibt den Restbetrag einmal heraus und setzt ihn auf 0 (fertiger Lohn nur am ersten Lohn-Block). */
+    private function nimm(float &$rest): float
+    {
+        [$betrag, $rest] = [$rest, 0.0];
+
+        return $betrag;
+    }
+
     /** Kompatibilitäts-Helfer (M12): HK2 aus HK1 (+ optionale Nebenkosten), via Schema. */
     public function hk2(Team $team, float $hk1, float $nebenkosten = 0.0, ?FoodAlchemistOutlet $outlet = null): float
     {
@@ -134,11 +148,12 @@ class KalkulationService
         $ekVoll = $kosten['vollstaendig'] && $kosten['ek_summe'] !== null;
         $hk1Total = (float) ($kosten['ek_summe'] ?? 0);
         $nebenTotal = (float) ($recipe->additional_costs_eur ?? 0);
-        // Katalogsicht ohne Produktionslauf: keine fingierte Zeit pro Portion.
-        $azTotal = 0.0;
+        // Dominique 19.12.2026 (ersetzt Weg-B vom 12.10.): der Lohn des Gerichts fließt in die Herstellkosten — gerechnet wie im
+        // Konzept bei einer Bezugsmenge ({@see self::LOHN_BEZUG_PORTIONEN}); der VK an der Darreichung bleibt unverändert.
+        $lohn = $recipe->is_sales_recipe ? $this->gerichtLohn($team, $recipe, $outlet) : null;
 
         // Pro Portion rechnen (Wasserfall), dann auf Total skalieren.
-        $r = $this->berechne($team, $hk1Total / $anzahl, $azTotal / $anzahl, $nebenTotal / $anzahl, $outlet);
+        $r = $this->berechne($team, $hk1Total / $anzahl, 0.0, $nebenTotal / $anzahl, $outlet, $lohn['eur_je_portion'] ?? null);
         $hk1Pp = round($hk1Total / $anzahl, 4);
         $hk2Pp = $r['hk2'];
         // M2 / Spec 85 D-1: VK-Wahrheit liegt an der Standard-Darreichung — die Preisleiter liest sie (ein Ort).
@@ -164,7 +179,35 @@ class KalkulationService
             'vk_vorschlag' => $r['vk_vorschlag'],
             'ek_vollstaendig' => $ekVoll,
             'vk_vorschlag_vorlaeufig' => ! $ekVoll,   // aus einer EK-Teilsumme gerechnet — nie als VK übernehmen
+            'lohn' => $lohn,
         ];
+    }
+
+    /** Bezugsmenge für den Lohn je Portion am einzelnen Gericht (Rüstzeit und Durchgänge verteilen sich auf diese Menge). */
+    public const LOHN_BEZUG_PORTIONEN = 100;
+
+    /**
+     * Lohn je Portion eines Gerichts bei {@see self::LOHN_BEZUG_PORTIONEN} Portionen — dieselbe Rechnung wie das Konzept
+     * ({@see \Platform\FoodAlchemist\Services\Bestellung\OrderCostingService::lohnFuerGericht}), 10 min gecacht
+     * (Detailansicht rendert oft). null bei Fehler — die Kalkulation fällt dann auf Lohn 0 zurück und sagt das nicht falsch an.
+     *
+     * @return array{portionen:int, eur_je_portion:float, minuten_je_portion:float, teile_je_portion:array<string,float>, warnungen:list<string>}|null
+     */
+    public function gerichtLohn(Team $team, FoodAlchemistRecipe $gericht, ?FoodAlchemistOutlet $outlet = null): ?array
+    {
+        if (! $gericht->is_sales_recipe || ! $gericht->exists) {
+            return null;
+        }
+        $key = sprintf('fa:gericht-lohn:%d:%d:%d:%s', $team->id, $gericht->id, $outlet?->id ?? 0, optional($gericht->updated_at)->timestamp ?? 0);
+
+        try {
+            return \Illuminate\Support\Facades\Cache::remember($key, 600, fn () => app(\Platform\FoodAlchemist\Services\Bestellung\OrderCostingService::class)
+                ->lohnFuerGericht($team, $gericht, self::LOHN_BEZUG_PORTIONEN, $outlet));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
     }
 
     /**

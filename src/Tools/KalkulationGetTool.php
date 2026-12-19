@@ -74,9 +74,9 @@ class KalkulationGetTool extends FoodAlchemistTool implements ToolContract, Tool
             $ergebnis = match ($keys[0]) {
                 'recipe_id' => ($m = FoodAlchemistRecipe::visibleToTeam($team)->find((int) $arguments['recipe_id']))
                     ? ['ziel' => ['type' => 'recipe', 'id' => $m->id, 'name' => $m->name], 'outlet_id' => $outlet?->id, 'kalkulation' => $svc->recipeHk($team, $m, $outlet),
-                        // Weg-B (2026-10-12): FEK = 0 hier ist kein Konfigurationsfehler — die Katalogsicht
-                        // rechnet bewusst ohne Arbeitszeit (Commit af2c8783); Lohn gehört in den Produktionslauf.
-                        'hinweis' => 'Katalogsicht: Lohnkosten (FEK) bewusst 0 — Arbeitszeit wird erst im Produktionslauf bewertet (produktion.*), nicht aus work_time_min je Rezept.'] : null,
+                        'hinweis' => $m->is_sales_recipe
+                            ? 'Lohn (FEK) je Portion bei ' . \Platform\FoodAlchemist\Services\Preis\KalkulationService::LOHN_BEZUG_PORTIONEN . ' Portionen, gerechnet wie im Konzept (Basisrezepte mit Gerät/Durchgängen, Abfüllen, Regenerieren, Anrichten). Bei anderer Menge: concepts.KALKULATION bzw. produktionszeit.PREVIEW.'
+                            : 'Basisrezept: Lohn je Ansatz über produktionszeit.PREVIEW; die Katalog-Kalkulation eines Basisrezepts rechnet ohne Lohn.'] : null,
                 'concept_id' => ($m = FoodAlchemistConcept::visibleToTeam($team)->find((int) $arguments['concept_id']))
                     ? ['ziel' => ['type' => 'concept', 'id' => $m->id, 'name' => $m->name], 'outlet_id' => $outlet?->id, 'kalkulation' => $svc->conceptHk($team, $m, $outlet)] : null,
                 // 1.1a: package_id = Concepter-Paket (kind=paket-Concept) wie pakete.GET

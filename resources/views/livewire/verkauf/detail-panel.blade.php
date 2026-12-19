@@ -48,6 +48,17 @@
                 'kpi' => 'wareneinsatz',
             ],
         ];
+        // Dominique 19.12.2026: Lohn je Portion (Herstellung, Abfüllen, Regenerieren, Anrichten) — gerechnet wie im Konzept
+        $lohnTeilText = ['produktion' => 'Herstellung', 'abfuellen' => 'Abfüllen', 'regenerieren' => 'Regenerieren', 'anrichten' => 'Anrichten', 'service' => 'Service vor Ort'];
+        $kennzahlen[] = [
+            'label' => 'Lohn je Portion',
+            'value' => ($lohn ?? null) !== null ? $geld($lohn['eur_je_portion']) : 'fehlt',
+            'hint' => ($lohn ?? null) !== null ? 'bei ' . $lohn['portionen'] . ' Portionen' : null,
+            'title' => ($lohn ?? null) !== null
+                ? collect($lohn['teile_je_portion'])->map(fn ($v, $k) => ($lohnTeilText[$k] ?? $k) . ' ' . $geld($v))->implode(' · ') . ' — fließt in die Herstellkosten, der VK bleibt'
+                : 'Lohn konnte nicht gerechnet werden',
+            'kpi' => 'lohn-portion',
+        ];
     }
     $nichtZugeordnet = $rezept !== null ? $rezept->ingredients->filter(fn ($z) => $z->gp === null && $z->referencedRecipe === null)->count() : 0;
     $konfTon = ['high' => 'ok', 'medium' => 'warn', 'low' => 'crit', 'unknown' => 'neutral'];

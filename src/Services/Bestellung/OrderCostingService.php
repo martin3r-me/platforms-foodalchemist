@@ -86,25 +86,9 @@ class OrderCostingService
     {
         $pax = max(0, $pax);
         $sheet = $this->planning->produktionsblatt($team, ['concept_id' => $concept->id, 'persons' => max(1, $pax), 'ohne_optionale' => true]);
-        $recipeIds = collect($sheet['rezepte'])->pluck('recipe_id')->map(fn ($id) => (int) $id)->all();
-        $recipes = FoodAlchemistRecipe::whereIn('id', $recipeIds)->get()->keyBy('id');
-        $stationIds = $recipes->pluck('default_station_id')->filter()->unique()->all();
-        $stations = FoodAlchemistProductionStation::whereIn('id', $stationIds)->get()->keyBy('id');
-
         $explodedMek = collect($sheet['gp_bedarf'])->sum(fn (array $gp) => (float) ($gp['ek_eur'] ?? 0));
         $mekComplete = collect($sheet['gp_bedarf'])->every(fn (array $gp) => (bool) ($gp['ek_bekannt'] ?? false));
-        $activeMinutes = 0.0;
-        $serviceMinutes = 0.0;
-        $timeQuantitiesComplete = true;
-        $fek = 0.0;
-        // Spec 83 B3c/B3j: Lohn getrennt — Produktion (Basisrezepte) und je Gerichts-Block (Regenerieren, Anrichten)
-        $fekTeile = ['produktion' => 0.0, 'regenerieren' => 0.0, 'abfuellen' => 0.0, 'anrichten' => 0.0];
-        $direct = 0.0;
-        $stationLoad = [];
         $warnings = $sheet['warnungen'];
-        $recipesWithoutActiveTime = [];
-        $timeBreakdown = [];
-
         // Katalog und Auftrag müssen dieselbe Positionsbasis enthalten. Ganze Ansätze
         // können den realen Bedarf erhöhen, aber niemals unter den bereits je
         // Darreichung ausgewiesenen Katalog-MEK drücken. Der Floor verhindert, dass
@@ -123,109 +107,10 @@ class OrderCostingService
             );
         }
 
-        foreach ($sheet['rezepte'] as $line) {
-            $recipe = $recipes->get((int) $line['recipe_id']);
-            if ($recipe === null) {
-                continue;
-            }
-            $station = $recipe->default_station_id !== null ? $stations->get((int) $recipe->default_station_id) : null;
-            // Kosten folgen dem real produzierten Bedarf. Das Produktionsblatt rundet
-            // Basisrezepte auf ganze Ansätze; der fraktionale Bedarf bleibt dort nur
-            // als Transparenzwert erhalten.
-            $productionBatches = (float) ($line['ansaetze'] ?? $line['benoetigt_ansaetze'] ?? 0);
-            // Spec 83 B3i: am Gericht die bestellten Darreichungen (Planungsblatt-Formen) fürs Anrichten je Form
-            $formen = array_map(fn ($f) => ['darreichung_id' => $f['darreichung_id'] ?? null, 'portionen' => (float) ($f['portionen_roh'] ?? $f['portionen'] ?? 0)],
-                $line['formen'] ?? []);
-            $time = $this->times->calculateForBatches($team, $recipe, $productionBatches, $station, $formen !== [] ? $formen : null);
-            // Zeit ist betriebs-unabhängig (gleiches Rezept = gleiche Minuten); nur die Rate folgt dem Betrieb.
-            $rate = $this->laborRates->rate($team, $station, $outlet);
-            // Am GERICHT ist „kein Posten" der Normalfall, kein Mangel (Entscheid 2026-09-04):
-            // beim Fertigstellen und Anrichten kommen die Posten zusammen und sind wieder ein
-            // Team — der pauschale Team-Satz ist dort die fachlich richtige Bewertung. Die
-            // Warnung des Rate-Service gilt nur für Basisrezepte, die wirklich auf einem
-            // Posten produziert werden.
-            if ($recipe->is_sales_recipe && $station === null) {
-                $rate['warnings'] = [];
-                $rate['source'] = 'team_pass';
-            }
-            $minutes = (float) $time['active_person_minutes'];
-            $service = app(\Platform\FoodAlchemist\Services\Rezept\DarreichungsZeitService::class)->serviceKosten($team, (float) ($time['vor_ort_minutes'] ?? 0), $outlet);
-            $serviceMinutes += $service['minuten'];
-            $timeQuantitiesComplete = $timeQuantitiesComplete && ($time['time_complete'] ?? true);
-            $formen = collect($time['bloecke']['anrichten']['formen'] ?? []);
-            $bewusstGepflegt = $formen->isNotEmpty() && $formen->every(fn ($f) => ($f['einheit'] ?? null) === 'arbeitsschritte' && ($f['vollstaendig'] ?? false));
-            if ($minutes <= 0.0 && $service['minuten'] <= 0.0 && ! $bewusstGepflegt) {
-                $recipesWithoutActiveTime[] = (string) $recipe->name;
-            }
-            $timeBreakdown[] = [
-                'recipe_id' => (int) $recipe->id,
-                'recipe' => (string) $recipe->name,
-                'production_batches' => round($productionBatches, 3),
-                'operations' => (int) $time['operations'],
-                'setup_minutes' => (float) $time['setup_minutes'],
-                'batch_minutes' => (float) $time['batch_minutes'],
-                'variable_minutes' => (float) $time['variable_minutes'],
-                'regenerieren_minutes' => (float) ($time['regenerieren_minutes'] ?? 0),
-                'active_person_minutes' => $minutes + $service['minuten'],
-                'kitchen_person_minutes' => $minutes,
-                'vor_ort_minutes' => (float) ($time['vor_ort_minutes'] ?? 0),
-                'batch_limit' => $time['batch_limit'],
-                'batch_limit_source' => $time['batch_limit_source'],
-                'geraet' => isset($time['geraet']) ? ['variante' => $time['geraet']['variante'], 'ansatz_kg' => $time['geraet']['ansatz_kg'],
-                    'durchgaenge' => $time['geraet']['durchgaenge'], 'hinweise' => $time['geraet']['hinweise']] : null,
-                'minuten_je_art' => $time['minuten_je_art'] ?? null,
-                'bloecke' => $time['bloecke'] ?? null,
-            ];
-            $activeMinutes += $minutes;
-            // Last je Posten: [station_id|0 => [minuten, station, rate]]. Am Gericht (B3g/B3h) verteilt die Zeitrechnung alle drei
-            // Gerichts-Blöcke anteilig nach Komponenten auf die beteiligten Posten — der Sammel-Pass trägt nichts, „nicht zugeteilt" = 0.
-            $lastJePosten = [];
-            if (($time['bloecke'] ?? null) !== null) {
-                $ohnePosten = 0;
-                foreach (['regenerieren', 'abfuellen', 'anrichten'] as $b) {
-                    foreach ($time['bloecke'][$b]['aufteilung'] ?? [] as $teil) {
-                        $sid = $teil['station_id'];
-                        $st = $sid !== null ? ($stations->get($sid) ?? FoodAlchemistProductionStation::find($sid)) : null;
-                        if ($st !== null) {
-                            $stations->put($sid, $st);
-                        }
-                        $r = $st !== null ? $this->laborRates->rate($team, $st, $outlet)
-                            : ['hourly_rate' => $this->settings->stundensatz($team, $outlet), 'source' => 'nicht_zugeteilt', 'warnings' => []];
-                        $fekTeile[$b] += (float) $teil['minuten'] / 60 * $r['hourly_rate'];
-                        $warnings = array_merge($warnings, $r['warnings']);
-                        $ohnePosten = $st === null ? max($ohnePosten, (int) $teil['komponenten']) : $ohnePosten;
-                        $lastJePosten[$sid ?? 0] ??= ['minuten' => 0.0, 'station' => $st, 'rate' => $r];
-                        $lastJePosten[$sid ?? 0]['minuten'] += (float) $teil['minuten'];
-                    }
-                }
-                if (isset($lastJePosten[0])) {
-                    $warnings[] = sprintf('„%s“: %s ohne Posten — nicht zugeteilt, Team-Satz.', $recipe->name,
-                        $ohnePosten > 0 ? $ohnePosten.' Komponente(n)' : 'Gericht');
-                }
-            } else {
-                $lastJePosten[$station?->id ?? 0] = ['minuten' => $minutes, 'station' => $station, 'rate' => $rate];
-                $fekTeile['produktion'] += $minutes / 60 * $rate['hourly_rate'];
-            }
-            $fek += array_sum(array_map(fn ($l) => $l['minuten'] / 60 * $l['rate']['hourly_rate'], $lastJePosten));
-            if ($service['minuten'] > 0) {
-                $fek += $service['lohn_eur'];
-                $fekTeile['service'] = ($fekTeile['service'] ?? 0) + $service['lohn_eur'];
-            }
-            $direct += max(0.0, (float) ($recipe->additional_costs_eur ?? 0)) * max(0.0, $productionBatches);
-            $warnings = array_merge($warnings, $time['warnings'], $rate['warnings']);
-            foreach ($lastJePosten as $key => $l) {
-                if (abs($l['minuten']) < 1e-9) {
-                    continue;
-                }
-                $stationLoad[$key] ??= [
-                    'station_id' => $l['station']?->id,
-                    'station' => $l['station']?->name ?? 'Nicht zugeteilt',
-                    'active_person_minutes' => 0.0,
-                    'labor_source' => $l['rate']['source'],
-                ];
-                $stationLoad[$key]['active_person_minutes'] += $l['minuten'];
-            }
-        }
+        $z = $this->lohnAusBlatt($team, $sheet, $outlet);
+        [$activeMinutes, $serviceMinutes, $timeQuantitiesComplete, $fek, $fekTeile, $direct, $stationLoad, $recipesWithoutActiveTime, $timeBreakdown]
+            = [$z['activeMinutes'], $z['serviceMinutes'], $z['timeQuantitiesComplete'], $z['fek'], $z['fekTeile'], $z['direct'], $z['stationLoad'], $z['recipesWithoutActiveTime'], $z['timeBreakdown']];
+        $warnings = array_merge($warnings, $z['warnings']);
 
         // Arbeitgeberanteile genau einmal auf die aufgelösten Rollen-/Teamsätze anwenden.
         // Ebene 2: Lohnnebenkosten + Gemeinkosten-Schema folgen dem Betrieb (wie im Kalkulations-Cockpit).
@@ -353,6 +238,163 @@ class OrderCostingService
             'requirements' => $sheet['rezepte'],
             'warnings' => array_values(array_unique($warnings)),
             'complete' => $mekComplete && ! $catalogMekMismatch && $timeComplete && $pax > 0,
+        ];
+    }
+
+    /**
+     * Lohn aus einem Produktionsblatt (Basisrezepte + Gerichts-Blöcke Regenerieren/Abfüllen/Anrichten), OHNE Lohnnebenkosten.
+     * Eine Rechnung für Konzept ({@see costConcept}) und einzelnes Gericht ({@see lohnFuerGericht}).
+     *
+     * @return array<string, mixed>
+     */
+    private function lohnAusBlatt(Team $team, array $sheet, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet): array
+    {
+        $recipeIds = collect($sheet['rezepte'])->pluck('recipe_id')->map(fn ($id) => (int) $id)->all();
+        $recipes = FoodAlchemistRecipe::whereIn('id', $recipeIds)->get()->keyBy('id');
+        $stationIds = $recipes->pluck('default_station_id')->filter()->unique()->all();
+        $stations = FoodAlchemistProductionStation::whereIn('id', $stationIds)->get()->keyBy('id');
+
+        $activeMinutes = 0.0;
+        $serviceMinutes = 0.0;
+        $timeQuantitiesComplete = true;
+        $fek = 0.0;
+        // Spec 83 B3c/B3j: Lohn getrennt — Produktion (Basisrezepte) und je Gerichts-Block (Regenerieren, Anrichten)
+        $fekTeile = ['produktion' => 0.0, 'regenerieren' => 0.0, 'abfuellen' => 0.0, 'anrichten' => 0.0];
+        $direct = 0.0;
+        $stationLoad = [];
+        $warnings = [];
+        $recipesWithoutActiveTime = [];
+        $timeBreakdown = [];
+
+        foreach ($sheet['rezepte'] as $line) {
+            $recipe = $recipes->get((int) $line['recipe_id']);
+            if ($recipe === null) {
+                continue;
+            }
+            $station = $recipe->default_station_id !== null ? $stations->get((int) $recipe->default_station_id) : null;
+            // Kosten folgen dem real produzierten Bedarf. Das Produktionsblatt rundet
+            // Basisrezepte auf ganze Ansätze; der fraktionale Bedarf bleibt dort nur
+            // als Transparenzwert erhalten.
+            $productionBatches = (float) ($line['ansaetze'] ?? $line['benoetigt_ansaetze'] ?? 0);
+            // Spec 83 B3i: am Gericht die bestellten Darreichungen (Planungsblatt-Formen) fürs Anrichten je Form
+            $formen = array_map(fn ($f) => ['darreichung_id' => $f['darreichung_id'] ?? null, 'portionen' => (float) ($f['portionen_roh'] ?? $f['portionen'] ?? 0)],
+                $line['formen'] ?? []);
+            $time = $this->times->calculateForBatches($team, $recipe, $productionBatches, $station, $formen !== [] ? $formen : null);
+            // Zeit ist betriebs-unabhängig (gleiches Rezept = gleiche Minuten); nur die Rate folgt dem Betrieb.
+            $rate = $this->laborRates->rate($team, $station, $outlet);
+            // Am GERICHT ist „kein Posten" der Normalfall, kein Mangel (Entscheid 2026-09-04):
+            // beim Fertigstellen und Anrichten kommen die Posten zusammen und sind wieder ein
+            // Team — der pauschale Team-Satz ist dort die fachlich richtige Bewertung. Die
+            // Warnung des Rate-Service gilt nur für Basisrezepte, die wirklich auf einem
+            // Posten produziert werden.
+            if ($recipe->is_sales_recipe && $station === null) {
+                $rate['warnings'] = [];
+                $rate['source'] = 'team_pass';
+            }
+            $minutes = (float) $time['active_person_minutes'];
+            $service = app(\Platform\FoodAlchemist\Services\Rezept\DarreichungsZeitService::class)->serviceKosten($team, (float) ($time['vor_ort_minutes'] ?? 0), $outlet);
+            $serviceMinutes += $service['minuten'];
+            $timeQuantitiesComplete = $timeQuantitiesComplete && ($time['time_complete'] ?? true);
+            $formen = collect($time['bloecke']['anrichten']['formen'] ?? []);
+            $bewusstGepflegt = $formen->isNotEmpty() && $formen->every(fn ($f) => ($f['einheit'] ?? null) === 'arbeitsschritte' && ($f['vollstaendig'] ?? false));
+            if ($minutes <= 0.0 && $service['minuten'] <= 0.0 && ! $bewusstGepflegt) {
+                $recipesWithoutActiveTime[] = (string) $recipe->name;
+            }
+            $timeBreakdown[] = [
+                'recipe_id' => (int) $recipe->id,
+                'recipe' => (string) $recipe->name,
+                'production_batches' => round($productionBatches, 3),
+                'operations' => (int) $time['operations'],
+                'setup_minutes' => (float) $time['setup_minutes'],
+                'batch_minutes' => (float) $time['batch_minutes'],
+                'variable_minutes' => (float) $time['variable_minutes'],
+                'regenerieren_minutes' => (float) ($time['regenerieren_minutes'] ?? 0),
+                'active_person_minutes' => $minutes + $service['minuten'],
+                'kitchen_person_minutes' => $minutes,
+                'vor_ort_minutes' => (float) ($time['vor_ort_minutes'] ?? 0),
+                'batch_limit' => $time['batch_limit'],
+                'batch_limit_source' => $time['batch_limit_source'],
+                'geraet' => isset($time['geraet']) ? ['variante' => $time['geraet']['variante'], 'ansatz_kg' => $time['geraet']['ansatz_kg'],
+                    'durchgaenge' => $time['geraet']['durchgaenge'], 'hinweise' => $time['geraet']['hinweise']] : null,
+                'minuten_je_art' => $time['minuten_je_art'] ?? null,
+                'bloecke' => $time['bloecke'] ?? null,
+            ];
+            $activeMinutes += $minutes;
+            // Last je Posten: [station_id|0 => [minuten, station, rate]]. Am Gericht (B3g/B3h) verteilt die Zeitrechnung alle drei
+            // Gerichts-Blöcke anteilig nach Komponenten auf die beteiligten Posten — der Sammel-Pass trägt nichts, „nicht zugeteilt" = 0.
+            $lastJePosten = [];
+            if (($time['bloecke'] ?? null) !== null) {
+                $ohnePosten = 0;
+                foreach (['regenerieren', 'abfuellen', 'anrichten'] as $b) {
+                    foreach ($time['bloecke'][$b]['aufteilung'] ?? [] as $teil) {
+                        $sid = $teil['station_id'];
+                        $st = $sid !== null ? ($stations->get($sid) ?? FoodAlchemistProductionStation::find($sid)) : null;
+                        if ($st !== null) {
+                            $stations->put($sid, $st);
+                        }
+                        $r = $st !== null ? $this->laborRates->rate($team, $st, $outlet)
+                            : ['hourly_rate' => $this->settings->stundensatz($team, $outlet), 'source' => 'nicht_zugeteilt', 'warnings' => []];
+                        $fekTeile[$b] += (float) $teil['minuten'] / 60 * $r['hourly_rate'];
+                        $warnings = array_merge($warnings, $r['warnings']);
+                        $ohnePosten = $st === null ? max($ohnePosten, (int) $teil['komponenten']) : $ohnePosten;
+                        $lastJePosten[$sid ?? 0] ??= ['minuten' => 0.0, 'station' => $st, 'rate' => $r];
+                        $lastJePosten[$sid ?? 0]['minuten'] += (float) $teil['minuten'];
+                    }
+                }
+                if (isset($lastJePosten[0])) {
+                    $warnings[] = sprintf('„%s“: %s ohne Posten — nicht zugeteilt, Team-Satz.', $recipe->name,
+                        $ohnePosten > 0 ? $ohnePosten.' Komponente(n)' : 'Gericht');
+                }
+            } else {
+                $lastJePosten[$station?->id ?? 0] = ['minuten' => $minutes, 'station' => $station, 'rate' => $rate];
+                $fekTeile['produktion'] += $minutes / 60 * $rate['hourly_rate'];
+            }
+            $fek += array_sum(array_map(fn ($l) => $l['minuten'] / 60 * $l['rate']['hourly_rate'], $lastJePosten));
+            if ($service['minuten'] > 0) {
+                $fek += $service['lohn_eur'];
+                $fekTeile['service'] = ($fekTeile['service'] ?? 0) + $service['lohn_eur'];
+            }
+            $direct += max(0.0, (float) ($recipe->additional_costs_eur ?? 0)) * max(0.0, $productionBatches);
+            $warnings = array_merge($warnings, $time['warnings'], $rate['warnings']);
+            foreach ($lastJePosten as $key => $l) {
+                if (abs($l['minuten']) < 1e-9) {
+                    continue;
+                }
+                $stationLoad[$key] ??= [
+                    'station_id' => $l['station']?->id,
+                    'station' => $l['station']?->name ?? 'Nicht zugeteilt',
+                    'active_person_minutes' => 0.0,
+                    'labor_source' => $l['rate']['source'],
+                ];
+                $stationLoad[$key]['active_person_minutes'] += $l['minuten'];
+            }
+        }
+
+
+        return compact('activeMinutes', 'serviceMinutes', 'timeQuantitiesComplete', 'fek', 'fekTeile', 'direct', 'stationLoad',
+            'recipesWithoutActiveTime', 'timeBreakdown', 'warnings');
+    }
+
+    /**
+     * Lohn eines einzelnen Gerichts je Portion bei einer Bezugsmenge (Dominique 19.12.2026: am Gericht anzeigen und in die
+     * Herstellkosten, VK bleibt). Dieselbe Rechnung wie im Konzept: Basisrezepte mit Gerät/Durchgängen, Abfüllen (z. B.
+     * Schraubgläser), Regenerieren, Anrichten, Service vor Ort; Stundensätze je Posten, Lohnnebenkosten inklusive.
+     *
+     * @return array{portionen:int, eur_je_portion:float, minuten_je_portion:float, teile_je_portion:array<string,float>, warnungen:list<string>}
+     */
+    public function lohnFuerGericht(Team $team, FoodAlchemistRecipe $gericht, int $portionen, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null): array
+    {
+        $portionen = max(1, $portionen);
+        $sheet = $this->planning->produktionsblatt($team, ['recipe_id' => $gericht->id, 'portions' => $portionen, 'ohne_optionale' => true]);
+        $z = $this->lohnAusBlatt($team, $sheet, $outlet);
+        $lnk = 1 + $this->settings->lohnnebenkostenPct($team, $outlet) / 100;
+
+        return [
+            'portionen' => $portionen,
+            'eur_je_portion' => round($z['fek'] * $lnk / $portionen, 4),
+            'minuten_je_portion' => round(($z['activeMinutes'] + $z['serviceMinutes']) / $portionen, 3),
+            'teile_je_portion' => array_map(fn ($v) => round($v * $lnk / $portionen, 4), array_filter($z['fekTeile'], fn ($v) => $v > 0)),
+            'warnungen' => array_values(array_unique(array_merge($sheet['warnungen'] ?? [], $z['warnings']))),
         ];
     }
 }

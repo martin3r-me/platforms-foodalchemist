@@ -359,3 +359,23 @@ it('Abfüllen (Schraubglas) ist ein eigener Lohnblock am Gericht, nicht Anrichte
         ->and($r['bloecke']['anrichten']['minuten'])->toBe(50.0)
         ->and($r['active_person_minutes'])->toBe(75.0);
 });
+
+it('Gericht-Kalkulation: Lohn je Portion bei 100 Portionen fließt in die Herstellkosten, wie im Konzept (Dominique 19.12.2026)', function () {
+    $dar = \Platform\FoodAlchemist\Models\FoodAlchemistRecipeDarreichung::where('recipe_id', $this->gericht->id)->first()
+        ?? app(\Platform\FoodAlchemist\Services\Rezept\DarreichungService::class)->ensureStandard($this->rootTeam, $this->gericht->id);
+    $dar->forceFill(['arbeitszeiten' => [
+        ['use_case' => 'abfuellen', 'basis' => 'portion', 'ort' => 'kueche', 'wert' => 15.0],   // Schraubglas
+    ]])->save();
+    $kalk = app(\Platform\FoodAlchemist\Services\Preis\KalkulationService::class);
+    $hk = $kalk->recipeHk($this->rootTeam, $this->gericht->fresh());
+    $lohn = $hk['lohn'];
+    $direkt = app(\Platform\FoodAlchemist\Services\Bestellung\OrderCostingService::class)->lohnFuerGericht($this->rootTeam, $this->gericht->fresh(), 100);
+    $fekBlock = collect($hk['bloecke'])->firstWhere('type', 'arbeitszeit');
+
+    expect($lohn['portionen'])->toBe(100)
+        ->and($lohn['eur_je_portion'])->toBeGreaterThan(0)
+        ->and($lohn['eur_je_portion'])->toBe($direkt['eur_je_portion'])
+        ->and($lohn['teile_je_portion'])->toHaveKey('abfuellen')
+        ->and($fekBlock['betrag'])->toEqualWithDelta($lohn['eur_je_portion'], 0.0001)
+        ->and($hk['hk2_pro_portion'])->toBeGreaterThan($hk['hk1_pro_portion'] + $lohn['eur_je_portion'] - 0.0001);
+});
