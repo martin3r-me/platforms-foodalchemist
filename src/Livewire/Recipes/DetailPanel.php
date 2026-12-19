@@ -320,6 +320,7 @@ class DetailPanel extends Component
         $ekKg = $k !== null ? $k['ek_per_kg'] : $rezept->ek_per_kg_eur;
         $vollstaendig = $k !== null ? ($k['n_total'] > 0 && $k['n_priced'] >= $k['n_total']) : ($rezept->ek_n_ingredients_total > 0 && $rezept->ek_n_ingredients_priced >= $rezept->ek_n_ingredients_total);
         $ausbeute = $rezept->yield_kg_manual ?? $rezept->yield_kg;
+        $arbeitMin = $this->handyArbeitszeit($team, $rezept, $ausbeute !== null ? (float) $ausbeute : null);
 
         return view('foodalchemist::livewire.handy.rezept-handbuch', [
             'art' => 'rezept',
@@ -329,11 +330,33 @@ class DetailPanel extends Component
             'hoch' => $rezept->is_sales_recipe ? null : $this->hochrechnung($rezept),   // #1003 Hochrechnen (Ansicht)
             'kennzahlen' => [
                 ['label' => 'Ausbeute', 'value' => $ausbeute !== null ? rtrim(rtrim(number_format((float) $ausbeute, 2, ',', '.'), '0'), ',') . ' kg' : 'fehlt', 'fehlt' => $ausbeute === null],
-                ['label' => 'Arbeitszeit', 'value' => $rezept->work_time_min ? $rezept->work_time_min . ' min' : 'fehlt', 'fehlt' => ! $rezept->work_time_min],
+                ['label' => 'Arbeitszeit', 'value' => $arbeitMin !== null ? $arbeitMin . ' min' : 'fehlt', 'fehlt' => $arbeitMin === null],
                 // Auflage 4: eine Teilsumme ist nie ein Preis — „ab …"
                 ['label' => 'EK je kg', 'value' => $ekKg !== null ? ($vollstaendig ? '' : 'ab ') . number_format((float) $ekKg, 2, ',', '.') . ' €' : 'fehlt', 'fehlt' => $ekKg === null],
             ],
         ]);
+    }
+
+    /**
+     * Handy-Kennzahl Arbeitszeit = Lohnzeit für den ganzen Ansatz, so wie Kalkulation und Produktion rechnen
+     * (Schrittzeiten, Gerät, Durchgänge, Gerätezuschlag) — nicht das alte Feld work_time_min (Testbefund 19.12.:
+     * Nussbutter 8 kg zeigte 20 min, gerechnet 49 min). Ohne Ausbeute bleibt das Feld der Rückfall.
+     */
+    private function handyArbeitszeit($team, FoodAlchemistRecipe $rezept, ?float $ausbeuteKg): ?int
+    {
+        if ($team !== null && ! $rezept->is_sales_recipe && $ausbeuteKg !== null && $ausbeuteKg > 0) {
+            try {
+                $c = app(\Platform\FoodAlchemist\Services\Produktion\ProductionTimeService::class)->calculate($team, $rezept, $ausbeuteKg, 'kg');
+                $min = (int) round((float) ($c['active_person_minutes'] ?? 0));
+                if ($min > 0) {
+                    return $min;
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $rezept->work_time_min ? (int) $rezept->work_time_min : null;
     }
 
     /** View-Variablen fürs Pairing: leer, bis pairingLaden() für dieses Rezept gelaufen ist. */
