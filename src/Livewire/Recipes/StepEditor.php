@@ -66,6 +66,9 @@ class StepEditor extends Component
 
     public array $phasen = [];
 
+    /** Spec Geräte/Ansatz §5: Zeiten je Produktionsschritt, step_id → {art, fix, kg}. Persistiert im updated-Hook. */
+    public array $zeiten = [];
+
     /** Schritt, in den der Foto-Pool gerade verlinkt (null = Pool zu). */
     public ?int $aktiverSchritt = null;
 
@@ -167,6 +170,7 @@ class StepEditor extends Component
             return;
         }
         $this->hydrierePuffer();
+        $this->dispatch('schritte-gespeichert', recipeId: (int) $this->recipeId);   // Zeiten im Rezept-Block nachziehen
     }
 
     public function updatedTexte(mixed $value, ?string $key = null): void
@@ -187,6 +191,44 @@ class StepEditor extends Component
             return;
         }
         $this->feldSchreiben((int) $key, 'phase', (string) $value);
+    }
+
+    /** Art eines Schritts setzen (Knöpfe einmal / je Durchgang / passiv; derselbe Knopf noch einmal = keine Zeit). */
+    public function zeitArtSetzen(int $stepId, string $art): void
+    {
+        $alt = $this->zeiten[$stepId]['art'] ?? null;
+        $this->zeitSchreiben($stepId, ['zeit_art' => $alt === $art ? null : $art]);
+    }
+
+    public function updatedZeiten(mixed $value, ?string $key = null): void
+    {
+        if (! $this->sofortSchreibenErlaubt()) {   // Spec 65
+            $this->hydrierePuffer();
+
+            return;
+        }
+        [$id, $feld] = array_pad(explode('.', (string) $key, 2), 2, null);
+        $spalte = ['fix' => 'zeit_fix_min', 'kg' => 'zeit_je_kg_min'][$feld] ?? null;
+        if ($spalte !== null) {
+            $this->zeitSchreiben((int) $id, [$spalte => is_string($value) ? str_replace(',', '.', trim($value)) : $value]);
+        }
+    }
+
+    /** Ein Schreibweg für Hand und MCP: {@see \Platform\FoodAlchemist\Services\Produktion\RezeptZeitenService::setzeSchrittZeiten}. */
+    private function zeitSchreiben(int $stepId, array $felder): void
+    {
+        $r = $this->schreibbaresRezept();
+        if ($r === null || $stepId <= 0 || $this->ebene !== FoodAlchemistRecipeStep::EBENE_PRODUKTION) {
+            return;
+        }
+        $this->fehler = null;
+        try {
+            app(\Platform\FoodAlchemist\Services\Produktion\RezeptZeitenService::class)->setzeSchrittZeiten($r, [['id' => $stepId] + $felder], 'manual');
+        } catch (\InvalidArgumentException $e) {
+            $this->fehler = $e->getMessage();
+        }
+        $this->hydrierePuffer();
+        $this->dispatch('schritte-gespeichert', recipeId: (int) $r->id);
     }
 
     private function feldSchreiben(int $stepId, string $feld, string $wert): void
@@ -349,6 +391,7 @@ class StepEditor extends Component
 
         $this->reset('markdownImport', 'importOffen');
         $this->hydrierePuffer();
+        $this->dispatch('schritte-gespeichert', recipeId: (int) $this->recipeId);   // Zeiten im Rezept-Block nachziehen
     }
 
     // ── KI (GL-07: Vorschlag, nichts auto-persistieren) ──────────────────
@@ -449,6 +492,7 @@ class StepEditor extends Component
         $this->kiBriefing = '';
         $this->briefingOffen = false;
         $this->hydrierePuffer();
+        $this->dispatch('schritte-gespeichert', recipeId: (int) $this->recipeId);   // Zeiten im Rezept-Block nachziehen
     }
 
     public function kiVerwerfen(): void
@@ -616,6 +660,7 @@ class StepEditor extends Component
     {
         $this->texte = [];
         $this->phasen = [];
+        $this->zeiten = [];
         if ($this->recipeId === null) {
             return;
         }
@@ -624,6 +669,8 @@ class StepEditor extends Component
             ->orderBy('position')->orderBy('id')->get() as $s) {
             $this->texte[$s->id] = (string) $s->text;
             $this->phasen[$s->id] = (string) ($s->phase ?? '');
+            $this->zeiten[$s->id] = ['art' => $s->zeit_art, 'fix' => $s->zeit_fix_min !== null ? (float) $s->zeit_fix_min : null,
+                'kg' => $s->zeit_je_kg_min !== null ? (float) $s->zeit_je_kg_min : null, 'quelle' => $s->zeit_quelle];
         }
     }
 
@@ -692,6 +739,8 @@ class StepEditor extends Component
             'endprodukt' => $pool->firstWhere('is_result', true),   // „so soll es fertig aussehen"
             'phasenVorschlaege' => $schritte->pluck('phase')->filter()->unique()->values()->all(),
             'schreibbar' => $r !== null && (int) $r->team_id === (int) (Auth::user()?->currentTeamRelation?->id ?? 0),
+            // Zeiten je Schritt nur in der Produktion eines Basisrezepts (Gerichte haben keinen Geräte-Ansatz).
+            'zeitenAn' => $r !== null && $this->ebene === FoodAlchemistRecipeStep::EBENE_PRODUKTION && ! (bool) $r->is_sales_recipe,
             ...$this->kiBeschriftung($r),
         ]);
     }

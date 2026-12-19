@@ -262,6 +262,7 @@ class RecipeService
             'created_via' => ($in['created_via'] ?? '') ?: null,     // Phase A: mcp | editor | import | generator
         ]);
         $geraete !== null && $recipe->equipment()->sync($geraete);   // Equipment (§4.2.6), nur wenn übergeben
+        app(RezeptGeraeteEingabe::class)->zeitenQuelle($recipe, $in);   // Spec Geräte/Ansatz §5.5
         $this->schritteAusMarkdown($recipe, $in);
         app(RecipeRecomputeService::class)->recomputePipeline($recipe->id);
 
@@ -271,16 +272,10 @@ class RecipeService
     }
 
     /** Edit: recipe_key bleibt STABIL (Referenzen/Slugs); Recompute bei kalkulations-relevanten Feldern. */
-    /** Equipment-Sync aus Editor/MCP (null = nicht übergeben): menschliche Entscheidung (`source` manual); neue Geräte müssen sichtbar sein (CQ 2.1d). */
+    /** Equipment-Sync aus Editor/MCP (null = nicht übergeben) — {@see RezeptGeraeteEingabe}. */
     private function geraete(Team $team, array $in, ?FoodAlchemistRecipe $bisher = null): ?array
     {
-        if (! is_array($in['equipment_ids'] ?? null)) {
-            return null;
-        }
-        $ids = array_values(array_unique(array_filter(array_map('intval', $in['equipment_ids']), fn ($id) => $id > 0)));
-        \Platform\FoodAlchemist\Support\Verweisziel::pruefeIds(\Platform\FoodAlchemist\Models\FoodAlchemistVocabKochequipment::class, $team, array_diff($ids, $bisher?->equipment()->allRelatedIds()->map(fn ($id) => (int) $id)->all() ?? []), 'Gerät');
-
-        return array_fill_keys($ids, ['source' => 'manual']);
+        return app(RezeptGeraeteEingabe::class)->zeilen($team, $in, $bisher);
     }
 
     public function update(Team $team, int $id, array $in): FoodAlchemistRecipe
@@ -341,6 +336,7 @@ class RecipeService
             'last_modified_by' => 'editor',
         ]);
         $geraete !== null && $recipe->equipment()->sync($geraete);   // Equipment (§4.2.6), nur wenn übergeben
+        app(RezeptGeraeteEingabe::class)->zeitenQuelle($recipe, $in);   // Spec Geräte/Ansatz §5.5
         $this->schritteAusMarkdown($recipe, $in);
         if (array_key_exists('yield_kg_manual', $in) && $in['yield_kg_manual'] !== $altManual) {
             app(RecipeRecomputeService::class)->recomputeNachSpeichern($recipe->id); // ek/kg-Nenner (A-3); 2.1b: Eltern per Queue

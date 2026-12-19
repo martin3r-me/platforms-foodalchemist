@@ -39,7 +39,7 @@ class EquipmentStandardService
      */
     public function setzen(bool $trockenlauf): array
     {
-        $zeilen = DB::table('foodalchemist_vocab_kitchen_equipment')->whereNull('deleted_at')->get(['id', 'name', 'is_standard']);
+        $zeilen = DB::table('foodalchemist_vocab_kitchen_equipment')->whereNull('deleted_at')->whereNull('parent_id')->get(['id', 'name', 'is_standard']);   // nur Typen, keine Größen-Varianten
         $soll = collect(self::STANDARD)->mapWithKeys(fn ($n) => [$this->norm($n) => $n]);
 
         $neu = $schon = $zurueck = [];

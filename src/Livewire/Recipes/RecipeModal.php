@@ -44,6 +44,7 @@ class RecipeModal extends Component
     use TauschtRezept;      // Verwaltungs-Reiter: tauschen + löschen (dieselbe Mechanik wie im Panel)
     use WithFileUploads;
     use \Platform\FoodAlchemist\Livewire\Concerns\MitBearbeitungssperre;   // Spec 65
+    use \Platform\FoodAlchemist\Livewire\Concerns\HatRezeptProduktion;   // Spec Geräte/Ansatz §9: Geräte, Zeiten, Lohn an einer Stelle
     use \Platform\FoodAlchemist\Livewire\Concerns\HatRezeptModalWerkzeuge;   // 98 · 2.2c: Bild, KI, Sensorik, Sperr-Haken (wie VkModal)
 
     protected function sperrModalName(): ?string
@@ -81,7 +82,7 @@ class RecipeModal extends Component
         'vorgabe_convenience' => '', 'vorgabe_niveau' => '',   // 29.10.: Leitplanken-Vorgabe am Rezept (selbst oder gekauft)
         'temperature' => '', 'function' => '', 'status' => 'draft',
         'yield_kg_manual' => null, 'yield_pieces' => null, 'description' => '', 'preparation' => '',
-        'notes_manual' => '', 'equipment_ids' => [], 'is_sales_recipe' => false,
+        'notes_manual' => '', 'equipment_ids' => [], 'geraete_pivot' => [], 'standard_geraet' => '', 'is_sales_recipe' => false,
         // Stufe 3 — Auto-Produktionsplaner
         'default_station_id' => null, 'max_vorlauf_tage' => null, 'setup_time_min' => null,
         'variable_work_time_min' => null, 'variable_work_time_basis' => 'kg',
@@ -214,6 +215,7 @@ class RecipeModal extends Component
                     'equipment_ids' => $r->equipment()->pluck('foodalchemist_vocab_kitchen_equipment.id')->map(fn ($i) => (string) $i)->all(),
                     'is_sales_recipe' => (bool) $r->is_sales_recipe,
                 ];
+                $this->produktionLaden($r);
             }
         }
 
@@ -302,6 +304,7 @@ class RecipeModal extends Component
             // und eine Anlage aus diesem Editor ist immer ein Basisrezept.
             unset($in['is_sales_recipe']);
             $warNeu = $this->recipeId === null;
+            $in = $this->produktionEingabe($in, $warNeu);
             if (! $warNeu) {
                 // Spec 27: `preparation` ist im Edit-Modus nur ein SPIEGEL der Schritte.
                 // Der (nicht mehr gerenderte) Form-Wert darf ihn nicht überschreiben —
@@ -753,7 +756,7 @@ class RecipeModal extends Component
                 'name' => $this->form['name'],
                 'equipment_slugs' => [],
                 // F2 (unique je Team): nur das sichtbare Equipment — sonst stünden fremde Mandanten-Kopien im Vokabular
-                'vokabular' => FoodAlchemistVocabKochequipment::visibleToTeam(Auth::user()?->currentTeamRelation)->pluck('slug')->unique()->values()->all(),
+                'vokabular' => FoodAlchemistVocabKochequipment::visibleToTeam(Auth::user()?->currentTeamRelation)->typen()->pluck('slug')->unique()->values()->all(),
                 'zutaten' => $r?->ingredients?->take(30)->map->anzeigeName()->filter()->values()->all() ?? [],
             ]);
         } catch (\RuntimeException $e) {
@@ -764,7 +767,7 @@ class RecipeModal extends Component
         $slugs = array_filter((array) ($vorschlag->werte['equipment_slugs'] ?? []), 'is_string');
         if ($slugs !== []) {
             // je Slug EINE Zeile: die eigene vor der geerbten/globalen (seit F2 kann derselbe Slug je Team existieren)
-            $ids = FoodAlchemistVocabKochequipment::visibleToTeam(Auth::user()?->currentTeamRelation)->whereIn('slug', $slugs)
+            $ids = FoodAlchemistVocabKochequipment::visibleToTeam(Auth::user()?->currentTeamRelation)->typen()->whereIn('slug', $slugs)
                 ->orderByRaw('team_id IS NULL')->orderByDesc('team_id')->get(['id', 'slug'])->unique('slug')
                 ->pluck('id')->map(fn ($i) => (string) $i)->all();
             $this->form['equipment_ids'] = array_values(array_unique([...$this->form['equipment_ids'], ...$ids]));
@@ -1238,8 +1241,9 @@ class RecipeModal extends Component
                 'category' => $r?->category_id !== null ? ($r?->category_source ?? 'import') : 'unbefüllt',
             ],
             'equipmentListe' => ($this->geladeneTabs['preparation'] ?? false)
-                ? FoodAlchemistVocabKochequipment::orderBy('group_name')->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'group_name'])
+                ? FoodAlchemistVocabKochequipment::typen()->orderBy('group_name')->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'group_name', 'kapazitaet_art'])
                 : collect(),
+            'produktion' => ($this->geladeneTabs['preparation'] ?? false) ? $this->produktionSicht() : null,
             'hauptgruppen' => ($this->geladeneTabs['eigenschaften'] ?? false) && $team !== null ? $recipes->mainGroups($team) : collect(),
             'kategorien' => ($this->geladeneTabs['eigenschaften'] ?? false) && $this->form['hauptgruppe_id'] !== null && $team !== null
                 ? FoodAlchemistRecipeCategory::visibleToTeam($team)->where('main_group_id', $this->form['hauptgruppe_id'])->orderBy('sort_order')->get()

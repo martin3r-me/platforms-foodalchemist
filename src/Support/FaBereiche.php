@@ -127,7 +127,7 @@ final class FaBereiche
         // Lager
         ['inventory', 'lager'], ['storage_bins', 'lager'], ['eigenproduktion', 'lager'], ['lagerartikel', 'lager'],
         // Produktion
-        ['production_', 'produktion'], ['produktionsblatt', 'produktion'], ['labels', 'produktion'], ['label_templates', 'produktion'],
+        ['production_', 'produktion'], ['produktionsblatt', 'produktion'], ['produktionszeit', 'produktion'], ['labels', 'produktion'], ['label_templates', 'produktion'],
         ['printers', 'produktion'], ['behaelter_bedarf', 'produktion'],
         // Planung (Leitstelle)
         ['planung', 'planung'], ['planning', 'planung'], ['leitstelle', 'planung'], ['brief_templates', 'planung'], ['phase', 'planung'],

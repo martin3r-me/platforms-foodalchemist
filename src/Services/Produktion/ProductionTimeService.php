@@ -109,9 +109,17 @@ class ProductionTimeService
     ): array {
         $basis = in_array($quantityBasis, ['kg', 'piece', 'portion'], true) ? $quantityBasis : 'kg';
         $isPieces = $basis === 'piece';
+        // Spec Geräte/Ansatz §7: Basisrezepte auf kg-Basis wählen Gerät und Durchgänge aus dem Teamprofil; der Team-Standard
+        // (default_topf_deckel_kg) zählt nicht mehr (E10). Stück-Rezepte und Gerichte bleiben unverändert.
+        $geraet = null;
+        $schritte = null;
+        if (! $recipe->is_sales_recipe && ! $isPieces) {
+            $geraet = app(GeraeteAnsatzService::class)->waehle($team, $recipe, max(0.0, $totalQuantity), $station);
+            $schritte = $recipe->zeiten_quelle !== 'manuell' ? app(RezeptZeitenService::class)->summen($recipe) : null;
+        }
         $recipeCap = $isPieces ? $recipe->batch_max_pieces : $recipe->batch_max_kg;
         $stationCap = $isPieces ? $station?->batch_max_pieces : $station?->batch_max_kg;
-        $teamCap = $isPieces ? $this->settings->defaultTopfDeckelStueck($team) : $this->settings->defaultTopfDeckelKg($team);
+        $teamCap = $isPieces ? $this->settings->defaultTopfDeckelStueck($team) : null;
         $caps = array_values(array_filter([
             ['value' => $recipeCap, 'source' => 'recipe'],
             ['value' => $stationCap, 'source' => 'station'],
@@ -125,6 +133,16 @@ class ProductionTimeService
             // work_time_min zählt dort NICHT (Daten bleiben stehen). Ein Vorgang, keine Topf-Deckel-Rechnung.
             $operations = 1;
             $effective = ['value' => null, 'source' => 'gericht'];
+        } elseif ($geraet !== null) {
+            $effective = ['value' => $geraet['ansatz_kg'], 'source' => match ($geraet['quelle']) {
+                'geraet' => 'geraet', 'deckel' => $geraet['deckel']['quelle'] ?? 'recipe', 'ertrag' => 'ertrag', default => null,
+            }];
+            $operations = $totalQuantity > 0 && $geraet['ansatz_kg'] !== null
+                ? (int) $geraet['durchgaenge']
+                : max(1, (int) ceil((float) ($rawBatches ?? 1) - 1e-9));
+            if ($geraet['ansatz_kg'] !== null && $geraet['deckel'] !== null && $geraet['quelle'] === 'geraet') {
+                $effective['source'] = $geraet['deckel']['quelle'];
+            }
         } elseif ($totalQuantity > 0 && $effective !== null) {
             $operations = max(1, (int) ceil($totalQuantity / (float) $effective['value'] - 1e-9));
         } else {
@@ -146,10 +164,16 @@ class ProductionTimeService
         // Entscheid 2026-09-04: Ruestzeit ist eine Herstellungs-Groesse und gilt nur am
         // Basisrezept. Am Gericht wird sie ignoriert — sonst rechneten Alt-Werte, die die
         // UI nicht mehr zeigt, still weiter in die Personenminuten.
-        $setup = $recipe->is_sales_recipe ? 0.0 : max(0.0, (float) ($recipe->setup_time_min ?? 0));
-        $batch = $recipe->is_sales_recipe ? 0.0 : max(0.0, (float) ($recipe->work_time_min ?? 0)) * $operations;
+        $setup = $recipe->is_sales_recipe ? 0.0 : max(0.0, (float) ($schritte['setup'] ?? $recipe->setup_time_min ?? 0));
+        $jeDurchgang = max(0.0, (float) ($schritte['je_durchgang'] ?? $recipe->work_time_min ?? 0));
+        $zuschlag = (float) ($geraet['zuschlag_je_durchgang_min'] ?? 0);
+        $batch = $recipe->is_sales_recipe ? 0.0 : ($jeDurchgang + $zuschlag) * $operations;
         $variable = $zeitJeMenge['min'] * $variableQuantity;
-        $passive = max(0.0, (float) ($recipe->standzeit_min ?? 0));
+        $standzeit = max(0.0, (float) ($schritte['passiv'] ?? $recipe->standzeit_min ?? 0));
+        // §7: Durchlauf = Lohnzeit + Durchgänge × Standzeit (nacheinander, E6) — nur Basisrezepte auf kg-Basis; sonst wie bisher.
+        $passive = $geraet !== null ? $standzeit * $operations : $standzeit;
+        // Gerät-Hinweise (Gerät fehlt, Behälter fehlt, Dichte fehlt) stehen in `geraet.hinweise` — nicht in den Auftrags-Warnungen,
+        // sonst trüge jeder Auftrag mit nicht angereicherten Rezepten eine Zeile je Rezept (die Lücke meldet REIFE).
 
         // Spec 83 B3c/B3j: am Gericht zwei getrennte Blöcke — Regenerieren und Anrichten (Pass einrichten entfällt).
         $bloecke = null;
@@ -201,8 +225,48 @@ class ProductionTimeService
             'elapsed_minutes' => round($active + $passive, 3),
             'regenerieren_minutes' => round($regen, 3),
             'bloecke' => $bloecke,                                      // nur am Gericht, sonst null
-            'warnings' => $warnings,
+            // Spec Geräte/Ansatz §7: Gerät, Variante, Ansatz, Durchgänge und Minuten je Art (nur Basisrezepte auf kg-Basis)
+            'geraet' => $geraet,
+            'minuten_je_art' => $geraet !== null ? [
+                'einmal' => round($setup + ($schritte !== null ? $schritte['je_kg_einmal'] * $variableQuantity : $variable), 3),
+                'je_durchgang' => round($batch + ($schritte !== null ? $schritte['je_kg_durchgang'] * $variableQuantity : 0.0), 3),
+                'passiv' => round($passive, 3),
+            ] : null,
+            'zeiten_quelle' => $recipe->is_sales_recipe ? null : ($schritte !== null ? 'schritte' : ($recipe->zeiten_quelle === 'manuell' ? 'manuell' : 'felder')),
+            'warnings' => array_values(array_unique($warnings)),
         ];
+    }
+
+    /**
+     * Spec Geräte/Ansatz E11: ein Produktionslauf bündelt mehrere Aufträge desselben Basisrezepts. Gerechnet wird EINMAL
+     * über die Summe (Gerät, Durchgänge, Lohnzeit), dann nach kg-Anteil auf die Aufträge verteilt; der Rundungsrest geht
+     * an den größten Anteil. `sicht` = vor (Vorkalkulation, jeder Auftrag allein gerechnet ergäbe mehr) | nach
+     * (Nachkalkulation des tatsächlichen Laufs). Gerichte rechnen nicht über Läufe.
+     *
+     * @param  array<int|string, float>  $mengenKg  Schlüssel = Auftrag/Ziel, Wert = kg
+     * @return array{gesamt: array<string, mixed>, menge_kg: float, sicht: string, anteile: array<int|string, array{menge_kg: float, anteil: float, lohnzeit_min: float, durchlauf_min: float}>}
+     */
+    public function lauf(Team $team, FoodAlchemistRecipe $recipe, array $mengenKg, ?FoodAlchemistProductionStation $station = null, string $sicht = 'nach'): array
+    {
+        $mengen = array_map(fn ($m) => max(0.0, (float) $m), $mengenKg);
+        $summe = array_sum($mengen);
+        $gesamt = $this->calculate($team, $recipe, $summe, 'kg', $station);
+        $lohn = (float) $gesamt['active_person_minutes'];
+        $durch = (float) $gesamt['elapsed_minutes'];
+
+        $anteile = [];
+        foreach ($mengen as $k => $m) {
+            $q = $summe > 0 ? $m / $summe : (count($mengen) > 0 ? 1 / count($mengen) : 0.0);
+            $anteile[$k] = ['menge_kg' => round($m, 3), 'anteil' => round($q, 6),
+                'lohnzeit_min' => round($lohn * $q, 1), 'durchlauf_min' => round($durch, 1)];
+        }
+        if ($anteile !== []) {
+            $groesster = array_keys($mengen, max($mengen))[0];
+            $rest = round($lohn - array_sum(array_column($anteile, 'lohnzeit_min')), 1);
+            $anteile[$groesster]['lohnzeit_min'] = round($anteile[$groesster]['lohnzeit_min'] + $rest, 1);
+        }
+
+        return ['gesamt' => $gesamt, 'menge_kg' => round($summe, 3), 'sicht' => in_array($sicht, ['vor', 'nach'], true) ? $sicht : 'nach', 'anteile' => $anteile];
     }
 
     /**
@@ -366,6 +430,13 @@ class ProductionTimeService
      */
     public function zeitJeMenge(FoodAlchemistRecipe $recipe, string $fallbackBasis = 'kg'): array
     {
+        // Spec Geräte/Ansatz §5.5: am Basisrezept mit Schrittzeiten gilt die exakte Summe je kg aus den Schritten (außer bei Override).
+        if (! $recipe->is_sales_recipe && $recipe->zeiten_quelle !== 'manuell') {
+            $s = app(RezeptZeitenService::class)->summen($recipe);
+            if ($s !== null) {
+                return ['min' => $s['je_kg'], 'basis' => 'kg', 'quelle' => $s['je_kg'] > 0 ? 'schritte' : null, 'komponenten' => null];
+            }
+        }
         $gepflegt = max(0.0, (float) ($recipe->variable_work_time_min ?? 0));
         if ($gepflegt > 0 || ! $recipe->is_sales_recipe) {
             return ['min' => $gepflegt, 'basis' => $recipe->variable_work_time_basis ?: $fallbackBasis,

@@ -23,7 +23,13 @@ trait RezeptFachfelder
             'notes_manual' => ['type' => 'string', 'description' => 'Notiz zum Rezept'],
             'yield_pieces' => ['type' => 'number', 'description' => 'Ertrag in Stück (ab 0)'],
             'equipment_ids' => ['type' => 'array', 'items' => ['type' => 'integer'],
-                'description' => 'Koch-Geräte (IDs aus dem Geräte-Vokabular). Ersetzt die Liste; [] leert sie.'],
+                'description' => 'Koch-Geräte (IDs aus dem Geräte-Vokabular). Ersetzt die Liste; [] leert sie. Füllgrad/Standard bleiben erhalten.'],
+            'geraete' => ['type' => 'array', 'description' => 'Gerätetypen mit Füllgrad und Standard (statt equipment_ids). Ersetzt die Liste. '
+                .'Nur TYPEN (Topf, iVario, Kippbratpfanne, Kombidämpfer), keine Größen — die Größe wählt die Produktion aus dem Teamprofil. '
+                .'fuellgrad_pct: Suppe/Fond 90, Ragout 80, Püree/dick 60, Anbraten 25 (leer = 80). Höchstens ein ist_standard.',
+                'items' => ['type' => 'object', 'properties' => [
+                    'equipment_id' => ['type' => 'integer'], 'fuellgrad_pct' => ['type' => 'integer'], 'ist_standard' => ['type' => 'boolean'],
+                ], 'required' => ['equipment_id']]],
         ];
     }
 
@@ -49,6 +55,29 @@ trait RezeptFachfelder
                 return ToolResult::error('Unbekannte Geräte-IDs: ' . implode(', ', $fremd) . '.', 'VALIDATION_ERROR');
             }
             $in['equipment_ids'] = $ids;
+        }
+
+        if (array_key_exists('geraete', $in)) {
+            if (! is_array($in['geraete'])) {
+                return ToolResult::error('geraete: Liste von {equipment_id, fuellgrad_pct, ist_standard}.', 'VALIDATION_ERROR');
+            }
+            $ids = [];
+            foreach ($in['geraete'] as $g) {
+                if (! is_array($g) || ! is_numeric($g['equipment_id'] ?? null)) {
+                    return ToolResult::error('geraete: jede Zeile braucht equipment_id.', 'VALIDATION_ERROR');
+                }
+                if (isset($g['fuellgrad_pct']) && (! is_numeric($g['fuellgrad_pct']) || $g['fuellgrad_pct'] < 5 || $g['fuellgrad_pct'] > 100)) {
+                    return ToolResult::error('geraete: fuellgrad_pct 5 bis 100.', 'VALIDATION_ERROR');
+                }
+                $ids[] = (int) $g['equipment_id'];
+            }
+            if (count(array_filter($in['geraete'], fn ($g) => ! empty($g['ist_standard']))) > 1) {
+                return ToolResult::error('geraete: höchstens ein ist_standard.', 'VALIDATION_ERROR');
+            }
+            $sichtbar = FoodAlchemistVocabKochequipment::visibleToTeam($team)->whereIn('id', $ids)->pluck('id')->map(fn ($id) => (int) $id)->all();
+            if (($fremd = array_diff($ids, $sichtbar)) !== []) {
+                return ToolResult::error('Unbekannte Geräte-IDs: ' . implode(', ', $fremd) . '.', 'VALIDATION_ERROR');
+            }
         }
 
         return $in;

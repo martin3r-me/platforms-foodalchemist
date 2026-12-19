@@ -11,14 +11,14 @@ use Platform\FoodAlchemist\Services\TeamSettingsService;
 use Platform\FoodAlchemist\Tests\Support\SeedsTeamHierarchy;
 use Platform\FoodAlchemist\Tests\TestCase;
 
-uses(TestCase::class, SeedsTeamHierarchy::class);
+uses(TestCase::class, SeedsTeamHierarchy::class, \Platform\FoodAlchemist\Tests\Support\GeraeteWelt::class);
 
 /**
  * Zeitvorschau der Darreichung (Entscheid Dominique 19.11.2026): drei Werte statt zwei — Herstellung (Basisrezepte, Rechnung des
  * Planungsblatts), Fertigstellen in der Küche, Service vor Ort — plus „Küche gesamt“; Portionenzahl editierbar, nur Vorschau.
  *
  * Fixture: Gericht mit einer Komponente „Jus: Kalb“ (100 g je Portion, Ansatz 1 kg, Rüsten 10 min, Ansatz 20 min, 2 min/kg,
- * Standzeit 30 min). Topf-Deckel Team 20 kg. Darreichung Teller: 30 s Küche je Portion, 6 s vor Ort je Portion.
+ * Standzeit 30 min). Gerät: Topf 20 l (80 % × 1,0 = 16 kg je Durchgang; Spec Geräte/Ansatz, der Team-Topf-Deckel zählt nicht mehr). Darreichung Teller: 30 s Küche je Portion, 6 s vor Ort je Portion.
  */
 beforeEach(function () {
     $this->seedTeamHierarchy();
@@ -28,7 +28,9 @@ beforeEach(function () {
     $this->jus = $this->makeRecipe($this->rootTeam, 'Jus: Kalb');
     $this->makeIngredient($this->jus, 'Kalbsknochen', $this->makeGp($this->rootTeam, 'Kalbsknochen'), '1000');
     $this->jus->update(['yield_kg' => 1.0, 'setup_time_min' => 10, 'work_time_min' => 20,
-        'variable_work_time_min' => 2, 'variable_work_time_basis' => 'kg', 'standzeit_min' => 30]);
+        'variable_work_time_min' => 2, 'variable_work_time_basis' => 'kg', 'standzeit_min' => 30, 'dichteklasse' => 'fluessig']);
+    $this->hakeVariantenAn($this->rootTeam, ['Topf 20 l']);
+    $this->rezeptGeraete($this->jus, ['Topf' => []]);
 
     $this->gericht = FoodAlchemistRecipe::create([
         'team_id' => $this->rootTeam->id, 'recipe_key' => 'zeitvorschau-gericht', 'name' => 'Kalbsbacke',
@@ -63,14 +65,14 @@ beforeEach(function () {
 });
 
 it('Herstellung = Summe der Basisrezept-Zeiten aus ProductionTimeService für dieselbe Menge', function () {
-    foreach ([100.0 => 50.0, 250.0 => 100.0] as $portionen => $soll) {
+    foreach ([100.0 => [50.0, 30.0], 250.0 => [100.0, 60.0]] as $portionen => [$soll, $passiv]) {
         $h = app(\Platform\FoodAlchemist\Services\Planung\PlanungsblattService::class)->darreichungsHerstellung($this->rootTeam, $this->gericht->fresh(), $this->dar->fresh(), $portionen);
         // Jus-Bedarf: Portionen × 100 g ÷ 1 kg Ansatz → Ansätze; dieselbe Rechnung wie Planungsblatt/Auftrag
         $pts = app(ProductionTimeService::class)->calculateForBatches($this->rootTeam, $this->jus->fresh(), $portionen * 0.1);
         expect($h['herstellung_minuten'])->toBe(round($pts['active_person_minutes'], 1))
             ->and($h['herstellung_minuten'])->toBe($soll)      // 100 P.: 10 + 20 × 1 + 2 × 10 kg = 50 · 250 P.: 10 + 20 × 2 + 2 × 25 = 100
             ->and($h['herstellung_rezepte'])->toBe([['name' => 'Jus: Kalb', 'minuten' => $soll]])
-            ->and($h['passiv_minuten'])->toBe(30.0);           // Standzeit Jus, nicht in den Personenminuten
+            ->and($h['passiv_minuten'])->toBe($passiv);        // Standzeit Jus je Durchgang (nacheinander), nicht in den Personenminuten
     }
 });
 

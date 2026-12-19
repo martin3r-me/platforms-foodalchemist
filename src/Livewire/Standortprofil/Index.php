@@ -22,6 +22,7 @@ use Platform\FoodAlchemist\Support\Profiltraeger;
  */
 class Index extends Component
 {
+    use \Platform\FoodAlchemist\Livewire\Concerns\PflegtProfilAusstattung;   // Zustand + Anzahl je Gerätegröße
     #[Url(as: 'standort', except: 0)]
     public int $standortId = 0;
 
@@ -94,14 +95,6 @@ class Index extends Component
                 'notes' => trim($this->notizen) === '' ? null : trim($this->notizen),
             ]);
             $this->meldung = 'Kennzahlen gespeichert.';
-        });
-    }
-
-    public function equipmentSetzen(int $equipmentId, string $wert): void
-    {
-        $this->aktion(function ($svc, $t, $user) use ($equipmentId, $wert) {
-            $svc->setzeEquipment($t, $user, $equipmentId, in_array($wert, ['vorhanden', 'nicht_vorhanden'], true) ? $wert : null);
-            $this->meldung = 'Gespeichert.';
         });
     }
 

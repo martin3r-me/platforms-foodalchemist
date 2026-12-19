@@ -85,19 +85,33 @@ class TeamProfilService
         $t = $this->traeger($ziel);
         $zeilen = FoodAlchemistTeamProfileEquipment::where($t->schluessel())->get()->keyBy('equipment_id');
 
-        return FoodAlchemistVocabKochequipment::visibleToTeam($t->team)->where('is_inactive', false)
-            ->orderBy('sort_order')->orderBy('name')->get()
-            ->map(function ($e) use ($zeilen) {
-                $zeile = $zeilen->get($e->id);
-                $status = $zeile?->status ?? self::STATUS_UNBEKANNT;
+        // Spec Geräte/Ansatz §9: Typen oben, ihre Größen-Varianten (Topf 50 l, iVario 150 l) direkt darunter, je mit Anzahl.
+        $alle = FoodAlchemistVocabKochequipment::visibleToTeam($t->team)->where('is_inactive', false)
+            ->orderBy('sort_order')->orderBy('name')->get();
+        $varianten = $alle->whereNotNull('parent_id')->groupBy('parent_id');
+        $zeile = function ($e, ?object $typ = null) use ($zeilen) {
+            $z = $zeilen->get($e->id);
+            $status = $z?->status ?? self::STATUS_UNBEKANNT;
 
-                return [
-                    'equipment_id' => $e->id, 'name' => $e->name, 'gruppe' => $e->group_name,
-                    'standard' => (bool) $e->is_standard, 'status' => $status,
-                    'wirksam' => $status === self::STATUS_UNBEKANNT && $e->is_standard ? self::STATUS_VORHANDEN : $status,
-                    'anzahl' => $zeile?->anzahl, 'note' => $zeile?->note,
-                ];
-            });
+            return [
+                'equipment_id' => $e->id, 'name' => $e->name, 'gruppe' => $e->group_name,
+                'standard' => (bool) $e->is_standard, 'status' => $status,
+                'wirksam' => $status === self::STATUS_UNBEKANNT && $e->is_standard && $typ === null ? self::STATUS_VORHANDEN : $status,
+                'anzahl' => $z?->anzahl, 'note' => $z?->note,
+                'typ_id' => $typ?->id, 'ist_variante' => $typ !== null,
+                'kapazitaet' => $typ !== null && $typ->kapazitaet_art !== null
+                    ? \Platform\FoodAlchemist\Services\Produktion\GeraeteKatalogService::kapazitaetText($e, $typ->kapazitaet_art) : null,
+            ];
+        };
+        $out = collect();
+        foreach ($alle->whereNull('parent_id') as $typ) {
+            $out->push($zeile($typ));
+            foreach ($varianten->get($typ->id, collect())->sortBy(fn ($v) => (float) ($v->volumen_l ?? $v->einschuebe ?? 0)) as $v) {
+                $out->push($zeile($v, $typ));
+            }
+        }
+
+        return $out;
     }
 
     /** Wirksamer Zustand je Equipment-ID für den Machbarkeits-Check (mit Standardausstattung). @return array<int, string> */
@@ -151,6 +165,7 @@ class TeamProfilService
 
         if ($status === null || $status === self::STATUS_UNBEKANNT) {
             $vorhanden->get()->each->forceDelete();
+            app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->vergiss();
 
             return;
         }
@@ -161,6 +176,7 @@ class TeamProfilService
         $zeile->fill(['status' => $status, 'anzahl' => $anzahl, 'note' => $note]);
         $zeile->deleted_at = null;
         $zeile->save();
+        app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->vergiss();
     }
 
     /** Fläche anlegen (id null) oder ändern. */

@@ -22,7 +22,9 @@ class TeamProfilPutTool extends WareneingangTool implements ToolContract, ToolMe
         return 'Pflegt das Teamprofil des aktuellen Teams (Recht: Kuratieren). Felder je Aufruf optional: profil {max_pax_parallel, convenience_grad '
             .'(from_scratch|teil_convenience|voll_convenience), notes}; equipment [{equipment_id, status (vorhanden|nicht_vorhanden|null = unbekannt), anzahl?, note?}]; '
             .'flaechen [{id? (ändern), name, max_pax?, saison_von?, saison_bis?}]; loesche_flaechen [id]. Unbekannt = keine Angabe: status null '
-            .'löscht die Angabe. Fehlendes Recht: FORBIDDEN.';
+            .'löscht die Angabe. Größen-Varianten (Topf 50 l, iVario 150 l, Kombidämpfer 20-1/1) setzt man wie Geräte über ihre equipment_id mit '
+            .'anzahl = Zahl der Geräte dieser Größe; daraus wählt die Produktion Gerät und Ansatz. Varianten-IDs liefern team_profile.GET '
+            .'(ist_variante, typ_id) und einstellungs_listen.GET(liste=geraete). Fehlendes Recht: FORBIDDEN.';
     }
 
     public function getSchema(): array
@@ -71,7 +73,7 @@ class TeamProfilPutTool extends WareneingangTool implements ToolContract, ToolMe
     public function getMetadata(): array
     {
         return array_merge($this->metadaten(true, ['teamprofil'], ['Wir haben keinen Kombidämpfer.'], ['foodalchemist.team_profile.GET']), [
-            'tags' => ['foodalchemist', 'teamprofil', 'machbarkeit', 'write'],
+            'tags' => ['foodalchemist', 'teamprofil', 'machbarkeit', 'write', 'geraete', 'ansatz', 'produktion'],
         ]);
     }
 }

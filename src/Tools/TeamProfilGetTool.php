@@ -21,7 +21,8 @@ class TeamProfilGetTool extends WareneingangTool implements ToolContract, ToolMe
     {
         return 'Liest das Teamprofil (was die Küche kann): max. Pax parallel, Convenience-Grad, Flächen (Name, max. Pax, Saison) und die '
             .'Equipment-Ausstattung. Equipment ist dreiwertig: vorhanden | nicht_vorhanden | unbekannt (keine Angabe). `wirksam` zeigt, '
-            .'was der Machbarkeits-Check daraus macht: Standardausstattung zählt ohne Gegenangabe als vorhanden. Ohne team_id das eigene Team; '
+            .'was der Machbarkeits-Check daraus macht: Standardausstattung zählt ohne Gegenangabe als vorhanden. Unter jedem Gerätetyp stehen seine '
+            .'Größen-Varianten (ist_variante, typ_id, kapazitaet, anzahl) — sie bestimmen Ansatz und Durchgänge in der Produktion. Ohne team_id das eigene Team; '
             .'mit team_id ein Unter-Team (nur lesen über die Oberteam-Brille, sonst FORBIDDEN).';
     }
 
@@ -42,7 +43,7 @@ class TeamProfilGetTool extends WareneingangTool implements ToolContract, ToolMe
     public function getMetadata(): array
     {
         return array_merge($this->metadaten(false, ['teamprofil'], ['Welche Geräte hat die Küche von LAGO?'], ['foodalchemist.team_profile.PUT', 'foodalchemist.machbarkeit.CHECK']), [
-            'tags' => ['foodalchemist', 'teamprofil', 'machbarkeit'],
+            'tags' => ['foodalchemist', 'teamprofil', 'machbarkeit', 'geraete', 'ansatz', 'produktion'],
         ]);
     }
 }

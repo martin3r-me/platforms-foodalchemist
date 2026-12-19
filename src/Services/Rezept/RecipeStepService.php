@@ -173,8 +173,10 @@ class RecipeStepService
                     ? FoodAlchemistRecipeStep::where('recipe_id', $recipe->id)->ebene($ebene)->whereKey($id)->first()
                     : null;
 
+                // Spec Geräte/Ansatz §5.4: Zeiten reisen nur mit, wenn die Zeile sie trägt (Ebene produktion); sonst bleiben sie stehen.
+                $zeit = $ebene === FoodAlchemistRecipeStep::EBENE_PRODUKTION ? $this->zeitFelder($row) : [];
                 if ($step !== null) {
-                    $step->update(['position' => $pos, 'phase' => $phase, 'text' => $text]);
+                    $step->update(['position' => $pos, 'phase' => $phase, 'text' => $text] + $zeit);
                 } else {
                     $step = FoodAlchemistRecipeStep::create([
                         'team_id' => $recipe->team_id,
@@ -183,7 +185,7 @@ class RecipeStepService
                         'position' => $pos,
                         'phase' => $phase,
                         'text' => $text,
-                    ]);
+                    ] + $zeit);
                 }
                 $behalten[] = $step->id;
             }
@@ -198,6 +200,39 @@ class RecipeStepService
 
             $this->spiegele($recipe);
         });
+        // Summen der Schrittzeiten ans Rezept (Recompute, §5.5)
+        app(\Platform\FoodAlchemist\Services\Produktion\RezeptZeitenService::class)->aktualisiere($recipe->fresh() ?? $recipe);
+    }
+
+    /**
+     * Zeit-Felder einer Schritt-Zeile (nur übergebene Schlüssel). Ohne `zeit_quelle` gilt eine von Hand gesendete Zeit als manual.
+     *
+     * @return array<string, mixed>
+     */
+    private function zeitFelder(array $row): array
+    {
+        $raus = [];
+        if (array_key_exists('zeit_art', $row)) {
+            $art = $row['zeit_art'] === '' ? null : $row['zeit_art'];
+            if ($art !== null && ! in_array($art, FoodAlchemistRecipeStep::ZEIT_ARTEN, true)) {
+                throw new \InvalidArgumentException('zeit_art: '.implode(' | ', FoodAlchemistRecipeStep::ZEIT_ARTEN).' (oder leer).');
+            }
+            $raus['zeit_art'] = $art;
+        }
+        foreach (['zeit_fix_min', 'zeit_je_kg_min'] as $feld) {
+            if (array_key_exists($feld, $row)) {
+                $v = $row[$feld];
+                if ($v !== null && $v !== '' && (! is_numeric($v) || (float) $v < 0)) {
+                    throw new \InvalidArgumentException("{$feld} muss eine Zahl ≥ 0 sein (oder leer).");
+                }
+                $raus[$feld] = $v === null || $v === '' ? null : (float) $v;
+            }
+        }
+        if ($raus !== []) {
+            $raus['zeit_quelle'] = in_array($row['zeit_quelle'] ?? null, ['ki', 'manual'], true) ? $row['zeit_quelle'] : 'manual';
+        }
+
+        return $raus;
     }
 
     /**
@@ -245,6 +280,7 @@ class RecipeStepService
         }
 
         $this->spiegele($recipe);
+        app(\Platform\FoodAlchemist\Services\Produktion\RezeptZeitenService::class)->aktualisiere($recipe->fresh() ?? $recipe);
     }
 
     /**

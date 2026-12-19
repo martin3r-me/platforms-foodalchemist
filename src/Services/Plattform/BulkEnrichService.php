@@ -392,6 +392,8 @@ class BulkEnrichService
             'zutaten' => $r->ingredients()->whereNull('deleted_at')->with('gp:id,name')->limit(15)->get()
                 ->map->anzeigeName()->filter()->values()->all(),
             'ausbeute_kg' => $r->yield_kg !== null ? round((float) $r->yield_kg, 2) : null,
+            // Spec Geräte/Ansatz §10: am Gerät erkennt die KI, ob ein Garbehälter (Kombidämpfer) gebraucht wird
+            'equipment' => $r->equipment()->pluck('name')->all(),
             'behaelter' => $katalog->map(fn ($b) => [
                 'id' => (int) $b->id,
                 'name' => $b->name,
@@ -789,7 +791,7 @@ class BulkEnrichService
             $id = $behaelter[$zweck] ?? null;
             if ($in['container_vocab_id'] === null && is_numeric($id) && ($b = $katalog->get((int) $id)) !== null) {
                 $eignung = $b->eignung !== null ? (array) json_decode((string) $b->eignung, true) : null;
-                if ($eignung === null || in_array($zweck, $eignung, true)) {
+                if ($eignung === null || in_array($zweck === 'garen' ? 'regenerieren' : $zweck, $eignung, true)) {   // garen = ofenfest
                     $in['container_vocab_id'] = (int) $b->id;                      // Riegel 1–3 bestanden
                     $geaendert = true;
                 }

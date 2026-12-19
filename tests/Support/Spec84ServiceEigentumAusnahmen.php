@@ -28,4 +28,5 @@ return [
     'Services/Einstellungen/BehaelterService.php::anlegen' => 'eigene Katalog-Zeile (team_id = Team); applyVisible()->exists() ist nur Dubletten-Schutz in der eigenen Sicht (98 · 2.3a, vorher Livewire Behaelter::create)',
     'Services/Einstellungen/ConcepterDimensionenService.php::anlegen' => 'eigene Vokabular-Zeile (team_id = Team); applyVisible()->exists() ist nur Dubletten-Schutz in der eigenen Sicht (98 · 2.3a)',
     'Services/GpStamm/VocabularyService.php::createRecipeCategory' => 'eigene Kategorie, die eine sichtbare Hauptgruppe referenziert',
+    'Services/Produktion/GeraeteKatalogService.php::varianteAnlegen' => 'eigene Größen-Variante (team_id = Team), die einen sichtbaren Gerätetyp referenziert; der Typ wird nur gelesen (Spec Geräte/Ansatz §5.1)',
 ];

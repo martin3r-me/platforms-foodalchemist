@@ -28,7 +28,7 @@ class EinstellungsListenService
      */
     public const LISTEN = [
         'equipment' => ['label' => 'Koch-Equipment (Basisrezepte)', 'seite' => 'behaelter', 'tabelle' => 'foodalchemist_vocab_kitchen_equipment', 'name' => 'name', 'gruppe' => 'group_name', 'aktiv' => 'is_inactive',
-            'felder' => 'name*, group_name (Bereich)', 'aendern' => false],
+            'felder' => 'name*, group_name (Bereich) · Größen-Variante: typ_id* + groesse* (Liter bzw. Einschübe GN 1/1), name optional · ändern (nur eigene): kapazitaet_art volumen|einschuebe, zuschlag_je_durchgang_min (Typ), volumen_l / einschuebe (Variante)', 'aendern' => true],
         'behaelter' => ['label' => 'Behälter (GN & Co.)', 'seite' => 'behaelter', 'tabelle' => 'foodalchemist_vocab_containers', 'name' => 'name', 'gruppe' => 'group_name', 'aktiv' => 'is_inactive',
             'felder' => 'name*, group_name, kapazitaet_kg, familie, format_code, laenge_mm, breite_mm, tiefe_mm, volumen_l, nutzfaktor, max_fuellgewicht_kg, ist_traeger, traeger_plaetze, traeger_format, eignung (Liste)', 'aendern' => true],
         'regenerationsgeraete' => ['label' => 'Regenerations-Geräte', 'seite' => 'behaelter', 'tabelle' => 'foodalchemist_vocab_regeneration_devices', 'name' => 'name', 'gruppe' => 'group_name', 'aktiv' => 'is_inactive',
@@ -87,11 +87,19 @@ class EinstellungsListenService
             $q->whereNull('deleted_at');
         }
         $spalten = array_values(array_filter(['id', 'team_id', $m['name'], $m['gruppe'], $m['aktiv'], $liste === 'preisklassen' ? 'code' : null]));
+        if ($liste === 'equipment') {   // Spec Geräte/Ansatz §9: Typen und Größen-Varianten mit Kapazität
+            $spalten = [...$spalten, 'parent_id', 'kapazitaet_art', 'volumen_l', 'einschuebe', 'zuschlag_je_durchgang_min'];
+        }
 
         return $q->orderBy($m['name'])->get($spalten)->map(fn ($z) => array_filter([
             'id' => (int) $z->id,
             'name' => $z->{$m['name']},
             'code' => $liste === 'preisklassen' ? $z->code : null,
+            'typ_id' => $liste === 'equipment' && $z->parent_id !== null ? (int) $z->parent_id : null,
+            'kapazitaet_art' => $liste === 'equipment' ? $z->kapazitaet_art : null,
+            'volumen_l' => $liste === 'equipment' && $z->volumen_l !== null ? (float) $z->volumen_l : null,
+            'einschuebe' => $liste === 'equipment' && $z->einschuebe !== null ? (int) $z->einschuebe : null,
+            'zuschlag_je_durchgang_min' => $liste === 'equipment' && $z->parent_id === null && (float) $z->zuschlag_je_durchgang_min > 0 ? (float) $z->zuschlag_je_durchgang_min : null,
             'gruppe' => $m['gruppe'] !== null ? $z->{$m['gruppe']} : null,
             'aktiv' => $this->istAktiv($m, $z),
             'eigen' => TeamScope::owns($z->team_id, $team),
@@ -104,6 +112,15 @@ class EinstellungsListenService
         $this->meta($liste);
         $text = fn (string $k) => trim((string) ($felder[$k] ?? ''));
 
+        if ($liste === 'equipment' && isset($felder['typ_id'])) {   // Größen-Variante eines Gerätetyps
+            if (! is_numeric($felder['groesse'] ?? null) || (float) $felder['groesse'] <= 0) {
+                throw new \InvalidArgumentException('Größen-Variante: groesse (Liter bzw. Einschübe) ist Pflicht und > 0.');
+            }
+            $v = app(\Platform\FoodAlchemist\Services\Produktion\GeraeteKatalogService::class)
+                ->varianteAnlegen($team, (int) $felder['typ_id'], (float) $felder['groesse'], $text('name') ?: null);
+
+            return ['id' => (int) $v->id, 'name' => $v->name];
+        }
         if (isset(self::BEHAELTER_KEY[$liste])) {
             $name = app(BehaelterService::class)->anlegen($team, self::BEHAELTER_KEY[$liste], $felder);
 
@@ -142,6 +159,33 @@ class EinstellungsListenService
         $alt = (array) $zeile;
 
         switch ($liste) {
+            case 'equipment':
+                if (! TeamScope::owns($zeile->team_id, $team)) {
+                    throw new \InvalidArgumentException('Geräte aus dem Standard-Vokabular pflegt das Plattform-Team; eigene Varianten kannst du ändern.');
+                }
+                $upd = [];
+                if (array_key_exists('kapazitaet_art', $felder)) {
+                    if (! in_array($felder['kapazitaet_art'], [null, 'volumen', 'einschuebe'], true)) {
+                        throw new \InvalidArgumentException('kapazitaet_art: volumen | einschuebe | null.');
+                    }
+                    $upd['kapazitaet_art'] = $felder['kapazitaet_art'];
+                }
+                foreach (['zuschlag_je_durchgang_min' => 600, 'volumen_l' => 5000, 'einschuebe' => 100] as $feld => $max) {
+                    if (array_key_exists($feld, $felder)) {
+                        $w = $felder[$feld];
+                        if ($w !== null && (! is_numeric($w) || (float) $w < 0 || (float) $w > $max)) {
+                            throw new \InvalidArgumentException("{$feld}: Zahl von 0 bis {$max}.");
+                        }
+                        $upd[$feld] = $w === null ? ($feld === 'zuschlag_je_durchgang_min' ? 0 : null) : ($feld === 'einschuebe' ? (int) $w : (float) $w);
+                    }
+                }
+                if ($upd === []) {
+                    throw new \InvalidArgumentException("{$m['label']}: Ändern gibt es dafür nicht für Name und Bereich (neuen Eintrag anlegen, alten deaktivieren). Änderbar sind kapazitaet_art, zuschlag_je_durchgang_min, volumen_l, einschuebe.");
+                }
+                DB::table($m['tabelle'])->where('id', $id)->update($upd + ['updated_at' => now()]);
+                app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->vergiss();
+                $name = (string) $alt['name'];
+                break;
             case 'behaelter':
                 $form = array_map(fn ($v) => is_bool($v) || $v === null ? $v : (string) $v, $alt);
                 $form['eignung'] = json_decode((string) ($alt['eignung'] ?? ''), true) ?: [];

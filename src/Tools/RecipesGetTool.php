@@ -81,6 +81,8 @@ class RecipesGetTool extends FoodAlchemistTool implements ToolContract, ToolMeta
             'work_time_min' => $r->work_time_min,
             'setup_time_min' => $r->setup_time_min,
             'standzeit_min' => $r->standzeit_min,
+            'variable_work_time_min' => $r->variable_work_time_min,
+            'variable_work_time_basis' => $r->variable_work_time_basis,
             'batch_max_kg' => $r->batch_max_kg,
             'batch_max_pieces' => $r->batch_max_pieces,
             'default_station_id' => $r->default_station_id,
@@ -109,9 +111,40 @@ class RecipesGetTool extends FoodAlchemistTool implements ToolContract, ToolMeta
         if ($presentations !== []) {
             $daten['presentations'] = $presentations;
         }
+        $daten += $this->geraeteUndZeiten($team, $r);   // Spec Geräte/Ansatz §10a
         $daten += $this->zutatenOhneGewicht($team, (int) $r->id);   // Entscheid Dominique 23.11.: Pflegehinweis Stückgewicht
 
         return ToolResult::success($daten);
+    }
+
+    /**
+     * Spec Geräte/Ansatz §10a: Gerätetypen mit Füllgrad und Standard, Zeitsummen aus den Schritten, Quelle der Zeitfelder und
+     * der Produktionslohn bei Standardansatz (nur Anzeige, E9). Am Gericht leer.
+     *
+     * @return array<string, mixed>
+     */
+    private function geraeteUndZeiten(\Platform\Core\Models\Team $team, $r): array
+    {
+        if ($r->is_sales_recipe) {
+            return [];
+        }
+        $zeiten = app(\Platform\FoodAlchemist\Services\Produktion\RezeptZeitenService::class);
+        $s = $zeiten->summen($r);
+
+        return [
+            'geraete' => \Illuminate\Support\Facades\DB::table('foodalchemist_recipe_equipment as re')
+                ->join('foodalchemist_vocab_kitchen_equipment as e', 'e.id', '=', 're.equipment_id')
+                ->where('re.recipe_id', $r->id)->orderByDesc('re.ist_standard')->orderBy('e.name')
+                ->get(['e.id', 'e.name', 'e.kapazitaet_art', 're.fuellgrad_pct', 're.ist_standard', 're.source'])
+                ->map(fn ($g) => ['equipment_id' => (int) $g->id, 'name' => $g->name, 'kapazitaet_art' => $g->kapazitaet_art,
+                    'fuellgrad_pct' => $g->fuellgrad_pct !== null ? (int) $g->fuellgrad_pct : null, 'ist_standard' => (bool) $g->ist_standard,
+                    'source' => $g->source])->all(),
+            'zeiten_quelle' => $r->zeiten_quelle,
+            'schritt_summen' => $s !== null ? ['setup_min' => round($s['setup'], 2), 'je_kg_min' => round($s['je_kg'], 3),
+                'je_durchgang_min' => round($s['je_durchgang'], 2), 'passiv_min' => round($s['passiv'], 2), 'schritte_ohne_zeit' => $s['ohne_zeit']] : null,
+            'zeiten_abweichung' => $zeiten->abweichung($r, $s),
+            'standard_lohn' => app(\Platform\FoodAlchemist\Services\Preis\KalkulationService::class)->standardLohn($team, $r),
+        ];
     }
 
     public function getMetadata(): array
@@ -124,7 +157,7 @@ class RecipesGetTool extends FoodAlchemistTool implements ToolContract, ToolMeta
             'requires_auth' => true,
             'requires_team' => true,
             'cost_class' => 'local_db',
-            'tags' => ['foodalchemist', 'recipe', 'rezept', 'detail', 'zutaten', 'allergene'],
+            'tags' => ['foodalchemist', 'recipe', 'rezept', 'detail', 'zutaten', 'allergene', 'geraete', 'arbeitszeit'],
             'examples' => ['Zeig mir Rezept 456 mit Zutaten'],
         ];
     }

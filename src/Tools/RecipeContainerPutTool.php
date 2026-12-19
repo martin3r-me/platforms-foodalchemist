@@ -24,7 +24,10 @@ class RecipeContainerPutTool extends FoodAlchemistTool implements ToolContract, 
 
     public function getDescription(): string
     {
-        return 'Setzt den Behälter für einen Zweck an einem Rezept (abfuellen|regenerieren|ausgabe|transport). '
+        return 'Setzt den Behälter für einen Zweck an einem Rezept (abfuellen|regenerieren|ausgabe|transport|garen). '
+            . 'garen = der ofenfeste GN-Behälter, in dem das Basisrezept im Kombidämpfer gart; er bestimmt die belegten Einschübe und damit '
+            . 'die Durchgänge (fehlt er, rechnet die Produktion mit dem Abfüll-Behälter). abfuellen = Abfüllen in Produktions-GN nach der '
+            . 'Produktion; das Abfüllen in Ausgabe- oder Kundenbehälter gehört zur Darreichung. '
             . 'felder: container_vocab_id (Pflicht), referenz_menge_kg (»so viel passt in GENAU diesen Behälter« — '
             . 'am grössten praktikablen angeben), skalierung (tiefer_fuellbar|hoehe_gebunden|lagenware), '
             . 'max_schichthoehe_mm, stueck_je_behaelter (nur Lagenware), note. '
@@ -38,7 +41,7 @@ class RecipeContainerPutTool extends FoodAlchemistTool implements ToolContract, 
             'properties' => [
                 'recipe_id' => ['type' => 'integer', 'description' => 'Rezept-Id (team-eigen) — Basisrezept ODER Gericht.'],
                 'zweck' => ['type' => 'string', 'enum' => FoodAlchemistVocabContainer::ZWECKE,
-                    'description' => 'abfuellen (nach der Produktion) | regenerieren (Einsatztag) | ausgabe (Pass) | transport (Träger).'],
+                    'description' => 'abfuellen (nach der Produktion, Produktions-GN) | regenerieren (Einsatztag) | ausgabe (Pass) | transport (Träger) | garen (Kombidämpfer).'],
                 'felder' => ['type' => 'object', 'description' => 'container_vocab_id, referenz_menge_kg, skalierung, max_schichthoehe_mm, stueck_je_behaelter, note.'],
             ],
             'required' => ['recipe_id', 'zweck', 'felder'],
@@ -54,7 +57,7 @@ class RecipeContainerPutTool extends FoodAlchemistTool implements ToolContract, 
 
         $zweck = (string) ($arguments['zweck'] ?? '');
         if (! in_array($zweck, FoodAlchemistVocabContainer::ZWECKE, true)) {
-            return ToolResult::error('zweck muss abfuellen|regenerieren|ausgabe|transport sein.', 'VALIDATION_ERROR');
+            return ToolResult::error('zweck muss '.implode('|', FoodAlchemistVocabContainer::ZWECKE).' sein.', 'VALIDATION_ERROR');
         }
         $felder = $arguments['felder'] ?? null;
         if (! is_array($felder) || $felder === []) {
@@ -79,7 +82,7 @@ class RecipeContainerPutTool extends FoodAlchemistTool implements ToolContract, 
     {
         return [
             'category' => 'action',
-            'tags' => ['foodalchemist', 'rezept', 'behaelter', 'write'],
+            'tags' => ['foodalchemist', 'rezept', 'behaelter', 'write', 'geraete', 'ansatz', 'produktion'],
             'read_only' => false, 'idempotent' => true, 'risk_level' => 'write',
             'requires_auth' => true, 'requires_team' => true, 'cost_class' => 'local_db',
             'side_effects' => ['updates'],

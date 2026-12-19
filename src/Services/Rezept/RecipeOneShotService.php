@@ -2,6 +2,7 @@
 
 namespace Platform\FoodAlchemist\Services\Rezept;
 
+use Illuminate\Support\Facades\DB;
 use Platform\Core\Models\Team;
 use Platform\FoodAlchemist\Enums\BulkRunType;
 use Platform\FoodAlchemist\Models\FoodAlchemistCascadeRecipeDependency;
@@ -286,7 +287,10 @@ class RecipeOneShotService
      * @return array<string, array{status: string, fehler?: string}>
      */
     /** Glieder, deren Prompt die Zubereitung (Schritte) liest. */
-    public const LESEN_ZUBEREITUNG = ['equipment', 'posten', 'lagerung', 'eignung', 'sensorik'];
+    public const LESEN_ZUBEREITUNG = ['equipment', 'eigenschaften', 'posten', 'behaelter', 'schritt_zeiten', 'lagerung', 'eignung', 'sensorik'];
+
+    /** Glieder, die das Equipment lesen (warten auf dessen Antwort, sonst fragt der externe Weg doppelt). */
+    public const LESEN_EQUIPMENT = ['eigenschaften', 'posten', 'behaelter', 'schritt_zeiten'];
 
     /** Obergrenzen der Haltbarkeit (Tage), über die ein KI-Vorschlag nicht übernommen wird. */
     public const HALTBARKEIT_MAX_TAGE = ['shelf_life_chilled_days' => 14, 'shelf_life_frozen_days' => 365, 'shelf_life_dry_days' => 730];
@@ -297,12 +301,15 @@ class RecipeOneShotService
         // Schritte VOR Equipment, Posten, Eignung und Sensorik: diese vier lesen die Zubereitung (Portal-Testlauf 18.12.2026, Rezept 136).
         // Kamen sie vorher, fragte der externe Weg sie zweimal — einmal mit der alten Zubereitung und nach dem Schreiben der Schritte
         // mit der neuen (anderer Fingerabdruck, neue Aufträge; rund 20 % mehr Aufträge je Rezept). Die Schritte selbst lesen keins davon.
+        // Spec Geräte/Ansatz §10a (18.12.2026): Schritte → Geräte → Eigenschaften (batch_max_kg nur technisch) → Behälter → Schrittzeiten.
         $glieder = [
             'fertigung' => fn () => $this->fertigungsGlied($recipe),
-            'eigenschaften' => fn () => $this->eigenschaftenGlied($recipe->fresh() ?? $recipe, $refresh),
             'steps' => fn () => $this->stepGlied($recipe->fresh() ?? $recipe),
             'equipment' => fn () => $this->equipmentGlied($team, $recipe->fresh() ?? $recipe),
+            'eigenschaften' => fn () => $this->eigenschaftenGlied($recipe->fresh() ?? $recipe, $refresh),
             'posten' => fn () => $this->postenGlied($team, $recipe->fresh() ?? $recipe),
+            'behaelter' => fn () => $this->behaelterGlied($team, $recipe->fresh() ?? $recipe),
+            'schritt_zeiten' => fn () => $this->schrittZeitenGlied($team, $recipe->fresh() ?? $recipe),
             'lagerung' => fn () => $this->lagerungsGlied($recipe->fresh() ?? $recipe),   // Übergabe A2.6
             // Spec 60: Aromenprofil deterministisch aus den Zutaten (ersetzt KI-Anker + Pairing-Chips).
             'aromaprofil' => fn () => $this->aromaprofilGlied($recipe->fresh() ?? $recipe),
@@ -322,7 +329,7 @@ class RecipeOneShotService
                 continue;
             }
             // Nachtest #1041 (18.12.2026): der Posten liest das Equipment mit — vor dessen Antwort gefragt, kam er danach mit neuem Kontext doppelt.
-            if ($name === 'posten' && ($out['equipment']['status'] ?? null) === 'wartet_auf_ki') {
+            if (in_array($name, self::LESEN_EQUIPMENT, true) && ($out['equipment']['status'] ?? null) === 'wartet_auf_ki') {
                 $out[$name] = ['status' => 'wartet_auf_equipment'];
 
                 continue;
@@ -486,13 +493,19 @@ class RecipeOneShotService
     private function equipmentGlied(Team $team, FoodAlchemistRecipe $recipe): array
     {
         try {
-            $vokabular = FoodAlchemistVocabKochequipment::visibleToTeam($team)
-                ->where('is_inactive', false)->orderBy('sort_order')->pluck('slug')->all();
+            // Spec Geräte/Ansatz §10: nur Gerätetypen (keine Größen-Varianten), dazu Füllgrad je Volumen-Typ und das Standardgerät.
+            // je Slug EINE Zeile: die eigene vor der geerbten/globalen (F2: derselbe Slug kann je Team existieren)
+            $typen = FoodAlchemistVocabKochequipment::visibleToTeam($team)->typen()
+                ->where('is_inactive', false)->orderByRaw('team_id IS NULL')->orderByDesc('team_id')->orderBy('sort_order')
+                ->get(['id', 'slug', 'kapazitaet_art', 'team_id'])->unique('slug')->values();
+            $vokabular = $typen->pluck('slug')->all();
 
             $vorschlag = app(\Platform\FoodAlchemist\Services\Ai\AiGatewayService::class)->propose('recipe.equipment', [
                 'name' => $recipe->name,
                 'equipment_slugs' => $recipe->equipment()->pluck('slug')->all(),
                 'vokabular' => $vokabular,
+                'mit_kapazitaet' => $typen->whereNotNull('kapazitaet_art')->map(fn ($t) => $t->slug.' ('.$t->kapazitaet_art.')')->values()->all(),
+                'dichteklasse' => $recipe->dichteklasse,
                 'preparation' => $recipe->preparation,
                 'zutaten' => $recipe->ingredients()->whereNull('deleted_at')->with(['gp:id,name', 'referencedRecipe:id,name'])->orderBy('position')->limit(30)->get()->map->anzeigeName()->filter()->values()->all(),
             ], [
@@ -501,27 +514,125 @@ class RecipeOneShotService
             ]);
 
             $slugs = array_values(array_filter((array) ($vorschlag->werte['equipment_slugs'] ?? []), 'is_string'));
-            $ids = $slugs === [] ? collect() : FoodAlchemistVocabKochequipment::visibleToTeam($team)
-                ->whereIn('slug', $slugs)->pluck('id');
+            $ids = $slugs === [] ? collect() : $typen->whereIn('slug', $slugs)->pluck('id');
 
-            // ★ MANUAL GEWINNT — dieselbe Invariante wie bei Ankern und Regeneration.
-            // Vorher stand hier ein blankes sync(): es ERSETZT die ganze Liste, also verschwand
-            // ein von Hand gesetztes Geraet beim naechsten Voll-Lauf spurlos und ohne Meldung.
-            // Bei den Anker-Mappings ist genau das seit Spec 50 verboten ("manuelle Mappings
-            // werden nie ersetzt"); beim Equipment fehlte die Grundlage, weil die Tabelle
-            // manuell und KI gar nicht unterscheiden konnte.
-            // allRelatedIds() statt pluck('<tabelle>.id'): der Tabellenname der Relation ist
-            // foodalchemist_vocab_kitchen_equipment, NICHT der Modellname — ein hartkodierter
-            // Qualifier ging hier prompt daneben.
+            // ★ MANUAL GEWINNT: eine von Hand gesetzte Zeile bleibt unberührt (Inv. 3), auch ihr Füllgrad und Standard.
             $manuell = $recipe->equipment()->wherePivot('source', 'manual')->allRelatedIds();
-            $behalten = $manuell->flip()->map(fn () => ['source' => 'manual'])->all();
-            $neu = $ids->diff($manuell)->flip()
-                ->map(fn () => ['source' => 'ki', 'ai_confidence' => $vorschlag->confidence])->all();
+            $bisher = DB::table('foodalchemist_recipe_equipment')->where('recipe_id', $recipe->id)->get()->keyBy('equipment_id');
+            $behalten = $manuell->flip()->map(fn ($x, $id) => ['source' => 'manual',
+                'fuellgrad_pct' => $bisher->get($id)?->fuellgrad_pct, 'ist_standard' => (bool) ($bisher->get($id)?->ist_standard ?? false)])->all();
+            $fuellgrade = is_array($vorschlag->werte['fuellgrad_pct_je_slug'] ?? null) ? $vorschlag->werte['fuellgrad_pct_je_slug'] : [];
+            $standardSlug = is_string($vorschlag->werte['standard_slug'] ?? null) ? $vorschlag->werte['standard_slug'] : null;
+            $hatStandard = collect($behalten)->contains(fn ($p) => $p['ist_standard']);
+            $neu = [];
+            foreach ($ids->diff($manuell) as $id) {
+                $t = $typen->firstWhere('id', $id);
+                $alt = $bisher->get($id);
+                $fg = $fuellgrade[$t->slug] ?? null;
+                $fg = $alt?->fuellgrad_pct ?? ($t->kapazitaet_art === 'volumen' && is_numeric($fg) && $fg >= 10 && $fg <= 100 ? (int) $fg : null);
+                $std = ! $hatStandard && $standardSlug === $t->slug && $t->kapazitaet_art !== null;
+                $hatStandard = $hatStandard || $std;
+                $neu[$id] = ['source' => 'ki', 'ai_confidence' => $vorschlag->confidence, 'fuellgrad_pct' => $fg, 'ist_standard' => $std];
+            }
             $recipe->equipment()->sync($behalten + $neu);
 
             return ['status' => $ids->isEmpty() ? 'leer' : 'aktualisiert',
                 'n_equipment' => count($behalten) + count($neu),
-                'manuell_geschuetzt' => $manuell->count()];
+                'manuell_geschuetzt' => $manuell->count(),
+                'standard' => $hatStandard];
+        } catch (\Platform\FoodAlchemist\Exceptions\KiAuftragAusstehendException) {
+            return ['status' => 'wartet_auf_ki'];
+        } catch (\Throwable $e) {
+            return ['status' => 'fehler', 'fehler' => mb_strimwidth($e->getMessage(), 0, 300)];
+        }
+    }
+
+    /**
+     * Spec Geräte/Ansatz §10: Gart das Rezept im Kombidämpfer und fehlt ein Behälter zum Garen oder Abfüllen, schlägt die
+     * bestehende Behälter-Anreicherung (Schritt `dichteklasse` der Bulk-Schrittfolge, Zweck `garen`) ihn vor. Kein Sonderlauf:
+     * derselbe Schritt, dieselben Riegel (Katalog, Eignung, nur leere Felder).
+     *
+     * @return array{status: string, fehler?: string}
+     */
+    private function behaelterGlied(Team $team, FoodAlchemistRecipe $recipe): array
+    {
+        if ($recipe->is_sales_recipe) {
+            return ['status' => 'nur_basisrezept'];
+        }
+        $kombi = app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->rezeptTypen($recipe)
+            ->contains(fn ($t) => $t->kapazitaet_art === \Platform\FoodAlchemist\Services\Produktion\GeraeteKatalogService::ART_EINSCHUEBE);
+        if (! $kombi) {
+            return ['status' => 'kein_kombi'];
+        }
+        $hat = DB::table('foodalchemist_recipe_containers')->where('recipe_id', $recipe->id)->whereNull('deleted_at')
+            ->whereIn('zweck', ['garen', 'abfuellen'])->whereNotNull('container_vocab_id')->exists();
+        if ($hat) {
+            return ['status' => 'vorhanden'];
+        }
+        try {
+            $runId = $this->bulk->laufAnlegen($team, 1, BulkRunType::Enrich,
+                ['schritte' => ['dichteklasse'], 'quelle' => 'one_shot_behaelter_garen', 'recipe_id' => (int) $recipe->id]);
+            $this->bulk->verarbeiteRezept($team, $runId, $recipe->id, ['dichteklasse']);
+            $n = $this->bulk->alleUebernehmen($team, $runId);
+
+            return ['status' => $n > 0 ? 'aktualisiert' : 'leer', 'run_id' => $runId];
+        } catch (\Platform\FoodAlchemist\Exceptions\KiAuftragAusstehendException) {
+            return ['status' => 'wartet_auf_ki'];
+        } catch (\Throwable $e) {
+            return ['status' => 'fehler', 'fehler' => mb_strimwidth($e->getMessage(), 0, 300)];
+        }
+    }
+
+    /**
+     * Spec Geräte/Ansatz §10 — `recipe.schritt_zeiten`: Zeit-Art, feste Minuten und Minuten je kg an den Produktionsschritten.
+     * Läuft nach Schritten und Equipment, füllt nur Schritte ohne Zeit-Art, `zeit_quelle` = ki; manual bleibt unberührt.
+     * Danach rechnet das Rezept seine Zeitfelder aus den Schritten (§5.5).
+     *
+     * @return array{status: string, gesetzt?: int, fehler?: string}
+     */
+    private function schrittZeitenGlied(Team $team, FoodAlchemistRecipe $recipe): array
+    {
+        if ($recipe->is_sales_recipe) {
+            return ['status' => 'nur_basisrezept'];       // E12: Gerichte später (Spec „Einsatz/Event")
+        }
+        $steps = $recipe->steps()->get(['id', 'position', 'phase', 'text', 'zeit_art', 'zeit_fix_min', 'zeit_je_kg_min', 'zeit_quelle']);
+        if ($steps->isEmpty()) {
+            return ['status' => 'keine_schritte'];
+        }
+        $offen = $steps->filter(fn ($st) => $st->zeit_art === null && $st->zeit_quelle !== 'manual');
+        if ($offen->isEmpty()) {
+            return ['status' => 'gefuellt_geschuetzt'];
+        }
+        try {
+            $std = app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->standard($team, $recipe);
+            $vorschlag = app(\Platform\FoodAlchemist\Services\Ai\AiGatewayService::class)->propose('recipe.schritt_zeiten', [
+                'name' => $recipe->name,
+                'ausbeute_kg' => $recipe->yield_kg_manual ?? $recipe->yield_kg,
+                'standardansatz' => $std !== null ? ['geraet' => $std['variante'], 'kg_je_durchgang' => $std['ansatz_kg']] : null,
+                'geraete' => $recipe->equipment()->pluck('name')->all(),
+                'zutaten' => $recipe->ingredients()->whereNull('deleted_at')->with(['gp:id,name', 'referencedRecipe:id,name'])->orderBy('position')->limit(30)->get()->map->anzeigeName()->filter()->values()->all(),
+                'schritte' => $steps->map(fn ($st) => ['id' => (int) $st->id, 'nr' => (int) $st->position, 'phase' => $st->phase, 'text' => $st->text,
+                    'zeit_art' => $st->zeit_art, 'offen' => $offen->contains('id', $st->id)])->values()->all(),
+            ], [
+                'target_table' => 'foodalchemist_recipe_steps',
+                'target_id' => $recipe->id,
+            ]);
+            $zeilen = [];
+            foreach ((array) ($vorschlag->werte['schritte'] ?? []) as $z) {
+                if (! is_array($z) || ! isset($z['id']) || ! $offen->contains('id', (int) $z['id'])
+                    || ! in_array($z['zeit_art'] ?? null, \Platform\FoodAlchemist\Models\FoodAlchemistRecipeStep::ZEIT_ARTEN, true)) {
+                    continue;
+                }
+                $zeilen[] = ['id' => (int) $z['id'], 'zeit_art' => $z['zeit_art'],
+                    'zeit_fix_min' => is_numeric($z['zeit_fix_min'] ?? null) ? min(600.0, max(0.0, (float) $z['zeit_fix_min'])) : null,
+                    'zeit_je_kg_min' => is_numeric($z['zeit_je_kg_min'] ?? null) ? min(30.0, max(0.0, (float) $z['zeit_je_kg_min'])) : null];
+            }
+            if ($zeilen === []) {
+                return ['status' => 'leer'];
+            }
+            $r = app(\Platform\FoodAlchemist\Services\Produktion\RezeptZeitenService::class)->setzeSchrittZeiten($recipe, $zeilen, 'ki', true);
+
+            return ['status' => $r['gesetzt'] > 0 ? 'aktualisiert' : 'gefuellt_geschuetzt', 'gesetzt' => $r['gesetzt']];
         } catch (\Platform\FoodAlchemist\Exceptions\KiAuftragAusstehendException) {
             return ['status' => 'wartet_auf_ki'];
         } catch (\Throwable $e) {

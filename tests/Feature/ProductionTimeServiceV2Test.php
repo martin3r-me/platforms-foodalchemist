@@ -33,11 +33,12 @@ it('kombiniert Rüst-, Batch- und variable Personenminuten', function () {
         ->and($result['batch_minutes'])->toBe(60.0)
         ->and($result['variable_minutes'])->toBe(50.0)
         ->and($result['active_person_minutes'])->toBe(125.0)
-        ->and($result['passive_minutes'])->toBe(90.0)
-        ->and($result['elapsed_minutes'])->toBe(215.0);
+        // Spec Geräte/Ansatz §7: Standzeit je Durchgang (nacheinander, E6) — 3 × 90
+        ->and($result['passive_minutes'])->toBe(270.0)
+        ->and($result['elapsed_minutes'])->toBe(395.0);
 });
 
-it('verwendet die kleinste physische Grenze aus Rezept, Posten und Team', function () {
+it('verwendet die kleinere physische Grenze aus Rezept und Posten (Team-Standard zählt nicht mehr, E10)', function () {
     app(TeamSettingsService::class)->update($this->rootTeam, ['default_batch_max_kg' => 30]);
     $station = FoodAlchemistProductionStation::create([
         'team_id' => $this->rootTeam->id, 'slug' => 'saucier', 'name' => 'Saucier', 'batch_max_kg' => 8,
