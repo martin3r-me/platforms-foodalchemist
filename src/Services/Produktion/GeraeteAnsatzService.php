@@ -121,6 +121,7 @@ class GeraeteAnsatzService
         return [
             'geraet' => $beste['typ'], 'geraet_id' => $beste['typ_id'], 'variante' => $beste['variante'], 'variante_id' => $beste['variante_id'],
             'kapazitaet_art' => $beste['art'], 'kapazitaet_info' => $beste['info'], 'ansatz_kg' => round($beste['ansatz_kg'], 3),
+            'ansatz_geraet_kg' => round($beste['ansatz_geraet_kg'], 3),   // ohne Topfgrenze (REIFE „Topfgrenze deckelt Gerät“)
             'durchgaenge' => 1, 'zuschlag_je_durchgang_min' => $beste['zuschlag'], 'fuellgrad_pct' => $beste['fuellgrad_pct'],
             'dichte' => $beste['dichte'], 'deckel' => $beste['deckel'], 'quelle' => $global ? 'global' : 'teamprofil',
             'kandidaten' => [], 'hinweise' => array_values(array_unique(array_merge($hinweise, $beste['hinweise'],
@@ -245,6 +246,7 @@ class GeraeteAnsatzService
                 rtrim(rtrim(number_format($dichte, 2, ',', ''), '0'), ','), $herkunft);
         }
 
+        $ansatzGeraet = $ansatz;
         $deckel = $this->deckel($recipe, $station);
         if ($deckel !== null && $deckel['wert'] < $ansatz) {
             $ansatz = $deckel['wert'];
@@ -254,7 +256,7 @@ class GeraeteAnsatzService
         }
 
         return ['typ' => (string) $typ->name, 'typ_id' => (int) $typ->id, 'variante' => (string) $v->name, 'variante_id' => (int) $v->id,
-            'art' => $art, 'groesse' => (float) ($v->volumen_l ?? $v->einschuebe ?? 0), 'ansatz_kg' => $ansatz, 'info' => $info,
+            'art' => $art, 'groesse' => (float) ($v->volumen_l ?? $v->einschuebe ?? 0), 'ansatz_kg' => $ansatz, 'ansatz_geraet_kg' => $ansatzGeraet, 'info' => $info,
             'zuschlag' => (float) ($typ->zuschlag_je_durchgang_min ?? 0), 'fuellgrad_pct' => $fuellgrad, 'dichte' => $dichte,
             'deckel' => $deckel, 'durchgaenge_fest' => $durchgaengeFest, 'hinweise' => $eigene];
     }

@@ -210,7 +210,7 @@ class RecipeReifeAdapter implements ReifeAdapter
 
         // ── 3b. Geräte, Ansatz und Schrittzeiten (Spec Geräte/Ansatz §10a) — nur Basisrezepte auf kg-Basis ─────────
         if (! $istVk && ! $r->istStueckErtrag()) {
-            foreach ($this->geraeteLuecken($r) as [$code, $schwere, $text, $tool, $offen]) {
+            foreach ($this->geraeteLuecken($team, $r) as [$code, $schwere, $text, $tool, $offen]) {
                 if ($offen) {
                     $luecken[] = $this->luecke($code, 'basisrezept', $schwere, $text, $tool);
                 } else {
@@ -301,7 +301,7 @@ class RecipeReifeAdapter implements ReifeAdapter
      *
      * @return list<array{0:string, 1:string, 2:string, 3:?string, 4:bool}>
      */
-    private function geraeteLuecken(FoodAlchemistRecipe $r): array
+    private function geraeteLuecken(Team $team, FoodAlchemistRecipe $r): array
     {
         $db = \Illuminate\Support\Facades\DB::class;
         $typen = $db::table('foodalchemist_recipe_equipment as re')
@@ -324,9 +324,27 @@ class RecipeReifeAdapter implements ReifeAdapter
         $zukauf = \Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::istZukauf($r);   // Zukaufware braucht kein Gerät
         $ohneJeKg = $ohneJeKg && ! $zukauf;   // Zukauf: keine mengenabhängige Zeit nötig (Auspacken, Portionieren in festen Minuten)
 
+        // Plausibilitätstest 19.12.2026 (#2863 Krautsalat): kalte Küche ohne Garschritt braucht kein Gerät mit Kapazität —
+        // dann nur ein Hinweis „bewusst ohne Gerät?“ statt einer wichtigen Lücke.
+        $kalt = self::istKalteKueche($r);
+        $geraetText = $kalt
+            ? 'Kalte Küche ohne Gerät mit Kapazität — bewusst ohne Gerät (Schüssel, GN)? Die Produktion rechnet dann die ganze Menge in einem Ansatz.'
+            : 'Kein Gerätetyp mit Kapazität (Topf, iVario, Kippbratpfanne, Kochkessel, Kombidämpfer) — die Produktion rechnet die ganze Menge in einem Durchgang („Gerät fehlt“).';
+
+        // Plausibilitätstest 19.12.2026 (#2862): eine alte Topfgrenze (batch_max_kg) deckelt den Ansatz des Standardgeräts.
+        $topfgrenze = null;
+        if ($typen->isNotEmpty() && (float) ($r->batch_max_kg ?? 0) > 0) {
+            $std = app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->standard($team, $r);
+            if ($std !== null && ($std['deckel']['quelle'] ?? null) === 'recipe' && ($std['ansatz_geraet_kg'] ?? null) !== null) {
+                $topfgrenze = sprintf('Topfgrenze deckelt Gerät: batch_max_kg %s kg am Rezept, %s schafft %s kg (%s). Ohne Grund zurücksetzen (batch_max_kg = null), sonst rechnet die Produktion unnötig viele Durchgänge.',
+                    self::kg((float) $r->batch_max_kg), $std['variante'], self::kg((float) $std['ansatz_geraet_kg']), $std['kapazitaet_info']);
+            }
+        }
+
         return [
-            ['geraetetyp', 'wichtig', 'Kein Gerätetyp mit Kapazität (Topf, iVario, Kippbratpfanne, Kochkessel, Kombidämpfer) — die Produktion rechnet die ganze Menge in einem Durchgang („Gerät fehlt“).',
+            ['geraetetyp', $kalt ? 'hinweis' : 'wichtig', $geraetText,
                 'foodalchemist.recipes.PUT', $typen->isEmpty() && ! $zukauf],
+            ['topfgrenze_deckelt_geraet', 'wichtig', $topfgrenze ?? 'Topfgrenze deckelt Gerät.', 'foodalchemist.recipes.PUT', $topfgrenze !== null],
             ['standardgeraet', 'hinweis', 'Kein Standardgerät — der Produktionslohn bei Standardansatz nimmt das größte Gerät des Teamprofils.',
                 'foodalchemist.recipes.PUT', $typen->isNotEmpty() && ! $typen->contains(fn ($t) => (bool) $t->ist_standard)],
             ['schrittzeiten', 'wichtig', $zeitText, 'foodalchemist.recipe_steps.PUT', ($nSteps > 0 && $ohneZeit > 0) || $ohneJeKg],
@@ -335,6 +353,35 @@ class RecipeReifeAdapter implements ReifeAdapter
             ['schrittzeiten_abweichung', 'hinweis', 'Schrittzeiten weichen von den Feldern ab (Felder von Hand gesetzt): '.implode('; ', $abweichung).'. Mit zeiten_quelle=schritte zurück auf die Schritte.',
                 'foodalchemist.recipes.PUT', $abweichung !== []],
         ];
+    }
+
+    /**
+     * Kalte Küche: Temperatur „kalt“ (ohne warm/heiß) ODER vollständig erfasste Produktionsschritte, von denen keiner gart. Ohne Schritte und ohne
+     * Temperatur gilt das Rezept nicht als kalt (lieber eine Lücke zu viel als ein still fehlendes Gerät).
+     */
+    public static function istKalteKueche(FoodAlchemistRecipe $r): bool
+    {
+        $temp = mb_strtolower((string) ($r->temperature ?? ''));
+        if (preg_match('/kalt/u', $temp) === 1 && preg_match('/warm|hei(ß|ss)/u', $temp) !== 1) {
+            return true;
+        }
+        $steps = \Illuminate\Support\Facades\DB::table('foodalchemist_recipe_steps')->where('recipe_id', $r->id)
+            ->where('ebene', 'produktion')->whereNull('deleted_at')->get(['text', 'zeit_art']);
+        // Nur vollständig erfasste Schritte (jeder mit Zeit-Art) sagen etwas über das Fehlen eines Garschritts aus.
+        if ($steps->isEmpty() || $steps->contains(fn ($st) => $st->zeit_art === null)) {
+            return false;
+        }
+        $texte = $steps->pluck('text');
+
+        return ! $texte->contains(fn ($t) => preg_match(self::GAR_MUSTER, mb_strtolower((string) $t)) === 1);
+    }
+
+    /** Wortstämme eines Garschritts (Hitze im Spiel). */
+    private const GAR_MUSTER = '/gar(en|t|zeit|stufe)|koch|brat|back|schmor|dämpf|dampf|dünst|frittier|grill|röst|blanchier|sied|pochier|erhitz|karamell|reduzier|einkoch|confit|sous.?vide|kombidämpfer|ivario|kipp|ofen|°c/u';
+
+    private static function kg(float $v): string
+    {
+        return rtrim(rtrim(number_format($v, 1, ',', '.'), '0'), ',');
     }
 
     /** @return array{code: string, ebene: string, schwere: string, was: string, wie: ?array} */
@@ -389,6 +436,7 @@ class RecipeReifeAdapter implements ReifeAdapter
         // Spec Geräte/Ansatz §10a: Gerät, Ansatz und Schrittzeiten (nur Basisrezepte auf kg-Basis)
         $aus[] = $aspekt('geraetetyp', 'wichtig', $br, 'basisrezept');
         $aus[] = $aspekt('standardgeraet', 'hinweis', $br, 'basisrezept');
+        $aus[] = $aspekt('topfgrenze_deckelt_geraet', 'wichtig', $br, 'basisrezept', 'batch_max_kg');
         $aus[] = $aspekt('schrittzeiten', 'wichtig', 'foodalchemist.recipe_steps.PUT', 'basisrezept');
         $aus[] = $aspekt('kombi_behaelter', 'wichtig', 'foodalchemist.recipe_container.PUT', 'basisrezept', 'kombidaempfer');
         $aus[] = $aspekt('schrittzeiten_abweichung', 'hinweis', $br, 'basisrezept', 'zeiten_quelle_manuell');

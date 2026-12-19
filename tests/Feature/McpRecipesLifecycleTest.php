@@ -134,3 +134,15 @@ it('recipes.REPLACE: hängt eigene Verwendungen um, confirm ist Pflicht, geerbte
     expect(($this->run)('foodalchemist.recipes.REPLACE', ['from_id' => $alt->id, 'to_id' => 999999, 'confirm' => true])->errorCode)
         ->toBe('NOT_FOUND');
 });
+
+it('Plausibilitätstest 19.12.2026 (4): recipes.DUPLICATE kopiert die Produktionsschritte (auch ohne Zeiten, mit Zubereitungstext)', function () {
+    $vorlage = ($this->mkRecipe)(['name' => 'Brühe: Rind Vorlage', 'preparation' => "1. Knochen rösten.\n2. Ansetzen.\n3. Ziehen lassen."]);
+    app(\Platform\FoodAlchemist\Services\Rezept\RecipeStepService::class)->ausMarkdown($vorlage, $vorlage->preparation);
+    $n = fn (int $id) => \Platform\FoodAlchemist\Models\FoodAlchemistRecipeStep::ohneTeamSicht('test')->where('recipe_id', $id)->count();
+    expect($n($vorlage->id))->toBe(3);
+
+    foreach ([$this->run, $this->runChild] as $run) {
+        $dup = $run('foodalchemist.recipes.DUPLICATE', ['id' => $vorlage->id, 'name' => 'Brühe: Rind Kopie '.uniqid()]);
+        expect($dup->success)->toBeTrue()->and($n($dup->data['id']))->toBe(3);
+    }
+});
