@@ -289,3 +289,24 @@ it('Testbefund 19.12.2026: REIFE meldet „keine Zeit je kg" ohne Schritte; PREV
     $get = app(ToolRegistry::class)->get('foodalchemist.recipes.GET')->execute(['id' => $this->gulasch->id], new ToolContext($this->user, $this->rootTeam))->data;
     expect($get['dichteklasse'] ?? null)->toBe('fluessig');
 });
+
+it('Testbefund 19.12.2026 (2): Zukaufware ohne Gerät, Deckel und Durchgänge; Duplizieren übernimmt Geräte, Schritte und Dichte', function () {
+    $zukauf = $this->gulasch($this->rootTeam, ['name' => 'Hackbällchen (Zukauf)', 'production_depth' => 'convenience', 'batch_max_kg' => 5.0], false);
+    DB::table('foodalchemist_recipe_equipment')->where('recipe_id', $zukauf->id)->delete();
+    $z = app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->waehle($this->rootTeam, $zukauf->fresh(), 15);
+    expect($z['durchgaenge'])->toBe(1)->and($z['quelle'])->toBe('zukauf')->and($z['hinweise'])->toBe([]);
+    $codes = array_column(app(\Platform\FoodAlchemist\Services\Reife\RecipeReifeAdapter::class)->messe($this->rootTeam, $zukauf->id)['luecken'], 'schwere', 'code');
+    expect($codes)->not->toHaveKey('geraetetyp');
+
+    $kopie = app(RecipeService::class)->duplicate($this->rootTeam, $this->gulasch->id, 'Gulasch Kopie');
+    $geraete = fn (int $id) => DB::table('foodalchemist_recipe_equipment')->where('recipe_id', $id)->orderBy('equipment_id')
+        ->get(['equipment_id', 'fuellgrad_pct', 'ist_standard'])->map(fn ($g) => (array) $g)->all();
+    $schritte = fn (int $id) => \Platform\FoodAlchemist\Models\FoodAlchemistRecipeStep::where('recipe_id', $id)->orderBy('position')
+        ->get(['ebene', 'position', 'text', 'zeit_art', 'zeit_fix_min', 'zeit_je_kg_min'])->toArray();
+    expect($geraete($kopie->id))->toBe($geraete($this->gulasch->id))->not->toBe([])
+        ->and($schritte($kopie->id))->toBe($schritte($this->gulasch->id))
+        ->and($kopie->dichteklasse)->toBe($this->gulasch->fresh()->dichteklasse);
+    $a = $this->pts->calculate($this->rootTeam, $this->gulasch->fresh(), 600, 'kg');
+    $b = $this->pts->calculate($this->rootTeam, $kopie->fresh(), 600, 'kg');
+    expect($b['geraet']['variante'] ?? null)->toBe($a['geraet']['variante'] ?? null);
+});

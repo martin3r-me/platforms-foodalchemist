@@ -396,6 +396,7 @@ class RecipeService
                     'team_id' => $team->id,
                 ]);
             }
+            app(RezeptKopieProduktion::class)->kopiere($team, $original, $kopie);   // Geräte, Schritte, Dichte, Zeiten
             app(RecipeRecomputeService::class)->recomputePipeline($kopie->id);
 
             return $kopie->refresh();

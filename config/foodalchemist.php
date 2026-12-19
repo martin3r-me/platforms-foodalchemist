@@ -2121,6 +2121,7 @@ return [
                 . 'Wenn rezept_typ=basisrezept: schreibe die Produktions-Zubereitung des Basisrezepts. '
                 . 'Buendele zusammengehoerige Kuechenhandlungen sinnvoll; keine Mikro-Schritte fuer Waschen, Schneiden, '
                 . 'Pfanne erhitzen oder einzelne Gewuerzzugaben, wenn sie fachlich zusammengehoeren. '
+                . 'Geraet reinigen ist kein Schritt (das rechnet der Geraetezuschlag am Geraetetyp). '
                 . 'Einfache Rezepte: 3-5 Schritte; komplexe Rezepte: 6-9 Schritte; maximal 9 Schritte. '
                 . $mengenVerbot
                 . 'Keine Fuellsaetze. '
@@ -2275,12 +2276,14 @@ return [
             'task' => 'Ordne JEDEM offenen Produktionsschritt (`schritte`, offen = true) seine Arbeitszeit zu. zeit_art: '
                 . '`einmal` = einmal je Auftrag, waechst mit der Gesamtmenge (Schneiden, Schaelen, Wuerfeln, Abwiegen, Marinieren, '
                 . 'Posten aufbauen) — ueberwiegend zeit_je_kg_min, ggf. ein fester Anteil; `je_durchgang` = faellt in jedem '
-                . 'Geraete-Durchgang an (Anbraten, Abloeschen, Aufgiessen, Abschmecken, Abfuellen in Produktions-GN, Geraet reinigen) — '
+                . 'Geraete-Durchgang an (Anbraten, Abloeschen, Aufgiessen, Abschmecken, Abfuellen in Produktions-GN) — '
                 . 'fester Wert zeit_fix_min, bei Anbraten in Etappen und Abfuellen ein kleiner Anteil je kg; `passiv` = laeuft ohne '
                 . 'Eingriff (Schmoren, Garen, Ziehen lassen, Abkuehlen) — nur zeit_fix_min, kein Lohn. Convenience-Ware (TK, '
                 . 'vorgeschnitten, Zukauf) braucht je kg nahezu 0. Ein Durchgang = ein Ansatz im Standardgeraet (`standardansatz`). '
                 . 'Minuten realistisch fuer eine Grossküche, keine Zeit vortaeuschen (dann Schritt weglassen). Abfuellen meint nur das '
                 . 'Abfuellen in Produktions-GN, nie in Ausgabe- oder Kundenbehaelter. '
+                . 'Geraet reinigen ist KEIN Schritt: das rechnet der Geraetezuschlag je Durchgang am Geraetetyp (z. B. Kippbratpfanne +15, '
+                . 'Topf 0) — einen vorhandenen Reinigungsschritt mit zeit_art `passiv` und 0 Minuten belegen. '
                 . 'Schritte ueber ihre Nummer `nr` ansprechen: werte = {schritte: [{nr, zeit_art, zeit_fix_min, zeit_je_kg_min}]}.',
         ],
         'recipe.ueberarbeiten' => [
