@@ -283,7 +283,9 @@ class GeraeteAnsatzService
     /** Zukauf-Basisrezept (gekaufte Ware, {@see \Platform\FoodAlchemist\Services\Rezept\ZukaufBasisrezeptService}): production_depth „convenience“. */
     public static function istZukauf(FoodAlchemistRecipe $recipe): bool
     {
-        return ! $recipe->is_sales_recipe && $recipe->production_depth === 'convenience';
+        // Bestand 19.12.2026: rund 470 Zukauf-Rezepte tragen nur den Namenszusatz, keine Fertigungstiefe — beides zählt
+        return ! $recipe->is_sales_recipe && ($recipe->production_depth === 'convenience'
+            || str_ends_with(trim((string) $recipe->name), \Platform\FoodAlchemist\Services\Rezept\ZukaufBasisrezeptService::ZUSATZ));
     }
 
     /** Technische Höchstmenge am Rezept und Posten-Limit — der kleinere gilt. @return array{wert:float, quelle:string}|null */
