@@ -413,10 +413,30 @@ class PlanningCascadeService
             'status_vorher' => $vorher,
             'schritte_beendet' => (int) $beendet,
             'ki_auftraege_verworfen' => (int) $verworfen,
-            'entwuerfe' => $steps->where('status', 'done')->whereNotNull('ref_id')->map(fn ($s) => [
-                'step_id' => (int) $s->id, 'ref_type' => $s->ref_type, 'ref_id' => (int) $s->ref_id,
-            ])->values()->all(),
+            // Nur Entwürfe, die es noch gibt (19.12.2026: Läufe 466–470 meldeten schon gelöschte Testrezepte als „bestehen weiter“)
+            'entwuerfe' => $steps->where('status', 'done')->whereNotNull('ref_id')
+                ->filter(fn ($s) => $this->entwurfBesteht((string) $s->ref_type, (int) $s->ref_id))
+                ->map(fn ($s) => [
+                    'step_id' => (int) $s->id, 'ref_type' => $s->ref_type, 'ref_id' => (int) $s->ref_id,
+                ])->values()->all(),
         ];
+    }
+
+    /** Gibt es das Ergebnis eines Schritts noch (nicht gelöscht)? Unbekannte Typen gelten als bestehend. */
+    private function entwurfBesteht(string $refType, int $refId): bool
+    {
+        $tabelle = match ($refType) {
+            'recipe' => 'foodalchemist_recipes',
+            'concept' => 'foodalchemist_concepts',
+            default => null,
+        };
+        if ($tabelle === null || ! \Illuminate\Support\Facades\Schema::hasTable($tabelle)) {
+            return true;
+        }
+
+        return DB::table($tabelle)->where('id', $refId)
+            ->when(\Illuminate\Support\Facades\Schema::hasColumn($tabelle, 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
+            ->exists();
     }
 
     /**
