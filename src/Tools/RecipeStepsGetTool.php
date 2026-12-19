@@ -80,6 +80,7 @@ class RecipeStepsGetTool extends FoodAlchemistTool implements ToolContract, Tool
                 'text' => $s->text,
                 // Spec Geräte/Ansatz: Zeit je Schritt (nur Ebene produktion am Basisrezept)
                 'zeit_art' => $s->zeit_art, 'zeit_fix_min' => $s->zeit_fix_min, 'zeit_je_kg_min' => $s->zeit_je_kg_min, 'zeit_quelle' => $s->zeit_quelle,
+                'belegt_geraet' => $s->zeit_art === \Platform\FoodAlchemist\Models\FoodAlchemistRecipeStep::ZEIT_PASSIV ? $s->belegtGeraet() : null,
                 'photos' => $s->photos->map(fn ($f) => [
                     'id' => $f->id, 'url' => $f->url(), 'caption' => $f->caption,
                     'is_result' => (bool) $f->is_result,

@@ -658,7 +658,8 @@ class RecipeOneShotService
                 }
                 $zeilen[] = ['id' => (int) $step->id, 'zeit_art' => $z['zeit_art'],
                     'zeit_fix_min' => is_numeric($z['zeit_fix_min'] ?? null) ? min(600.0, max(0.0, (float) $z['zeit_fix_min'])) : null,
-                    'zeit_je_kg_min' => is_numeric($z['zeit_je_kg_min'] ?? null) ? min(30.0, max(0.0, (float) $z['zeit_je_kg_min'])) : null];
+                    'zeit_je_kg_min' => is_numeric($z['zeit_je_kg_min'] ?? null) ? min(30.0, max(0.0, (float) $z['zeit_je_kg_min'])) : null]
+                    + (is_bool($z['belegt_geraet'] ?? null) ? ['belegt_geraet' => $z['belegt_geraet']] : []);
             }
             if ($zeilen === []) {
                 return ['status' => 'leer'];

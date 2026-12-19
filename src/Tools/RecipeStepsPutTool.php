@@ -35,7 +35,7 @@ class RecipeStepsPutTool extends FoodAlchemistTool implements ToolContract, Tool
             . 'für den MCP-Pfad locked. '
             . 'ZEITEN (Spec Geräte/Ansatz, nur Basisrezepte, Ebene produktion): je Schritt zeit_art einmal (einmal je Auftrag, wächst mit '
             . 'den kg: Schneiden, Schälen, Abwiegen) | je_durchgang (in jedem Geräte-Durchgang: Anbraten, Ablöschen, Abfüllen in '
-            . 'Produktions-GN) | passiv (Schmoren, Garen, Abkühlen — kein Lohn), dazu zeit_fix_min und zeit_je_kg_min. Gerät reinigen ist KEIN Schritt: das rechnet der Gerätezuschlag je Durchgang am Gerätetyp. Abfüllen meint '
+            . 'Produktions-GN) | passiv (Schmoren, Garen, Abkühlen — kein Lohn), dazu zeit_fix_min und zeit_je_kg_min. Passiv mit belegt_geraet: true = belegt das Gerät (Schmoren im Kipper, zählt im Durchlauf je Durchgang), false = läuft parallel (Kühlen, Ruhen, Durchziehen: einmal je Lauf); ohne Angabe aus dem Text abgeleitet. Gerät reinigen ist KEIN Schritt: das rechnet der Gerätezuschlag je Durchgang am Gerätetyp. Abfüllen meint '
             . 'nur Produktions-GN; das Abfüllen in Ausgabe- oder Kundenbehälter gehört zur Darreichung. Nur Zeiten ändern, ohne die Liste zu '
             . 'ersetzen: `zeiten` [{id, zeit_art, zeit_fix_min, zeit_je_kg_min}] (Teil-Update je Schritt-id, auch bei freigegebenen Rezepten; '
             . 'dry_run=true zeigt nur die neuen Summen). Danach rechnet das Rezept Rüstzeit, Zeit je kg, Zeit je Durchgang und Standzeit '
@@ -61,6 +61,7 @@ class RecipeStepsPutTool extends FoodAlchemistTool implements ToolContract, Tool
                             'zeit_art' => ['type' => 'string', 'enum' => ['einmal', 'je_durchgang', 'passiv'], 'description' => 'nur Ebene produktion'],
                             'zeit_fix_min' => ['type' => 'number', 'description' => 'feste Minuten (je Auftrag bzw. je Durchgang bzw. passive Dauer)'],
                             'zeit_je_kg_min' => ['type' => 'number', 'description' => 'Minuten je kg (nicht bei passiv)'],
+                            'belegt_geraet' => ['type' => 'boolean', 'description' => 'nur passiv: true = belegt das Gerät (zählt je Durchgang), false = läuft parallel (einmal je Lauf), null = aus dem Text'],
                         ],
                         'required' => ['text'],
                     ],
@@ -75,6 +76,7 @@ class RecipeStepsPutTool extends FoodAlchemistTool implements ToolContract, Tool
                     'items' => ['type' => 'object', 'properties' => [
                         'id' => ['type' => 'integer'], 'zeit_art' => ['type' => 'string', 'enum' => ['einmal', 'je_durchgang', 'passiv']],
                         'zeit_fix_min' => ['type' => 'number'], 'zeit_je_kg_min' => ['type' => 'number'],
+                        'belegt_geraet' => ['type' => 'boolean', 'description' => 'nur passiv: true = belegt das Gerät, false = parallel; null = aus dem Text'],
                     ], 'required' => ['id']],
                 ],
                 'dry_run' => ['type' => 'boolean', 'description' => 'Nur mit zeiten: nichts speichern, nur die neuen Summen zeigen'],
@@ -130,7 +132,7 @@ class RecipeStepsPutTool extends FoodAlchemistTool implements ToolContract, Tool
                     'id' => isset($s['id']) ? (int) $s['id'] : null,
                     'phase' => trim((string) ($s['phase'] ?? '')) ?: null,
                     'text' => $text,
-                ] + array_intersect_key($s, array_flip(['zeit_art', 'zeit_fix_min', 'zeit_je_kg_min']));
+                ] + array_intersect_key($s, array_flip(['zeit_art', 'zeit_fix_min', 'zeit_je_kg_min', 'belegt_geraet']));
             }
             if ($rows === []) {
                 return ToolResult::error('Kein Schritt mit Text übergeben.', 'VALIDATION_ERROR');
@@ -157,6 +159,7 @@ class RecipeStepsPutTool extends FoodAlchemistTool implements ToolContract, Tool
             'steps' => $steps->map(fn (FoodAlchemistRecipeStep $s) => [
                 'id' => $s->id, 'position' => (int) $s->position, 'phase' => $s->phase, 'text' => $s->text,
                 'zeit_art' => $s->zeit_art, 'zeit_fix_min' => $s->zeit_fix_min, 'zeit_je_kg_min' => $s->zeit_je_kg_min, 'zeit_quelle' => $s->zeit_quelle,
+                'belegt_geraet' => $s->zeit_art === FoodAlchemistRecipeStep::ZEIT_PASSIV ? $s->belegtGeraet() : null,
             ])->values()->all(),
             'zeiten' => $this->zeitenStand($recipe->fresh()),
             // Der gerenderte Spiegel — das ist, was Produktionsdruck und Suche sehen.

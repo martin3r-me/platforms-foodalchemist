@@ -228,6 +228,9 @@ class RecipeStepService
                 $raus[$feld] = $v === null || $v === '' ? null : (float) $v;
             }
         }
+        if (array_key_exists('belegt_geraet', $row)) {
+            $raus['belegt_geraet'] = $row['belegt_geraet'] === null || $row['belegt_geraet'] === '' ? null : (bool) $row['belegt_geraet'];
+        }
         if ($raus !== []) {
             $raus['zeit_quelle'] = in_array($row['zeit_quelle'] ?? null, ['ki', 'manual'], true) ? $row['zeit_quelle'] : 'manual';
         }

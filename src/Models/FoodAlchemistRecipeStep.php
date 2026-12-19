@@ -38,7 +38,24 @@ class FoodAlchemistRecipeStep extends Model
         'position' => 'integer',
         'zeit_fix_min' => 'float',
         'zeit_je_kg_min' => 'float',
+        'belegt_geraet' => 'boolean',
     ];
+
+    /**
+     * Passive Schritte, die das Gerät NICHT belegen (laufen parallel, einmal je Lauf): Kühlen, Ruhen, Durchziehen, Marinieren …
+     * Alles andere Passive (Schmoren, Garen, Simmern, „ziehen lassen“ im Topf) belegt das Gerät und zählt je Durchgang.
+     */
+    public const MUSTER_PASSIV_FREI = '/k(ü|ue)hl|kalt stell|ruhen|rasten|durchzieh|marinier|quell|gehen lassen|auftau|einfrier|frost|(ü|ue)ber nacht|fest werden|stocken lassen|setzen lassen|abtropf|trockn/u';
+
+    /** Belegt dieser (passive) Schritt das Gerät? Gepflegter Wert, sonst aus dem Text abgeleitet. */
+    public function belegtGeraet(): bool
+    {
+        if ($this->belegt_geraet !== null) {
+            return (bool) $this->belegt_geraet;
+        }
+
+        return preg_match(self::MUSTER_PASSIV_FREI, mb_strtolower((string) $this->text)) !== 1;
+    }
 
     /** Spec Geräte/Ansatz §5.4: wie ein Produktionsschritt mit der Menge wächst. */
     public const ZEIT_EINMAL = 'einmal';
