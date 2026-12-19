@@ -18,12 +18,12 @@ class EinstellungsListenToggleTool extends FoodAlchemistTool implements ToolCont
 
     public function getDescription(): string
     {
-        return 'Setzt einen Eintrag einer Einstellungsliste aktiv (aktiv=true) oder inaktiv (aktiv=false); idempotent, kein Löschen. Inaktive Einträge bleiben an bestehenden Rezepten und Konzepten sichtbar. Geerbte Leistungskategorien werden nur für dieses Team aus- bzw. eingeschaltet.';
+        return 'Setzt einen Eintrag einer Einstellungsliste aktiv (aktiv=true) oder inaktiv (aktiv=false); idempotent, kein Löschen. Inaktive Einträge bleiben an bestehenden Rezepten und Konzepten sichtbar. Geerbte Leistungskategorien werden nur für dieses Team aus- bzw. eingeschaltet. Küchenrollen: steckt die Rolle noch in Schritten, Aufsicht, Posten, Gerätetypen oder Darreichungen, geht Stilllegen nur mit ersatz_rolle_id — alle Verweise gehen auf die Ersatzrolle über (wie GP tauschen).';
     }
 
     public function getSchema(): array
     {
-        return ['type' => 'object', 'properties' => ['liste' => ['type' => 'string', 'description' => 'Schlüssel der Liste, z. B. equipment, behaelter, preisklassen, schreibstile (alle: GET ohne liste).'], 'id' => ['type' => 'integer', 'description' => 'Id des Eintrags (aus GET).'], 'aktiv' => ['type' => 'boolean', 'description' => 'true = aktiv, false = inaktiv.']], 'required' => ['liste', 'id', 'aktiv']];
+        return ['type' => 'object', 'properties' => ['liste' => ['type' => 'string', 'description' => 'Schlüssel der Liste, z. B. equipment, behaelter, preisklassen, schreibstile (alle: GET ohne liste).'], 'id' => ['type' => 'integer', 'description' => 'Id des Eintrags (aus GET).'], 'aktiv' => ['type' => 'boolean', 'description' => 'true = aktiv, false = inaktiv.'], 'ersatz_rolle_id' => ['type' => 'integer', 'description' => 'nur kuechenrollen beim Stilllegen: Rolle, auf die alle Verweise übergehen']], 'required' => ['liste', 'id', 'aktiv']];
     }
 
     public function execute(array $arguments, ToolContext $context): ToolResult
@@ -34,7 +34,8 @@ class EinstellungsListenToggleTool extends FoodAlchemistTool implements ToolCont
         }
         $svc = app(EinstellungsListenService::class);
         try {
-            return ToolResult::success($svc->aktivSetzen($team, (string) ($arguments['liste'] ?? ''), (int) ($arguments['id'] ?? 0), (bool) ($arguments['aktiv'] ?? true)));
+            return ToolResult::success($svc->aktivSetzen($team, (string) ($arguments['liste'] ?? ''), (int) ($arguments['id'] ?? 0), (bool) ($arguments['aktiv'] ?? true),
+                isset($arguments['ersatz_rolle_id']) ? (int) $arguments['ersatz_rolle_id'] : null));
         } catch (\Platform\FoodAlchemist\Exceptions\GeerbtNurLesenException $e) {
             return ToolResult::error($e->getMessage(), 'ACCESS_DENIED');
         } catch (\Platform\FoodAlchemist\Exceptions\NichtGefundenException|\Illuminate\Database\Eloquent\ModelNotFoundException $e) {

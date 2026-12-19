@@ -28,7 +28,7 @@ class EinstellungsListenService
      */
     public const LISTEN = [
         'equipment' => ['label' => 'Koch-Equipment (Basisrezepte)', 'seite' => 'behaelter', 'tabelle' => 'foodalchemist_vocab_kitchen_equipment', 'name' => 'name', 'gruppe' => 'group_name', 'aktiv' => 'is_inactive',
-            'felder' => 'name*, group_name (Bereich) · Größen-Variante: typ_id* + groesse* (Liter bzw. Einschübe GN 1/1), name optional · ändern (nur eigene): kapazitaet_art volumen|einschuebe, zuschlag_je_durchgang_min (Typ), volumen_l / einschuebe (Variante)', 'aendern' => true],
+            'felder' => 'name*, group_name (Bereich) · Größen-Variante: typ_id* + groesse* (Liter bzw. Einschübe GN 1/1), name optional · ändern (nur eigene): kapazitaet_art volumen|einschuebe, zuschlag_je_durchgang_min + zuschlag_rolle_id (Typ: wer den Zuschlag macht, z. B. Reinigen durch die Küchenhilfe), volumen_l / einschuebe (Variante)', 'aendern' => true],
         'behaelter' => ['label' => 'Behälter (GN & Co.)', 'seite' => 'behaelter', 'tabelle' => 'foodalchemist_vocab_containers', 'name' => 'name', 'gruppe' => 'group_name', 'aktiv' => 'is_inactive',
             'felder' => 'name*, group_name, kapazitaet_kg, familie, format_code, laenge_mm, breite_mm, tiefe_mm, volumen_l, nutzfaktor, max_fuellgewicht_kg, ist_traeger, traeger_plaetze, traeger_format, eignung (Liste)', 'aendern' => true],
         'regenerationsgeraete' => ['label' => 'Regenerations-Geräte', 'seite' => 'behaelter', 'tabelle' => 'foodalchemist_vocab_regeneration_devices', 'name' => 'name', 'gruppe' => 'group_name', 'aktiv' => 'is_inactive',
@@ -42,7 +42,7 @@ class EinstellungsListenService
         'schreibstile' => ['label' => 'Schreibstile', 'seite' => 'schreibstile', 'tabelle' => 'foodalchemist_writing_styles', 'name' => 'name', 'gruppe' => null, 'aktiv' => 'is_inactive',
             'felder' => 'name*, sprach_duktus*, beispiele_md, description, sort_order (nur ändern)', 'aendern' => true],
         'kuechenrollen' => ['label' => 'Küchenrollen & Stundensätze', 'seite' => 'rollen', 'tabelle' => 'foodalchemist_kitchen_roles', 'name' => 'name', 'gruppe' => null, 'aktiv' => 'is_inactive',
-            'felder' => 'name*, satz (€/Std, leer = Team-Satz)', 'aendern' => true],
+            'felder' => 'name*, satz (€/Std ohne Lohnnebenkosten, leer = Team-Satz)', 'aendern' => true],
         'wissenskategorien' => ['label' => 'Wissens-Kategorien', 'seite' => 'wissenskategorien', 'tabelle' => 'foodalchemist_knowledge_categories', 'name' => 'label', 'gruppe' => null, 'aktiv' => 'active',
             'felder' => 'label*, description, sort_order (nur ändern)', 'aendern' => true],
         'einsatzmomente' => ['label' => 'Konzept-Merkmal Einsatzmomente', 'seite' => 'concepter-dimensionen', 'tabelle' => 'foodalchemist_service_moments', 'name' => 'name', 'gruppe' => null, 'aktiv' => 'is_inactive',
@@ -86,9 +86,10 @@ class EinstellungsListenService
         if (Schema::hasColumn($m['tabelle'], 'deleted_at')) {
             $q->whereNull('deleted_at');
         }
-        $spalten = array_values(array_filter(['id', 'team_id', $m['name'], $m['gruppe'], $m['aktiv'], $liste === 'preisklassen' ? 'code' : null]));
+        $spalten = array_values(array_filter(['id', 'team_id', $m['name'], $m['gruppe'], $m['aktiv'], $liste === 'preisklassen' ? 'code' : null,
+            $liste === 'kuechenrollen' ? 'stundensatz_eur' : null]));
         if ($liste === 'equipment') {   // Spec Geräte/Ansatz §9: Typen und Größen-Varianten mit Kapazität
-            $spalten = [...$spalten, 'parent_id', 'kapazitaet_art', 'volumen_l', 'einschuebe', 'zuschlag_je_durchgang_min'];
+            $spalten = [...$spalten, 'parent_id', 'kapazitaet_art', 'volumen_l', 'einschuebe', 'zuschlag_je_durchgang_min', 'zuschlag_rolle_id'];
         }
 
         return $q->orderBy($m['name'])->get($spalten)->map(fn ($z) => array_filter([
@@ -100,6 +101,9 @@ class EinstellungsListenService
             'volumen_l' => $liste === 'equipment' && $z->volumen_l !== null ? (float) $z->volumen_l : null,
             'einschuebe' => $liste === 'equipment' && $z->einschuebe !== null ? (int) $z->einschuebe : null,
             'zuschlag_je_durchgang_min' => $liste === 'equipment' && $z->parent_id === null && (float) $z->zuschlag_je_durchgang_min > 0 ? (float) $z->zuschlag_je_durchgang_min : null,
+            'zuschlag_rolle_id' => $liste === 'equipment' && $z->zuschlag_rolle_id !== null ? (int) $z->zuschlag_rolle_id : null,
+            // Lohn nach Küchenrolle: Satz ohne Lohnnebenkosten; leer = Team-Satz (dann fehlt das Feld)
+            'satz' => $liste === 'kuechenrollen' && $z->stundensatz_eur !== null ? (float) $z->stundensatz_eur : null,
             'gruppe' => $m['gruppe'] !== null ? $z->{$m['gruppe']} : null,
             'aktiv' => $this->istAktiv($m, $z),
             'eigen' => TeamScope::owns($z->team_id, $team),
@@ -179,8 +183,15 @@ class EinstellungsListenService
                         $upd[$feld] = $w === null ? ($feld === 'zuschlag_je_durchgang_min' ? 0 : null) : ($feld === 'einschuebe' ? (int) $w : (float) $w);
                     }
                 }
+                if (array_key_exists('zuschlag_rolle_id', $felder)) {
+                    $rid = $felder['zuschlag_rolle_id'];
+                    if ($rid !== null && $rid !== '' && ! \Platform\FoodAlchemist\Models\FoodAlchemistKitchenRole::visibleToTeam($team)->where('is_inactive', false)->whereKey((int) $rid)->exists()) {
+                        throw new \InvalidArgumentException("zuschlag_rolle_id: Küchenrolle {$rid} nicht sichtbar (liste=kuechenrollen).");
+                    }
+                    $upd['zuschlag_rolle_id'] = $rid === null || $rid === '' ? null : (int) $rid;
+                }
                 if ($upd === []) {
-                    throw new \InvalidArgumentException("{$m['label']}: Ändern gibt es dafür nicht für Name und Bereich (neuen Eintrag anlegen, alten deaktivieren). Änderbar sind kapazitaet_art, zuschlag_je_durchgang_min, volumen_l, einschuebe.");
+                    throw new \InvalidArgumentException("{$m['label']}: Ändern gibt es dafür nicht für Name und Bereich (neuen Eintrag anlegen, alten deaktivieren). Änderbar sind kapazitaet_art, zuschlag_je_durchgang_min, zuschlag_rolle_id, volumen_l, einschuebe.");
                 }
                 DB::table($m['tabelle'])->where('id', $id)->update($upd + ['updated_at' => now()]);
                 app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->vergiss();
@@ -223,7 +234,7 @@ class EinstellungsListenService
     }
 
     /** Aktiv setzen (idempotent): schaltet nur um, wenn der Stand abweicht. @return array{id: int, aktiv: bool, geaendert: bool} */
-    public function aktivSetzen(Team $team, string $liste, int $id, bool $aktiv): array
+    public function aktivSetzen(Team $team, string $liste, int $id, bool $aktiv, ?int $ersatzRolleId = null): array
     {
         $m = $this->meta($liste);
         if ($liste === 'leistungskategorien') {
@@ -247,7 +258,7 @@ class EinstellungsListenService
             match ($liste) {
                 'preisklassen' => app(AufschlagsklassenService::class)->aktivUmschalten($team, $id),
                 'schreibstile' => app(SchreibstileService::class)->aktivUmschalten($team, $id),
-                'kuechenrollen' => app(KuechenRollenService::class)->aktivUmschalten($team, $id),
+                'kuechenrollen' => app(KuechenRollenService::class)->aktivUmschalten($team, $id, $ersatzRolleId),
                 'wissenskategorien' => app(WissenskategorienService::class)->aktivUmschalten($team, $id),
             };
         }

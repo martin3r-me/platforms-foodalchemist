@@ -191,6 +191,7 @@ class RezeptZeitenService
                 if (array_key_exists('belegt_geraet', $z)) {
                     $update['belegt_geraet'] = $z['belegt_geraet'] === null || $z['belegt_geraet'] === '' ? null : (bool) $z['belegt_geraet'];
                 }
+                $update += self::rollenFelder($z);
                 if ($update === []) {
                     continue;
                 }
@@ -205,6 +206,46 @@ class RezeptZeitenService
         $this->aktualisiere($recipe->fresh() ?? $recipe);
 
         return ['gesetzt' => $gesetzt, 'geschuetzt' => $geschuetzt, 'unbekannt' => $unbekannt];
+    }
+
+    /**
+     * Lohn nach Küchenrolle: rolle_id, personen, aufsicht_pct, aufsicht_rolle_id eines Schritts prüfen (nur übergebene Schlüssel).
+     * Rollen-ids müssen eine bestehende Küchenrolle sein; leer/NULL setzt zurück (Rückfall-Kette bzw. 1 Person / 0 % Aufsicht).
+     *
+     * @return array<string, int|float|null>
+     */
+    public static function rollenFelder(array $z): array
+    {
+        $raus = [];
+        foreach (['rolle_id', 'aufsicht_rolle_id'] as $feld) {
+            if (array_key_exists($feld, $z)) {
+                $v = $z[$feld];
+                if ($v === null || $v === '' || $v === 0 || $v === '0') {
+                    $raus[$feld] = null;
+                    continue;
+                }
+                if (! is_numeric($v) || ! \Platform\FoodAlchemist\Models\FoodAlchemistKitchenRole::whereKey((int) $v)->where('is_inactive', false)->exists()) {
+                    throw new \InvalidArgumentException("{$feld}: unbekannte oder stillgelegte Küchenrolle {$v} (einstellungs_listen.GET liste=kuechenrollen).");
+                }
+                $raus[$feld] = (int) $v;
+            }
+        }
+        if (array_key_exists('personen', $z)) {
+            $v = $z['personen'];
+            if ($v !== null && $v !== '' && (! is_numeric($v) || (float) $v <= 0 || (float) $v > 20)) {
+                throw new \InvalidArgumentException('personen: Zahl > 0 bis 20 (oder leer = 1).');
+            }
+            $raus['personen'] = $v === null || $v === '' ? null : round((float) $v, 2);
+        }
+        if (array_key_exists('aufsicht_pct', $z)) {
+            $v = $z['aufsicht_pct'];
+            if ($v !== null && $v !== '' && (! is_numeric($v) || (float) $v < 0 || (float) $v > 100)) {
+                throw new \InvalidArgumentException('aufsicht_pct: 0 bis 100 (oder leer = 0).');
+            }
+            $raus['aufsicht_pct'] = $v === null || $v === '' ? null : (int) round((float) $v);
+        }
+
+        return $raus;
     }
 
     /** @return array<string, int|float|string|null> */

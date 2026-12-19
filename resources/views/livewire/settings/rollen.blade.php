@@ -90,6 +90,22 @@
                                         :icon="$r->is_inactive ? 'heroicon-o-arrow-uturn-left' : 'heroicon-o-pause-circle'"
                                         title="Rollen werden stillgelegt, nicht gelöscht. Sonst liefen bestehende Besetzungen ins Leere."
                                         data-rolle-toggle>{{ $r->is_inactive ? 'Reaktivieren' : 'Stilllegen' }}</x-fa::button>
+                                    @if($uebergabeId === $r->id)
+                                        {{-- Entscheid 19.12.2026: Rolle steckt noch in Rezepten/Posten → Verweise an eine Ersatzrolle übergeben --}}
+                                        <div class="mt-2 flex flex-wrap items-center justify-end gap-2 text-left" data-rolle-uebergabe>
+                                            <span class="text-xs">Steckt noch in Schritten oder Posten. Übergeben an:</span>
+                                            <select wire:model="ersatzId" class="rounded border border-[var(--fa-line)] px-2 py-1 text-sm" aria-label="Ersatzrolle">
+                                                <option value="">Ersatzrolle wählen</option>
+                                                @foreach($rollen as $e)
+                                                    @if($e->id !== $r->id && ! $e->is_inactive)
+                                                        <option value="{{ $e->id }}">{{ $e->name }}</option>
+                                                    @endif
+                                                @endforeach
+                                            </select>
+                                            <x-fa::button size="sm" variant="primary" wire:click="uebergebenUndStilllegen" data-rolle-uebergeben>Übergeben und stilllegen</x-fa::button>
+                                            <x-fa::button size="sm" variant="ghost" wire:click="uebergabeAbbrechen">Abbrechen</x-fa::button>
+                                        </div>
+                                    @endif
                                 @endif
                             </td>
                         </tr>

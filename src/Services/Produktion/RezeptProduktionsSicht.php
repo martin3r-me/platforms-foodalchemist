@@ -35,7 +35,12 @@ class RezeptProduktionsSicht
             return ['aktiv' => false, 'kueche' => [], 'summen' => null, 'zeiten_quelle' => null, 'abweichung' => [], 'vorschau' => [],
                 'standard_lohn' => null, 'satz' => 0.0, 'hinweise' => []];
         }
-        $satz = $this->settings->stundensatz($team) * (1 + $this->settings->lohnnebenkostenPct($team) / 100);
+        $lr = app(LohnRollenService::class);
+        $grund = $lr->grundsatz($team, $r);   // wie Vorschau und Kalkulation: Posten-Besetzung, sonst Team-Satz
+        $teamSatz = $grund['satz'];
+        $lnk = 1 + $this->settings->lohnnebenkostenPct($team) / 100;
+        $satz = $teamSatz * $lnk;
+        $posten = $grund['posten'];
         $wahl = $this->geraete->waehle($team, $r, 1.0);
         $s = $this->zeiten->summen($r);
         $std = $this->geraete->standard($team, $r);
@@ -50,6 +55,7 @@ class RezeptProduktionsSicht
         foreach ($mengen as $m) {
             $c = $this->times->calculate($team, $r, $m['kg'], 'kg');
             $lohn = (float) $c['active_person_minutes'];
+            $eur = $lr->bewerten($team, $c['lohn_teile'] ?? [], $posten, $teamSatz, $lnk, null, $grund['quelle'] === 'posten' ? 'posten_besetzung' : 'team')['eur'];
             $vorschau[] = [
                 'kg' => round($m['kg'], 1), 'label' => $m['label'],
                 'geraet' => $c['geraet']['variante'] ?? 'ohne Gerät (Ertrag)',
@@ -57,8 +63,8 @@ class RezeptProduktionsSicht
                 'durchgaenge' => (int) $c['operations'],
                 'lohnzeit_min' => round($lohn, 1),
                 'durchlauf_min' => round((float) $c['elapsed_minutes'], 1),
-                'lohn_eur' => round($lohn / 60 * $satz, 2),
-                'lohn_je_kg' => $m['kg'] > 0 ? round($lohn / 60 * $satz / $m['kg'], 2) : null,
+                'lohn_eur' => round($eur, 2),
+                'lohn_je_kg' => $m['kg'] > 0 ? round($eur / $m['kg'], 2) : null,
                 'je_art' => $c['minuten_je_art'],
             ];
         }

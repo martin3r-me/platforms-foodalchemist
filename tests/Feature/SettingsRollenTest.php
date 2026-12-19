@@ -102,3 +102,21 @@ it('editiert keine geerbte Rolle aus dem Eltern-Team', function () {
 
     expect((float) $elternRolle->fresh()->stundensatz_eur)->toBe(30.0);   // unverändert
 });
+
+it('19.12.2026: Stilllegen einer Rolle mit Verweisen fragt nach der Ersatzrolle und übergibt', function () {
+    $hilfe = Role::create(['team_id' => $this->rootTeam->id, 'slug' => 'kuechenhilfe', 'name' => 'Küchenhilfe', 'stundensatz_eur' => 25]);
+    $koch = Role::create(['team_id' => $this->rootTeam->id, 'slug' => 'koch', 'name' => 'Koch', 'stundensatz_eur' => 35]);
+    $posten = \Platform\FoodAlchemist\Models\FoodAlchemistProductionStation::create(['team_id' => $this->rootTeam->id, 'slug' => 'kalt', 'name' => 'Kalt',
+        'standard_rolle_id' => $hilfe->id]);
+
+    $lw = Livewire::test(Rollen::class)->call('aktivToggle', $hilfe->id)
+        ->assertSet('uebergabeId', $hilfe->id)->assertSee('Übergeben und stilllegen');
+    expect($hilfe->fresh()->is_inactive)->toBeFalse();
+
+    $lw->set('ersatzId', (string) $koch->id)->call('uebergebenUndStilllegen')
+        ->assertSet('uebergabeId', null)->assertSet('fehler', null);
+    expect($hilfe->fresh()->is_inactive)->toBeTrue()->and($posten->fresh()->standard_rolle_id)->toBe($koch->id);
+
+    // der Koch steckt jetzt selbst im Posten → auch er fragt nach Ersatz
+    Livewire::test(Rollen::class)->call('aktivToggle', $koch->id)->assertSet('uebergabeId', $koch->id);
+});

@@ -98,15 +98,50 @@ class Rollen extends Component
         }
     }
 
+    /** Stilllegen mit Übergabe (Entscheid 19.12.2026, wie GP tauschen): Rolle, deren Verweise auf eine Ersatzrolle wandern. */
+    public ?int $uebergabeId = null;
+
+    public string $ersatzId = '';
+
     public function aktivToggle(int $id): void
     {
         if ($this->outletId !== null) {
             return;  // Bestand ist Team-Sache; Betrieb überschreibt nur Sätze
         }
+        $svc = app(KuechenRollenService::class);
+        $team = Auth::user()?->currentTeamRelation;
+        $r = $team !== null ? FoodAlchemistKitchenRole::where('team_id', $team->id)->find($id) : null;
+        if ($r !== null && ! $r->is_inactive && array_sum($svc->verweise($id)) > 0) {
+            $this->uebergabeId = $id;   // erst Ersatzrolle wählen
+            $this->ersatzId = '';
+
+            return;
+        }
         $rolle = $this->versuche(fn ($svc, $team) => $svc->aktivUmschalten($team, $id));
         if ($rolle !== null) {
             $this->meldung = $rolle->is_inactive ? "«{$rolle->name}» stillgelegt." : "«{$rolle->name}» wieder aktiv.";
         }
+    }
+
+    public function uebergebenUndStilllegen(): void
+    {
+        $id = (int) $this->uebergabeId;
+        $ersatz = (int) $this->ersatzId;
+        if ($id <= 0 || $ersatz <= 0) {
+            $this->fehler = 'Bitte eine Ersatzrolle wählen.';
+
+            return;
+        }
+        $rolle = $this->versuche(fn ($svc, $team) => $svc->aktivUmschalten($team, $id, $ersatz));
+        if ($rolle !== null) {
+            $this->uebergabeId = null;
+            $this->meldung = "«{$rolle->name}» stillgelegt, alle Verweise übergeben.";
+        }
+    }
+
+    public function uebergabeAbbrechen(): void
+    {
+        $this->uebergabeId = null;
     }
 
     /**

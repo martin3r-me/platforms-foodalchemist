@@ -2284,7 +2284,10 @@ return [
                 . 'Abfuellen in Produktions-GN, nie in Ausgabe- oder Kundenbehaelter. '
                 . 'Geraet reinigen ist KEIN Schritt: das rechnet der Geraetezuschlag je Durchgang am Geraetetyp (z. B. Kippbratpfanne +15, '
                 . 'Topf 0) — einen vorhandenen Reinigungsschritt mit zeit_art `passiv` und 0 Minuten belegen. '
-                . 'Schritte ueber ihre Nummer `nr` ansprechen: werte = {schritte: [{nr, zeit_art, zeit_fix_min, zeit_je_kg_min}]}.',
+                . 'Rolle je Schritt (rolle_id aus `rollen`, nur wenn dort vorhanden): Putzen, Schaelen, Schneiden, Abwiegen, Abfuellen, '
+                . 'Reinigen -> Kuechenhilfe; Anbraten, Garen steuern, Abschmecken, Binden, Emulgieren, Anrichten -> Koch; Freigabe und '
+                . 'Qualitaetskontrolle -> Kuechenchef. personen = wie viele gleichzeitig arbeiten (meist 1). '
+                . 'Schritte ueber ihre Nummer `nr` ansprechen: werte = {schritte: [{nr, zeit_art, zeit_fix_min, zeit_je_kg_min, rolle_id, personen}]}.',
         ],
         'recipe.ueberarbeiten' => [
             'klasse' => 'stark',                                            // R6 (Ist: KI-Überarbeiten-Button) — freie Anweisung, Gesamt-Rezept

@@ -202,15 +202,24 @@ class ProductionTimeService
             $abfuellen = (float) collect($a['formen'] ?? [])->flatMap(fn ($f) => $f['posten'] ?? [])
                 ->filter(fn ($p) => ($p['use_case'] ?? null) === 'abfuellen' && ($p['ort'] ?? null) === 'kueche')->sum('minuten');
             $abfuellen = min($abfuellen, $variable);
+            // Lohn nach Küchenrolle: Abfüllen-Minuten je Rolle des Darreichungs-Zeitpostens (rolle_id leer = Rückfall-Kette am Posten)
+            $abfuellenRollen = collect($a['formen'] ?? [])->flatMap(fn ($f) => $f['posten'] ?? [])
+                ->filter(fn ($p) => ($p['use_case'] ?? null) === 'abfuellen' && ($p['ort'] ?? null) === 'kueche' && (float) ($p['minuten'] ?? 0) > 0)
+                ->groupBy(fn ($p) => (string) ($p['rolle_id'] ?? ''))
+                ->map(fn ($g, $rid) => ['rolle_id' => $rid === '' ? null : (int) $rid, 'minuten' => (float) $g->sum('minuten')])->values()->all();
             $bloecke = [
                 'regenerieren' => ['minuten' => round($regen, 3)] + $r + ['aufteilung' => $this->verteile($anteile, $regen)],
-                'abfuellen' => ['minuten' => round($abfuellen, 3), 'aufteilung' => $this->verteile($anteile, $abfuellen)],
+                'abfuellen' => ['minuten' => round($abfuellen, 3), 'rollen' => $abfuellenRollen, 'aufteilung' => $this->verteile($anteile, $abfuellen)],
                 'anrichten' => ['minuten' => round($variable - $abfuellen, 3), 'quelle' => $quelle,
                     'komponenten' => $zeitJeMenge['komponenten'] ?? $this->tellerKomponenten($recipe)] + $a
                     + ['aufteilung' => $this->verteile($anteile, $variable - $abfuellen)],
             ];
         }
-        $active = $setup + $batch + $regen + $variable;
+        // Lohn nach Küchenrolle (19.12.2026): Lohn-Teile je Rolle; Personen je Schritt vervielfachen die Personenminuten, nicht die Uhrzeit.
+        $teile = $this->lohnTeile($recipe, $schritte !== null, $geraet, $operations, $variableQuantity, $setup, $jeDurchgang, $zuschlag, $variable, $regen);
+        $uhr = $setup + $batch + $regen + $variable;
+        $active = array_sum(array_map(fn ($t) => $t['art'] === 'aufsicht' ? 0.0 : $t['minuten'], $teile));
+        $aufsicht = array_sum(array_map(fn ($t) => $t['art'] === 'aufsicht' ? $t['minuten'] : 0.0, $teile));
 
         return [
             'operations' => $operations,
@@ -230,7 +239,9 @@ class ProductionTimeService
             'vor_ort_minutes' => round($vorOrt, 3),
             'time_complete' => ! collect($bloecke['anrichten']['formen'] ?? [])->contains(fn ($f) => ($f['vollstaendig'] ?? true) === false),
             'passive_minutes' => round($passive, 3),
-            'elapsed_minutes' => round($active + $passive, 3),
+            'elapsed_minutes' => round($uhr + $passive, 3),
+            'aufsicht_minutes' => round($aufsicht, 3),               // Lohn, aber keine Arbeitszeit (Anteil der passiven Zeit)
+            'lohn_teile' => $teile,                                  // für LohnRollenService::bewerten
             'regenerieren_minutes' => round($regen, 3),
             'bloecke' => $bloecke,                                      // nur am Gericht, sonst null
             // Spec Geräte/Ansatz §7: Gerät, Variante, Ansatz, Durchgänge und Minuten je Art (nur Basisrezepte auf kg-Basis)
@@ -243,6 +254,50 @@ class ProductionTimeService
             'zeiten_quelle' => $recipe->is_sales_recipe ? null : ($schritte !== null ? 'schritte' : ($recipe->zeiten_quelle === 'manuell' ? 'manuell' : 'felder')),
             'warnings' => array_values(array_unique($warnings)),
         ];
+    }
+
+    /**
+     * Lohn nach Küchenrolle je Arbeitsschritt: zerlegt die Personenzeit in Teile mit Rolle. Mit Schrittzeiten je Produktionsschritt
+     * (einmal: fest + je kg × Menge · je Durchgang: fest × Durchgänge + je kg × Menge · jeweils × Personen) plus Aufsicht bei passiven
+     * Schritten (Anteil der passiven Zeit, wie sie in den Durchlauf eingeht) und Gerätezuschlag (Rolle am Gerätetyp). Ohne Schrittzeiten
+     * (Felder, manuell, Gericht) ein Teil ohne Rolle — dann greift die Rückfall-Kette (Posten → Team).
+     *
+     * @return list<array{rolle_id:?int, minuten:float, art:string}>
+     */
+    private function lohnTeile(FoodAlchemistRecipe $recipe, bool $ausSchritten, ?array $geraet, int $operations, float $menge,
+        float $setup, float $jeDurchgang, float $zuschlag, float $variable, float $regen): array
+    {
+        $teile = [];
+        $zuschlagRolle = null;
+        if ($zuschlag > 0 && ($geraet['geraet_id'] ?? null) !== null) {
+            $zuschlagRolle = \Illuminate\Support\Facades\DB::table('foodalchemist_vocab_kitchen_equipment')->where('id', $geraet['geraet_id'])->value('zuschlag_rolle_id');
+        }
+        if (! $ausSchritten || $recipe->is_sales_recipe) {
+            $teile[] = ['rolle_id' => null, 'minuten' => $setup + ($recipe->is_sales_recipe ? 0.0 : $jeDurchgang * $operations) + $variable + $regen, 'art' => 'arbeit'];
+        } else {
+            $steps = \Platform\FoodAlchemist\Models\FoodAlchemistRecipeStep::where('recipe_id', $recipe->id)
+                ->ebene(\Platform\FoodAlchemist\Models\FoodAlchemistRecipeStep::EBENE_PRODUKTION)->whereNotNull('zeit_art')->orderBy('position')->get();
+            foreach ($steps as $st) {
+                $fix = max(0.0, (float) ($st->zeit_fix_min ?? 0));
+                $kg = max(0.0, (float) ($st->zeit_je_kg_min ?? 0));
+                $personen = $st->personen !== null && (float) $st->personen > 0 ? (float) $st->personen : 1.0;
+                $rolle = $st->rolle_id !== null ? (int) $st->rolle_id : null;
+                if ($st->zeit_art === \Platform\FoodAlchemist\Models\FoodAlchemistRecipeStep::ZEIT_EINMAL) {
+                    $teile[] = ['rolle_id' => $rolle, 'minuten' => ($fix + $kg * $menge) * $personen, 'art' => 'arbeit'];
+                } elseif ($st->zeit_art === \Platform\FoodAlchemist\Models\FoodAlchemistRecipeStep::ZEIT_JE_DURCHGANG) {
+                    $teile[] = ['rolle_id' => $rolle, 'minuten' => ($fix * $operations + $kg * $menge) * $personen, 'art' => 'arbeit'];
+                } elseif ($st->zeit_art === \Platform\FoodAlchemist\Models\FoodAlchemistRecipeStep::ZEIT_PASSIV && (int) ($st->aufsicht_pct ?? 0) > 0) {
+                    $passiv = $fix * ($geraet !== null && $st->belegtGeraet() ? $operations : 1);
+                    $teile[] = ['rolle_id' => $st->aufsicht_rolle_id !== null ? (int) $st->aufsicht_rolle_id : null,
+                        'minuten' => $passiv * min(100, (int) $st->aufsicht_pct) / 100, 'art' => 'aufsicht'];
+                }
+            }
+        }
+        if ($zuschlag > 0 && ! $recipe->is_sales_recipe) {
+            $teile[] = ['rolle_id' => $zuschlagRolle !== null ? (int) $zuschlagRolle : null, 'minuten' => $zuschlag * $operations, 'art' => 'zuschlag'];
+        }
+
+        return $teile;
     }
 
     /**

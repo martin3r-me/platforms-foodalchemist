@@ -32,6 +32,21 @@ class ProductionStationService
         return $posten;
     }
 
+    /** Lohn nach Küchenrolle (19.12.2026): Standardrolle des Postens — Rückfall für Schritte ohne eigene Rolle; null löscht. */
+    public function setzeStandardRolle(Team $team, FoodAlchemistProductionStation $posten, ?int $rolleId): FoodAlchemistProductionStation
+    {
+        if (! $posten->isOwnedBy($team)) {
+            throw new \RuntimeException('Geerbter Posten ist eine Vorlage — Pflege nur durchs Besitzer-Team.');
+        }
+        if ($rolleId !== null && ! \Platform\FoodAlchemist\Models\FoodAlchemistKitchenRole::visibleToTeam($team)->where('is_inactive', false)->whereKey($rolleId)->exists()) {
+            throw new \InvalidArgumentException("standard_rolle_id: Küchenrolle {$rolleId} nicht sichtbar oder stillgelegt (einstellungs_listen.GET liste=kuechenrollen).");
+        }
+        $posten->standard_rolle_id = $rolleId;
+        $posten->save();
+
+        return $posten;
+    }
+
     /** Nur Posten des EIGENEN Teams (D1) — sonst wirft es mit der Meldung, die die Oberfläche zeigt. */
     public function eigener(Team $team, int $id): FoodAlchemistProductionStation
     {

@@ -25,7 +25,8 @@ class ProductionStationsPutTool extends FoodAlchemistTool implements ToolContrac
     public function getDescription(): string
     {
         return 'Setzt am eigenen Posten des Teams das Merkmal ist_sammelposten (true = Sammelposten wie der Pass: ohne eigenes Personal, Kapazität und Last hängen an den '
-            .'beteiligten Posten, keine Überlast-Warnung für ihn). Geerbte Posten sind Vorlagen und nicht änderbar. Die Team-Vorgabe "Posten für Gerichte" setzt team_settings.PUT (gerichte_station_id).';
+            .'beteiligten Posten, keine Überlast-Warnung für ihn). Geerbte Posten sind Vorlagen und nicht änderbar. Die Team-Vorgabe "Posten für Gerichte" setzt team_settings.PUT (gerichte_station_id). '
+            .'standard_rolle_id = Standardrolle des Postens (Küchenrolle aus kuechenrollen; null löscht): rechnet den Lohn aller Produktionsschritte ohne eigene Rolle an Rezepten dieses Postens.';
     }
 
     public function getSchema(): array
@@ -33,7 +34,8 @@ class ProductionStationsPutTool extends FoodAlchemistTool implements ToolContrac
         return ['type' => 'object', 'properties' => [
             'id' => ['type' => 'integer', 'description' => 'ID des Postens (production_stations.GET)'],
             'ist_sammelposten' => ['type' => 'boolean'],
-        ], 'required' => ['id', 'ist_sammelposten']];
+            'standard_rolle_id' => ['type' => 'integer', 'description' => 'Standardrolle für den Lohn (kuechenrollen); 0 oder null = keine (Team-Satz bzw. Besetzung)'],
+        ], 'required' => ['id']];
     }
 
     public function execute(array $arguments, ToolContext $context): ToolResult
@@ -55,13 +57,26 @@ class ProductionStationsPutTool extends FoodAlchemistTool implements ToolContrac
         if (! $posten->isOwnedBy($team)) {
             return ToolResult::error('Geerbter Posten ist eine Vorlage — Pflege nur durchs Besitzer-Team.', 'ACCESS_DENIED');
         }
-        if (! array_key_exists('ist_sammelposten', $arguments)) {
-            return ToolResult::error('ist_sammelposten (true|false) angeben.', 'VALIDATION_ERROR');
+        if (! array_key_exists('ist_sammelposten', $arguments) && ! array_key_exists('standard_rolle_id', $arguments)) {
+            return ToolResult::error('ist_sammelposten (true|false) und/oder standard_rolle_id angeben.', 'VALIDATION_ERROR');
         }
-        $posten = app(\Platform\FoodAlchemist\Services\Produktion\ProductionStationService::class)
-            ->setzeSammelposten($team, $posten, (bool) $arguments['ist_sammelposten']);
+        if (array_key_exists('standard_rolle_id', $arguments)) {
+            $rid = $arguments['standard_rolle_id'];
+            try {
+                $posten = app(\Platform\FoodAlchemist\Services\Produktion\ProductionStationService::class)
+                    ->setzeStandardRolle($team, $posten, $rid === null || $rid === '' || (int) $rid === 0 ? null : (int) $rid);
+            } catch (\InvalidArgumentException $e) {
+                return ToolResult::error($e->getMessage(), 'VALIDATION_ERROR');
+            }
+        }
+        if (array_key_exists('ist_sammelposten', $arguments)) {
+            $posten = app(\Platform\FoodAlchemist\Services\Produktion\ProductionStationService::class)
+                ->setzeSammelposten($team, $posten, (bool) $arguments['ist_sammelposten']);
+        }
+        $rolle = $posten->standard_rolle_id !== null ? \Platform\FoodAlchemist\Models\FoodAlchemistKitchenRole::visibleToTeam($team)->find($posten->standard_rolle_id) : null;
 
-        return ToolResult::success(['posten' => ['id' => (int) $posten->id, 'name' => $posten->name, 'ist_sammelposten' => (bool) $posten->ist_sammelposten]]);
+        return ToolResult::success(['posten' => ['id' => (int) $posten->id, 'name' => $posten->name, 'ist_sammelposten' => (bool) $posten->ist_sammelposten,
+            'standard_rolle_id' => $posten->standard_rolle_id, 'standard_rolle' => $rolle?->name]]);
     }
 
     public function getMetadata(): array
