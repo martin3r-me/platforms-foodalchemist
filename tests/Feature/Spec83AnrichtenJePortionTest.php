@@ -346,3 +346,16 @@ it('B3g mit B2-Routing: Gericht ohne eigenen Posten nimmt die Team-Vorgabe „Po
     expect($a[$p['saucier']->id]['komponenten'])->toBe(3)->and($a[$p['entremetier']->id]['komponenten'])->toBe(4)
         ->and($a->has(0))->toBeFalse()->and($a->has($fremd->id))->toBeFalse();
 });
+
+it('Abfüllen (Schraubglas) ist ein eigener Lohnblock am Gericht, nicht Anrichten; Summe bleibt gleich (Dominique 19.12.2026)', function () {
+    $dar = \Platform\FoodAlchemist\Models\FoodAlchemistRecipeDarreichung::where('recipe_id', $this->gericht->id)->first()
+        ?? app(\Platform\FoodAlchemist\Services\Rezept\DarreichungService::class)->ensureStandard($this->rootTeam, $this->gericht->id);
+    $dar->forceFill(['arbeitszeiten' => [
+        ['use_case' => 'abfuellen', 'basis' => 'portion', 'ort' => 'kueche', 'wert' => 15.0],
+        ['use_case' => 'anrichten_teller', 'basis' => 'portion', 'ort' => 'kueche', 'wert' => 30.0],
+    ]])->save();
+    $r = $this->times->calculateForBatches($this->rootTeam, $this->gericht->fresh(), 100);
+    expect($r['bloecke']['abfuellen']['minuten'])->toBe(25.0)
+        ->and($r['bloecke']['anrichten']['minuten'])->toBe(50.0)
+        ->and($r['active_person_minutes'])->toBe(75.0);
+});

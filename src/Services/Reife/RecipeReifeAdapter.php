@@ -316,9 +316,11 @@ class RecipeReifeAdapter implements ReifeAdapter
         $zeitText = $nSteps === 0 ? 'Keine Zeit je kg und keine Schrittzeiten — die Lohnzeit wächst nicht mit der Menge.'
             : ($ohneZeit > 0 ? "{$ohneZeit} von {$nSteps} Produktionsschritten ohne Zeit (einmal | je_durchgang | passiv)." : 'Schritte ohne Zeit.');
 
+        $zukauf = \Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::istZukauf($r);   // Zukaufware braucht kein Gerät
+
         return [
             ['geraetetyp', 'wichtig', 'Kein Gerätetyp mit Kapazität (Topf, iVario, Kippbratpfanne, Kochkessel, Kombidämpfer) — die Produktion rechnet die ganze Menge in einem Durchgang („Gerät fehlt“).',
-                'foodalchemist.recipes.PUT', $typen->isEmpty()],
+                'foodalchemist.recipes.PUT', $typen->isEmpty() && ! $zukauf],
             ['standardgeraet', 'hinweis', 'Kein Standardgerät — der Produktionslohn bei Standardansatz nimmt das größte Gerät des Teamprofils.',
                 'foodalchemist.recipes.PUT', $typen->isNotEmpty() && ! $typen->contains(fn ($t) => (bool) $t->ist_standard)],
             ['schrittzeiten', 'wichtig', $zeitText, 'foodalchemist.recipe_steps.PUT', ($nSteps > 0 && $ohneZeit > 0) || $ohneJeKg],

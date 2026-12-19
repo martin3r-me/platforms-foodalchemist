@@ -135,7 +135,7 @@ class ProductionTimeService
             $effective = ['value' => null, 'source' => 'gericht'];
         } elseif ($geraet !== null) {
             $effective = ['value' => $geraet['ansatz_kg'], 'source' => match ($geraet['quelle']) {
-                'geraet' => 'geraet', 'deckel' => $geraet['deckel']['quelle'] ?? 'recipe', 'ohne_geraet' => 'ohne_geraet', default => null,
+                'geraet' => 'geraet', 'deckel' => $geraet['deckel']['quelle'] ?? 'recipe', 'ohne_geraet' => 'ohne_geraet', 'zukauf' => 'zukauf', default => null,
             }];
             $operations = $totalQuantity > 0 && $geraet['ansatz_kg'] !== null
                 ? (int) $geraet['durchgaenge']
@@ -195,11 +195,17 @@ class ProductionTimeService
             unset($r['warnungen']);
             // B3h: beide Blöcke anteilig nach Komponenten auf die beteiligten Posten (Sammel-Pass trägt nichts)
             $anteile = $this->postenAnteile($recipe, $team);
+            // Dominique 19.12.2026: Abfüllen (Schraubglas & Co.) ist Küchenarbeit in der Produktion, nicht Anrichten am Einsatztag —
+            // es bleibt am Gericht und im Lohn, steht aber als eigener Block.
+            $abfuellen = (float) collect($a['formen'] ?? [])->flatMap(fn ($f) => $f['posten'] ?? [])
+                ->filter(fn ($p) => ($p['use_case'] ?? null) === 'abfuellen' && ($p['ort'] ?? null) === 'kueche')->sum('minuten');
+            $abfuellen = min($abfuellen, $variable);
             $bloecke = [
                 'regenerieren' => ['minuten' => round($regen, 3)] + $r + ['aufteilung' => $this->verteile($anteile, $regen)],
-                'anrichten' => ['minuten' => round($variable, 3), 'quelle' => $quelle,
+                'abfuellen' => ['minuten' => round($abfuellen, 3), 'aufteilung' => $this->verteile($anteile, $abfuellen)],
+                'anrichten' => ['minuten' => round($variable - $abfuellen, 3), 'quelle' => $quelle,
                     'komponenten' => $zeitJeMenge['komponenten'] ?? $this->tellerKomponenten($recipe)] + $a
-                    + ['aufteilung' => $this->verteile($anteile, $variable)],
+                    + ['aufteilung' => $this->verteile($anteile, $variable - $abfuellen)],
             ];
         }
         $active = $setup + $batch + $regen + $variable;

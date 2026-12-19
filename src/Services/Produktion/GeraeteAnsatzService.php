@@ -46,6 +46,13 @@ class GeraeteAnsatzService
     public function waehle(Team $team, FoodAlchemistRecipe $recipe, float $mengeKg, ?FoodAlchemistProductionStation $station = null): array
     {
         $mengeKg = max(0.0, $mengeKg);
+        if (self::istZukauf($recipe)) {
+            // Testbefund 19.12.2026: Zukaufware wird nicht produziert — kein Gerät, kein Deckel, ein Vorgang für die ganze Menge
+            return ['geraet' => null, 'geraet_id' => null, 'variante' => null, 'variante_id' => null, 'kapazitaet_art' => null,
+                'kapazitaet_info' => null, 'ansatz_kg' => $mengeKg > 0 ? round($mengeKg, 3) : null, 'durchgaenge' => 1,
+                'zuschlag_je_durchgang_min' => 0.0, 'fuellgrad_pct' => null, 'dichte' => null, 'deckel' => null,
+                'quelle' => 'zukauf', 'kandidaten' => [], 'hinweise' => []];
+        }
         $hinweise = [];
         $kandidaten = $this->kandidaten($team, $recipe, $station, $hinweise, $mengeKg);
 
@@ -271,6 +278,12 @@ class GeraeteAnsatzService
             'kapazitaet_info' => null, 'ansatz_kg' => $ansatz !== null ? round($ansatz, 3) : null, 'durchgaenge' => $durchgaenge,
             'zuschlag_je_durchgang_min' => 0.0, 'fuellgrad_pct' => null, 'dichte' => null, 'deckel' => $deckel,
             'quelle' => $deckel !== null ? 'deckel' : 'ohne_geraet', 'kandidaten' => [], 'hinweise' => $hinweise];
+    }
+
+    /** Zukauf-Basisrezept (gekaufte Ware, {@see \Platform\FoodAlchemist\Services\Rezept\ZukaufBasisrezeptService}): production_depth „convenience“. */
+    public static function istZukauf(FoodAlchemistRecipe $recipe): bool
+    {
+        return ! $recipe->is_sales_recipe && $recipe->production_depth === 'convenience';
     }
 
     /** Technische Höchstmenge am Rezept und Posten-Limit — der kleinere gilt. @return array{wert:float, quelle:string}|null */

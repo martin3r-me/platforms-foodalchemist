@@ -98,7 +98,7 @@ class OrderCostingService
         $timeQuantitiesComplete = true;
         $fek = 0.0;
         // Spec 83 B3c/B3j: Lohn getrennt — Produktion (Basisrezepte) und je Gerichts-Block (Regenerieren, Anrichten)
-        $fekTeile = ['produktion' => 0.0, 'regenerieren' => 0.0, 'anrichten' => 0.0];
+        $fekTeile = ['produktion' => 0.0, 'regenerieren' => 0.0, 'abfuellen' => 0.0, 'anrichten' => 0.0];
         $direct = 0.0;
         $stationLoad = [];
         $warnings = $sheet['warnungen'];
@@ -182,7 +182,7 @@ class OrderCostingService
             $lastJePosten = [];
             if (($time['bloecke'] ?? null) !== null) {
                 $ohnePosten = 0;
-                foreach (['regenerieren', 'anrichten'] as $b) {
+                foreach (['regenerieren', 'abfuellen', 'anrichten'] as $b) {
                     foreach ($time['bloecke'][$b]['aufteilung'] ?? [] as $teil) {
                         $sid = $teil['station_id'];
                         $st = $sid !== null ? ($stations->get($sid) ?? FoodAlchemistProductionStation::find($sid)) : null;
@@ -238,8 +238,8 @@ class OrderCostingService
             ['key' => 'fek', 'label' => 'Lohn Küche und Service (FEK)', 'amount' => $fek, 'stage' => 'cost'],
         ];
         // „davon"-Zeilen (stage detail, NICHT aufsummieren): Lohn je Block, Summe = FEK
-        foreach (['produktion' => 'davon Produktion (Basisrezepte)', 'regenerieren' => 'davon Regenerieren',
-            'anrichten' => 'davon Anrichten'] as $k => $label) {
+        foreach (['produktion' => 'davon Produktion (Basisrezepte)', 'abfuellen' => 'davon Abfüllen (Küche, Gericht)',
+            'regenerieren' => 'davon Regenerieren', 'anrichten' => 'davon Anrichten'] as $k => $label) {
             if ($fekTeile[$k] > 0.0) {
                 $costBreakdown[] = ['key' => 'fek_'.$k, 'label' => $label, 'amount' => $fekTeile[$k], 'stage' => 'detail', 'parent' => 'fek'];
             }
