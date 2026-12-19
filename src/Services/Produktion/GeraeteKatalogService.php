@@ -41,12 +41,16 @@ class GeraeteKatalogService
     ];
 
     /**
-     * Legt fehlende globale Typen und Standard-Varianten an und setzt die Kapazitätsart am Typ (nur, wenn sie leer ist).
+     * Legt fehlende Typen und Standard-Varianten an und setzt die Kapazitätsart am Typ (nur, wenn sie leer ist).
      * Idempotent: bestehende Varianten (gleicher Typ, gleiche Größe) bleiben unberührt.
+     *
+     * `$besitzer` = wem das Standard-Vokabular gehört: null = global (Neuinstallation), sonst das Team, dem der Import das
+     * Vokabular gegeben hat (foodalchemist.io: BHG.DIGITAL). Typen und Varianten bekommen denselben Besitzer, damit sie
+     * für dieselben Teams sichtbar sind wie der Rest des Vokabulars. {@see standardBesitzer()}
      *
      * @return array{typen_neu:int, varianten_neu:int}
      */
-    public function standardVariantenAnlegen(): array
+    public function standardVariantenAnlegen(?int $besitzer = null): array
     {
         $tabelle = 'foodalchemist_vocab_kitchen_equipment';
         $typenNeu = 0;
@@ -55,12 +59,12 @@ class GeraeteKatalogService
 
         foreach (self::STANDARD as $name => $def) {
             $namen = array_map('mb_strtolower', [$name, ...($def['namen'] ?? [])]);
-            $typ = DB::table($tabelle)->whereNull('team_id')->whereNull('parent_id')->whereNull('deleted_at')->get()
+            $typ = $this->vonBesitzer(DB::table($tabelle), $besitzer)->whereNull('parent_id')->whereNull('deleted_at')->get()
                 ->first(fn ($z) => in_array(mb_strtolower(trim((string) $z->name)), $namen, true) || $z->slug === $def['slug']);
             if ($typ === null) {
-                $slug = $this->freierSlug($def['slug']);
+                $slug = $this->freierSlug($def['slug'], $besitzer);
                 $id = DB::table($tabelle)->insertGetId([
-                    'uuid' => (string) Str::uuid(), 'team_id' => null, 'slug' => $slug, 'name' => $name,
+                    'uuid' => (string) Str::uuid(), 'team_id' => $besitzer, 'slug' => $slug, 'name' => $name,
                     'group_name' => $def['gruppe'], 'sort_order' => 100, 'is_inactive' => false,
                     'kapazitaet_art' => $def['art'], 'zuschlag_je_durchgang_min' => 0,
                     'created_at' => $jetzt, 'updated_at' => $jetzt,
@@ -73,15 +77,15 @@ class GeraeteKatalogService
 
             foreach ($def['varianten'] as $groesse) {
                 $spalte = $def['art'] === self::ART_EINSCHUEBE ? 'einschuebe' : 'volumen_l';
-                $gibt = DB::table($tabelle)->where('parent_id', $typ->id)->whereNull('team_id')->whereNull('deleted_at')
+                $gibt = $this->vonBesitzer(DB::table($tabelle)->where('parent_id', $typ->id), $besitzer)->whereNull('deleted_at')
                     ->where($spalte, $groesse)->exists();
                 if ($gibt) {
                     continue;
                 }
                 $label = self::variantenName($typ->name, $def['art'], $groesse);
                 DB::table($tabelle)->insert([
-                    'uuid' => (string) Str::uuid(), 'team_id' => null, 'parent_id' => $typ->id,
-                    'slug' => $this->freierSlug(Str::slug($label)), 'name' => $label,
+                    'uuid' => (string) Str::uuid(), 'team_id' => $besitzer, 'parent_id' => $typ->id,
+                    'slug' => $this->freierSlug(Str::slug($label), $besitzer), 'name' => $label,
                     'group_name' => $typ->group_name, 'sort_order' => (int) round((float) $groesse), 'is_inactive' => false,
                     $spalte => $groesse, 'zuschlag_je_durchgang_min' => 0,
                     'created_at' => $jetzt, 'updated_at' => $jetzt,
@@ -164,11 +168,32 @@ class GeraeteKatalogService
         ]);
     }
 
-    private function freierSlug(string $basis): string
+    /**
+     * Wem gehört das Standard-Vokabular? Der Besitzer des Typs „Topf" (ohne Eltern): null = global. Gibt es keinen Topf,
+     * aber Vokabular überhaupt, der häufigste Besitzer; ohne Vokabular `false` (dann nichts anlegen).
+     */
+    public function standardBesitzer(): int|null|false
+    {
+        $t = DB::table('foodalchemist_vocab_kitchen_equipment')->whereNull('deleted_at')->whereNull('parent_id');
+        $topf = (clone $t)->where(fn ($q) => $q->where('slug', 'topf')->orWhere('name', 'Topf'))->orderByRaw('team_id IS NOT NULL')->first();
+        if ($topf !== null) {
+            return $topf->team_id !== null ? (int) $topf->team_id : null;
+        }
+        $haeufig = (clone $t)->selectRaw('team_id, COUNT(*) AS n')->groupBy('team_id')->orderByDesc('n')->first();
+
+        return $haeufig === null ? false : ($haeufig->team_id !== null ? (int) $haeufig->team_id : null);
+    }
+
+    private function vonBesitzer(\Illuminate\Database\Query\Builder $q, ?int $besitzer): \Illuminate\Database\Query\Builder
+    {
+        return $besitzer === null ? $q->whereNull('team_id') : $q->where('team_id', $besitzer);
+    }
+
+    private function freierSlug(string $basis, ?int $besitzer = null): string
     {
         $slug = $basis !== '' ? $basis : 'geraet';
         $i = 2;
-        while (DB::table('foodalchemist_vocab_kitchen_equipment')->where('slug', $slug)->exists()) {
+        while ($this->vonBesitzer(DB::table('foodalchemist_vocab_kitchen_equipment'), $besitzer)->where('slug', $slug)->exists()) {
             $slug = $basis.'-'.$i++;
         }
 
