@@ -173,3 +173,47 @@ it('voice_tts_stimme: ungesetzt fällt auf alloy zurück, Roundtrip + unbekannte
     expect($bad->success)->toBeFalse()->and($bad->errorCode)->toBe('VALIDATION_ERROR');
     expect(app(TeamSettingsService::class)->voiceTtsStimme($this->rootTeam))->toBe('nova');   // unverändert
 });
+
+// 19.12.2026: Zuschlagsschema auf Team-Ebene per MCP (ohne Kalkulationsprofil)
+it('calculation_schema: team_settings.PUT schreibt das Team-Schema, Kalkulation rechnet damit, settings.GET liest es', function () {
+    $schema = [
+        ['key' => 'we', 'label' => 'Wareneinsatz (MEK)', 'type' => 'basis'],   // wie im Profil „BHG Standard“: ohne value
+        ['key' => 'lohn', 'label' => 'Lohn / Produktion (FEK)', 'type' => 'arbeitszeit', 'value' => 35],
+        ['key' => 'gemeinkosten', 'label' => 'Material-Gemeinkosten', 'type' => 'pct_mek', 'value' => 0],
+        ['key' => 'verwaltung', 'label' => 'Verwaltung & Vertrieb', 'type' => 'pct_hk', 'value' => 39],
+    ];
+    $res = $this->registry->get('foodalchemist.team_settings.PUT')->execute([
+        'settings' => ['calculation_schema' => $schema, 'calculation_reference_bases' => ['mek' => 1000, 'fek' => 0, 'hk' => 0]],
+    ], $this->kontext);
+    expect($res->success)->toBeTrue()
+        ->and($res->data['preise_werden_neu_gerechnet'])->toBeTrue();
+
+    $kalk = app(\Platform\FoodAlchemist\Services\Preis\KalkulationService::class);
+    expect(round($kalk->hk2($this->rootTeam, 10.0), 2))->toBe(13.9);   // 10 € HK × (1 + 39 %)
+
+    // hk2_surcharge_pct wirkt mit eigenem Schema nicht mehr
+    $this->registry->get('foodalchemist.team_settings.PUT')->execute(['settings' => ['hk2_surcharge_pct' => 50]], $this->kontext);
+    expect(round($kalk->hk2($this->rootTeam, 10.0), 2))->toBe(13.9);
+
+    $get = $this->registry->get('foodalchemist.settings.GET')->execute([], $this->kontext);
+    $k = $get->data['kalkulation'];
+    expect($k['calculation_schema_eigen'])->toBeTrue()
+        ->and(collect($k['calculation_schema'])->firstWhere('key', 'verwaltung')['value'])->toBe(39.0)
+        ->and($k['calculation_reference_bases']['mek'])->toBe(1000.0)
+        ->and($k['hk2_surcharge_pct'])->toBe(50.0)
+        ->and($k)->toHaveKeys(['stundensatz_eur', 'margin_pct', 'labor_overhead_pct']);
+
+    // null setzt zurück auf das Standard-Schema
+    $this->registry->get('foodalchemist.team_settings.PUT')->execute(['settings' => ['calculation_schema' => null]], $this->kontext);
+    $get = $this->registry->get('foodalchemist.settings.GET')->execute([], $this->kontext);
+    expect($get->data['kalkulation']['calculation_schema_eigen'])->toBeFalse();
+});
+
+it('calculation_schema: ungültige Blöcke → VALIDATION_ERROR, nichts geschrieben', function () {
+    $put = fn ($s) => $this->registry->get('foodalchemist.team_settings.PUT')->execute(['settings' => ['calculation_schema' => $s]], $this->kontext);
+    expect($put(['key' => 'x'])->success)->toBeFalse()                                                // kein Liste
+        ->and($put([['key' => 'a', 'type' => 'pct_xyz', 'value' => 1]])->success)->toBeFalse()       // Typ unbekannt
+        ->and($put([['key' => 'a', 'type' => 'pct_hk', 'value' => -1]])->success)->toBeFalse()       // negativ
+        ->and($put([['key' => 'a', 'type' => 'pct_hk', 'value' => 1], ['key' => 'a', 'type' => 'pct_mek', 'value' => 1]])->success)->toBeFalse();   // key doppelt
+    expect(app(TeamSettingsService::class)->rohWert($this->rootTeam, 'calculation_schema'))->toBeNull();
+});

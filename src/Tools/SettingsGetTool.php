@@ -57,6 +57,19 @@ class SettingsGetTool extends FoodAlchemistTool implements ToolContract, ToolMet
             'gerichte_station_id_von_team_id' => $svc->quelleTeamId($team, 'gerichte_station_id'),
             // Team-Standard je Koch-Vorgang nur noch für Stück-Rezepte; kg-Basisrezepte rechnen über Gerät und Teamprofil (19.12.2026)
             'default_topf_deckel_stueck' => $svc->defaultTopfDeckelStueck($team),
+            // 19.12.2026: Kalkulationswerte des Team-Standards (ohne Kalkulationsprofil) — vor team_settings.PUT den alten Stand lesen
+            'kalkulation' => [
+                'stundensatz_eur' => $svc->stundensatz($team),
+                'margin_pct' => $svc->margePct($team),
+                'labor_overhead_pct' => $svc->lohnnebenkostenPct($team),
+                'labor_cost_source' => $svc->laborCostSource($team),
+                'target_food_cost_pct' => $svc->rohWert($team, 'target_food_cost_pct'),
+                'hk2_surcharge_pct' => $svc->hk2Zuschlag($team),
+                'hk2_surcharge_hinweis' => 'Wirkt nur im Standard-Schema (Block gemeinkosten); mit eigenem calculation_schema zählt der Block im Schema.',
+                'calculation_schema_eigen' => is_array($svc->rohWert($team, 'calculation_schema')) && $svc->rohWert($team, 'calculation_schema') !== [],
+                'calculation_schema' => $svc->kalkulationSchema($team),   // gespeichert oder Standard, normalisiert
+                'calculation_reference_bases' => $svc->bezugsbasen($team),
+            ],
             'note' => 'Skalar-Config via team_settings.PUT. Vokabular/Taxonomie additiv/reversibel via vocab_*.POST/PUT/'
                 . 'TOGGLE/REORDER (nur eigene Team-Zeilen; globale/kanonische read-only; KEIN hartes DELETE — Entfernen = TOGGLE inaktiv).',
         ]);
