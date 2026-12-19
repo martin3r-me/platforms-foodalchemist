@@ -18,6 +18,7 @@ use Platform\FoodAlchemist\Services\Plattform\TeamProfilService;
  */
 class Teamprofil extends Component
 {
+    use \Platform\FoodAlchemist\Livewire\Concerns\PflegtProfilAusstattung;   // Zustand + Anzahl je Gerätegröße
     /** Spec 65: Bereich settings.teamprofil je Team — Felder schreiben sofort, Leiste Bearbeiten → Fertig. */
     use Concerns\MitEinstellungsSperre;
 
@@ -60,15 +61,6 @@ class Teamprofil extends Component
                 'notes' => trim($this->notizen) === '' ? null : trim($this->notizen),
             ]);
             $this->meldung = 'Kennzahlen gespeichert.';
-        });
-    }
-
-    /** $wert: vorhanden | nicht_vorhanden | unbekannt (leer = unbekannt). */
-    public function equipmentSetzen(int $equipmentId, string $wert): void
-    {
-        $this->aktion(function ($svc, $team, $user) use ($equipmentId, $wert) {
-            $svc->setzeEquipment($team, $user, $equipmentId, in_array($wert, ['vorhanden', 'nicht_vorhanden'], true) ? $wert : null);
-            $this->meldung = 'Gespeichert.';
         });
     }
 

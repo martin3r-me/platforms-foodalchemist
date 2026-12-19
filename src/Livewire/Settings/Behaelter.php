@@ -47,6 +47,9 @@ class Behaelter extends Component
 
     public ?string $meldung = null;
 
+    /** Spec Geräte/Ansatz §9: neue Größe je Gerätetyp (typ_id → Liter bzw. Einschübe). */
+    public array $groesseNeu = [];
+
     public function mount(): void
     {
         foreach (array_keys(self::VOKABULARE) as $key) {
@@ -199,6 +202,42 @@ class Behaelter extends Component
         $this->meldung = "«{$name}» gelöscht.";
     }
 
+    /** Größen-Variante anlegen (Topf 80 l, Kombidämpfer 10-1/1) — derselbe Weg wie settings_lists.POST. */
+    public function groesseAnlegen(int $typId): void
+    {
+        $team = Auth::user()?->currentTeamRelation;
+        if ($team === null) {
+            return;
+        }
+        try {
+            $v = app(\Platform\FoodAlchemist\Services\Einstellungen\EinstellungsListenService::class)
+                ->anlegen($team, 'equipment', ['typ_id' => $typId, 'groesse' => str_replace(',', '.', trim((string) ($this->groesseNeu[$typId] ?? '')))]);
+            unset($this->groesseNeu[$typId]);
+            $this->fehler = null;
+            $this->meldung = "«{$v['name']}» angelegt. Im Teamprofil die Anzahl eintragen.";
+        } catch (\InvalidArgumentException|\RuntimeException $e) {
+            $this->fehler = $e->getMessage();
+        }
+    }
+
+    /** Zuschlag je Durchgang (min) am eigenen Gerätetyp, z. B. Kipper reinigen zwischen zwei Durchgängen. */
+    public function zuschlagSetzen(int $typId, string $wert): void
+    {
+        $team = Auth::user()?->currentTeamRelation;
+        if ($team === null) {
+            return;
+        }
+        $w = trim(str_replace(',', '.', $wert));
+        try {
+            app(\Platform\FoodAlchemist\Services\Einstellungen\EinstellungsListenService::class)
+                ->aendern($team, 'equipment', $typId, ['zuschlag_je_durchgang_min' => $w === '' ? null : $w]);
+            $this->fehler = null;
+            $this->meldung = 'Zuschlag gespeichert.';
+        } catch (\InvalidArgumentException|\RuntimeException $e) {
+            $this->fehler = $e->getMessage();
+        }
+    }
+
     public function render()
     {
         $listen = [];
@@ -211,6 +250,20 @@ class Behaelter extends Component
             ];
         }
 
-        return view('foodalchemist::livewire.settings.behaelter', ['sperr' => $this->sperrZustand(), 'listen' => $listen]);
+        // Spec Geräte/Ansatz §9: im Chip-Katalog nur die Gerätetypen; ihre Größen stehen darunter in „Größen je Gerät".
+        $alleGeraete = $listen['equipment']['zeilen'] ?? collect();
+        if (isset($listen['equipment'])) {
+            $listen['equipment']['zeilen'] = $alleGeraete->whereNull('parent_id')->values();
+        }
+        $team = Auth::user()?->currentTeamRelation;
+        $groessen = $alleGeraete->whereNull('parent_id')->whereNotNull('kapazitaet_art')->map(fn ($typ) => [
+            'typ' => $typ,
+            'eigen' => TeamScope::owns($typ->team_id, $team),
+            'varianten' => $alleGeraete->where('parent_id', $typ->id)->sortBy(fn ($v) => (float) ($v->volumen_l ?? $v->einschuebe ?? 0))
+                ->map(fn ($v) => ['name' => $v->name, 'inaktiv' => (bool) $v->is_inactive,
+                    'kapazitaet' => \Platform\FoodAlchemist\Services\Produktion\GeraeteKatalogService::kapazitaetText($v, $typ->kapazitaet_art)])->values(),
+        ])->values();
+
+        return view('foodalchemist::livewire.settings.behaelter', ['sperr' => $this->sperrZustand(), 'listen' => $listen, 'geraeteGroessen' => $groessen]);
     }
 }

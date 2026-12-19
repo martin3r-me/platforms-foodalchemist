@@ -171,6 +171,31 @@
                                   placeholder="Was passiert in diesem Schritt? Temperatur und Zeit konkret." aria-label="Schritt {{ $s->position }}"
                                   @disabled(! $schreibbar) data-step-text></textarea>
 
+                        @if($zeitenAn)
+                            {{-- Spec Geräte/Ansatz §5: Art + Minuten. einmal = je Lauf, je Durchgang = je Gerätefüllung, passiv = Standzeit ohne Lohn. --}}
+                            @php $z = $zeiten[$s->id] ?? ['art' => null, 'fix' => null, 'kg' => null, 'quelle' => null]; @endphp
+                            <div class="flex flex-wrap items-center gap-1.5" data-step-zeit="{{ $s->id }}">
+                                <span class="inline-flex rounded-[var(--fa-radius-control)] border border-[var(--fa-line)] overflow-hidden" role="group" aria-label="Zeit-Art">
+                                    @foreach(['einmal' => 'einmal', 'je_durchgang' => 'je Durchgang', 'passiv' => 'passiv'] as $art => $artText)
+                                        <button type="button" wire:click="zeitArtSetzen({{ $s->id }}, '{{ $art }}')" @disabled(! $schreibbar)
+                                                aria-pressed="{{ $z['art'] === $art ? 'true' : 'false' }}" data-step-zeit-art="{{ $art }}"
+                                                class="px-2 h-7 text-[length:var(--fa-text-xs)] {{ $z['art'] === $art ? 'bg-[var(--fa-accent)] text-[var(--fa-on-accent,white)]' : 'text-[var(--fa-ink-2)] hover:bg-[var(--fa-surface-2)]' }}">{{ $artText }}</button>
+                                    @endforeach
+                                </span>
+                                @if($z['art'] !== null)
+                                    <x-fa::input size="sm" inputmode="decimal" class="w-20" wire:model.blur="zeiten.{{ $s->id }}.fix" placeholder="0" aria-label="Minuten fest" :disabled="! $schreibbar" data-step-zeit-fix />
+                                    <span class="text-[length:var(--fa-text-xs)] text-[var(--fa-ink-3)]">min fest</span>
+                                    @if($z['art'] !== 'passiv')
+                                        <x-fa::input size="sm" inputmode="decimal" class="w-20" wire:model.blur="zeiten.{{ $s->id }}.kg" placeholder="0" aria-label="Minuten je kg" :disabled="! $schreibbar" data-step-zeit-kg />
+                                        <span class="text-[length:var(--fa-text-xs)] text-[var(--fa-ink-3)]">min/kg</span>
+                                    @endif
+                                    @if($z['quelle'] === 'ki')<x-fa::badge tone="info">KI</x-fa::badge>@endif
+                                @else
+                                    <span class="text-[length:var(--fa-text-xs)] text-[var(--fa-ink-3)]">keine Zeit</span>
+                                @endif
+                            </div>
+                        @endif
+
                         @if($s->photos->isNotEmpty())
                             <div class="flex flex-wrap gap-2">
                                 @foreach($s->photos as $foto)

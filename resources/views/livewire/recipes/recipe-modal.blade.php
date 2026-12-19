@@ -368,41 +368,8 @@
         @endif
     </x-fa::section>
 
-    {{-- EQUIPMENT (§4.2.6) — gruppiert nach Vokabular-Gruppe. Chips = x-fa-Chip-Optik (echte Checkboxen). --}}
-    @php $eqGewaehlt = $equipmentListe->filter(fn ($g) => in_array((string) $g->id, $form['equipment_ids'], true)); @endphp
-    <x-fa::section title="Equipment" icon="heroicon-o-wrench-screwdriver" :meta="$eqGewaehlt->count() . ' gewählt'">
-        @if(!$neu)
-            <x-slot:actions>
-                <x-fa::ki-action action="kiEquipment" variant="ai" icon="heroicon-o-sparkles" label="Equipment vorschlagen"
-                    title="Vorschlag aus den Zutaten, landet in der Auswahl. Gespeichert wird erst mit Speichern."
-                    busy="Wird ermittelt …" flash="Equipment ermittelt" />
-            </x-slot:actions>
-        @endif
-        <div class="flex flex-col gap-3" data-rezept-equipment>
-            <div class="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-3 pb-3 border-b border-[var(--fa-line)]" data-equipment-gewaehlt>
-                <span class="sm:w-32 shrink-0 fa-t-label">Gewählt</span>
-                @if($eqGewaehlt->isNotEmpty())
-                    <span class="text-[length:var(--fa-text-md)] font-medium text-[var(--fa-accent)] leading-snug">{{ $eqGewaehlt->pluck('name')->join(' · ') }}</span>
-                @else
-                    <span class="{{ $hinweis }}">Noch nichts gewählt.</span>
-                @endif
-            </div>
-            @foreach($equipmentListe->groupBy(fn ($g) => $g->group_name ?? 'sonstig') as $gruppe => $geraete)
-                <div class="flex flex-col sm:flex-row sm:items-start gap-1.5 sm:gap-3">
-                    <span class="sm:w-32 shrink-0 sm:pt-1.5 fa-t-label">{{ ucfirst($gruppe) }}</span>
-                    <div class="flex flex-wrap gap-1.5 min-w-0">
-                        @foreach($geraete as $geraet)
-                            @php $eqOn = in_array((string) $geraet->id, $form['equipment_ids'], true); @endphp
-                            <label class="fa-chip" wire:key="eq-{{ $geraet->id }}">
-                                <input type="checkbox" wire:model.live="form.equipment_ids" value="{{ $geraet->id }}" class="sr-only" />
-                                <span class="gap-1">@if($eqOn)@svg('heroicon-m-check', 'w-3.5 h-3.5 shrink-0')@endif{{ $geraet->name }}</span>
-                            </label>
-                        @endforeach
-                    </div>
-                </div>
-            @endforeach
-        </div>
-    </x-fa::section>
+    {{-- Spec Geräte/Ansatz §9: Geräte, Zeiten und Lohn in einem Block (vorher Equipment hier, Zeiten in den Eigenschaften) --}}
+    @include('foodalchemist::livewire.recipes.partials.produktion')
     @else
         <p class="{{ $laedt }}" data-rezept-tab-laedt="preparation">Zubereitung wird geladen …</p>
     @endif
@@ -522,30 +489,14 @@
         @if(!$neu)<p class="{{ $hinweis }}">Text {{ $herkunftText($zustaende['description']) }}.</p>@endif
     </x-fa::section>
 
-    {{-- EIGENSCHAFTEN (§4.2.4) — Zeiten, Mengen je Kochvorgang, Charakter --}}
+    {{-- EIGENSCHAFTEN (§4.2.4) — Charakter. Zeiten und Mengen je Durchgang: Reiter Zubereitung, Block Produktion. --}}
     <x-fa::section title="Eigenschaften" icon="heroicon-o-adjustments-horizontal">
         <x-slot:actions>
             <x-fa::ki-action action="kiEigenschaften" variant="ai" icon="heroicon-o-sparkles" label="Eigenschaften schätzen"
-                title="Arbeitszeit, Temperatur, Funktion und Geschmack schätzen. Landet in den Feldern, gespeichert wird erst mit Speichern."
+                title="Temperatur, Funktion und Geschmack schätzen (Zeiten landen im Reiter Zubereitung). Gespeichert wird erst mit Speichern."
                 busy="Wird geschätzt …" flash="Eigenschaften geschätzt" />
         </x-slot:actions>
         <div class="grid gap-4 sm:grid-cols-2">
-            <x-fa::field label="Arbeitszeit (min)" for="rezept-arbeitszeit" hint="Aktiv, je Kochvorgang">
-                <x-fa::input id="rezept-arbeitszeit" type="number" min="0" wire:model="form.work_time_min" numeric />
-            </x-fa::field>
-            <x-fa::field label="Gar- und Standzeit (min)" for="rezept-standzeit" hint="Passiv, z. B. Köcheln oder Ziehen (Durchlaufzeit)">
-                <x-fa::input id="rezept-standzeit" type="number" min="0" wire:model="form.standzeit_min" numeric placeholder="0" data-recipe-standzeit />
-            </x-fa::field>
-            <x-fa::field label="Zusätzliche Personenminuten" for="rezept-var-zeit" hint="Wächst mit der Menge">
-                <x-fa::input id="rezept-var-zeit" inputmode="decimal" wire:model="form.variable_work_time_min" numeric placeholder="0" />
-            </x-fa::field>
-            <x-fa::choice name="form.variable_work_time_basis" :live="false" label="Personenminuten je" :options="['kg' => 'kg', 'piece' => 'Stück', 'portion' => 'Portion']" />
-            <x-fa::field label="Höchstmenge je Kochvorgang (kg)" for="rezept-topf-kg" hint="Leer = Standardkessel (20 kg)">
-                <x-fa::input id="rezept-topf-kg" inputmode="decimal" wire:model="form.batch_max_kg" numeric placeholder="20" data-recipe-topf />
-            </x-fa::field>
-            <x-fa::field label="Höchstmenge je Kochvorgang (Stück)" for="rezept-topf-stueck" hint="Für Stückrezepte, leer = 200">
-                <x-fa::input id="rezept-topf-stueck" inputmode="decimal" wire:model="form.batch_max_pieces" numeric placeholder="200" data-recipe-topf-stueck />
-            </x-fa::field>
             <x-fa::field label="Temperatur" for="rezept-temperatur">
                 <x-fa::input id="rezept-temperatur" wire:model="form.temperature" placeholder="z. B. raumtemperatur, warm, kalt" />
             </x-fa::field>
@@ -575,14 +526,11 @@
     {{-- Produktion / Auto-Planer (2026-08-03): eigene Sektion — Parität mit dem Gericht-Editor.
          Der Auto-Planer (ProductionPlanService) routet über recipe.default_station_id. --}}
     <x-fa::section title="Produktionsplanung" icon="heroicon-o-calendar-days" description="Danach plant die Produktion dieses Rezept automatisch ein.">
-        <div class="grid gap-4 sm:grid-cols-3" data-recipe-produktion>
+        <div class="grid gap-4 sm:grid-cols-2" data-recipe-produktion>
             <x-fa::field label="Posten" for="rezept-posten">
                 <x-fa::select id="rezept-posten" wire:model="form.default_station_id" placeholder="Kein Posten" data-recipe-default-station>
                     @foreach($posten as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach
                 </x-fa::select>
-            </x-fa::field>
-            <x-fa::field label="Rüstzeit (min)" for="rezept-ruestzeit" hint="Einmal je Lauf">
-                <x-fa::input id="rezept-ruestzeit" type="number" min="0" wire:model="form.setup_time_min" numeric placeholder="0" data-recipe-setup />
             </x-fa::field>
             <x-fa::field label="Vorproduzierbar (Tage)" for="rezept-vorlauf" hint="0 = nur am Einsatztag">
                 <x-fa::input id="rezept-vorlauf" type="number" min="0" max="14" wire:model="form.max_vorlauf_tage" numeric placeholder="offen" data-recipe-vorlauf />
