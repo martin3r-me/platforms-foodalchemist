@@ -18,6 +18,12 @@ final class RezeptAnker
 {
     private static int $n = 0;
 
+    /** Zähler auf 0 — für Golden-Tests, deren GP-Namen („… (Test n)“) sonst von der Testreihenfolge abhängen. */
+    public static function zuruecksetzen(): void
+    {
+        self::$n = 0;
+    }
+
     public static function gib(FoodAlchemistRecipe $rezept, int $ankerId, string $gramm = '100'): FoodAlchemistRecipeIngredient
     {
         self::$n++;

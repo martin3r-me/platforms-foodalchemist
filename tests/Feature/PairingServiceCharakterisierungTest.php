@@ -59,6 +59,10 @@ function pairingCharakterGolden(string $schluessel, mixed $ist): void
     expect($ist)->toBe($alle[$schluessel]);
 }
 
+// Golden-Namen („… (Test n)“) zählen über die Datei hoch — einmal je Datei auf 0, sonst hängt das Ergebnis davon ab,
+// welche Tests vorher im selben Prozess liefen (die Ursache für die „flaky“ Läufe in der vollen Suite).
+beforeAll(fn () => \Platform\FoodAlchemist\Tests\Support\RezeptAnker::zuruecksetzen());
+
 beforeEach(function () {
     $this->seedTeamHierarchy();
     $this->actingAs($this->makeUser($this->rootTeam, 'Root'));
