@@ -36,6 +36,8 @@ class GeraeteAnsatzService
     /** @var array<string, \Illuminate\Support\Collection> Teamprofil-Varianten je Team (je Anfrage zwischengespeichert). */
     private array $profilCache = [];
 
+    private array $statusCache = [];
+
     public function __construct(private readonly RezeptBehaelterRechnung $behaelter) {}
 
     /**
@@ -189,6 +191,23 @@ class GeraeteAnsatzService
             return [];
         }
         $varianten = $this->teamVarianten($team)->whereIn('parent_id', $typen->pluck('id'));
+        // Entscheid Dominique 19.12.2026: Typ im Teamprofil vorhanden (oder Standardausstattung), aber keine Größe angehakt →
+        // mit der Standardgröße des Typs rechnen statt „Gerät fehlt“.
+        $mitGroesse = $varianten->pluck('parent_id')->unique();
+        $ohne = $typen->reject(fn ($t) => $mitGroesse->contains($t->id));
+        if ($ohne->isNotEmpty()) {
+            $status = $this->teamTypStatus($team);
+            foreach ($ohne as $t) {
+                if (($status[(int) $t->id] ?? null) !== 'vorhanden') {
+                    continue;
+                }
+                $v = $this->standardGroesse($team, $t);
+                if ($v !== null) {
+                    $varianten->push($v);
+                    $hinweise[] = sprintf('Größe nicht gepflegt: %s ist im Teamprofil vorhanden, aber ohne Größe — gerechnet mit der Standardgröße %s.', $t->name, $v->name);
+                }
+            }
+        }
         if ($varianten->isEmpty()) {
             $hinweise[] = sprintf('Gerät fehlt: keine Variante von %s im Teamprofil angehakt — gerechnet mit einem Ansatz für die ganze Menge.',
                 $typen->pluck('name')->implode(', '));
@@ -334,6 +353,50 @@ class GeraeteAnsatzService
             });
     }
 
+    /**
+     * Standardgröße je Gerätetyp (Entscheid 19.12.2026), wenn ein Team den Typ hat, aber keine Größe angehakt ist.
+     * Wert = Liter bzw. Einschübe GN 1/1; gewählt wird die sichtbare Variante, die dem Wert am nächsten liegt.
+     */
+    public const STANDARD_GROESSE = [
+        'topf' => 20, 'ivario' => 100, 'kippbratpfanne' => 150, 'kochkessel' => 100,
+        'kombidaempfer' => 10, 'kuechenmaschineplanetenruehrwerk' => 20, 'thermomix' => 2,
+    ];
+
+    private function standardGroesse(Team $team, object $typ): ?FoodAlchemistVocabKochequipment
+    {
+        $alle = FoodAlchemistVocabKochequipment::visibleToTeam($team)->where('parent_id', $typ->id)->where('is_inactive', false)->get();
+        $mass = fn ($v) => (float) ($typ->kapazitaet_art === GeraeteKatalogService::ART_EINSCHUEBE ? ($v->einschuebe ?? 0) : ($v->volumen_l ?? 0));
+        $alle = $alle->filter(fn ($v) => $mass($v) > 0)->sortBy($mass)->values();
+        if ($alle->isEmpty()) {
+            return null;
+        }
+        $ziel = self::STANDARD_GROESSE[\Platform\FoodAlchemist\Support\Text::falte((string) $typ->name, \Platform\FoodAlchemist\Support\Text::KOMPAKT)] ?? null;
+        if ($ziel === null) {
+            return $alle->get(intdiv($alle->count() - 1, 2));   // ohne Vorgabe: die mittlere Größe
+        }
+
+        return $alle->sortBy(fn ($v) => [abs($mass($v) - $ziel), $mass($v)])->first();
+    }
+
+    /** Wirksamer Status der Gerätetypen im Teamprofil (vorhanden auch über Standardausstattung). @return array<int, string> */
+    private function teamTypStatus(Team $team): array
+    {
+        // Direkt aus der Tabelle (wie teamVarianten), nicht über TeamProfilService: der hängt selbst an Produktion (Kreis-Abhängigkeit).
+        return $this->statusCache[(string) $team->id] ??= (function () use ($team) {
+            $gepflegt = DB::table('foodalchemist_team_profile_equipment')->where(Profiltraeger::team($team)->schluessel())
+                ->whereNull('deleted_at')->pluck('status', 'equipment_id')->map(fn ($s) => (string) $s)->all();
+            $standard = DB::table('foodalchemist_vocab_kitchen_equipment')->whereNull('deleted_at')->whereNull('parent_id')
+                ->where('is_standard', true)->pluck('id')->all();
+            foreach ($standard as $id) {
+                if (($gepflegt[(int) $id] ?? 'unbekannt') === 'unbekannt') {
+                    $gepflegt[(int) $id] = 'vorhanden';   // Standardausstattung gilt ohne Gegenangabe als vorhanden
+                }
+            }
+
+            return $gepflegt;
+        })();
+    }
+
     /** Ausdrücklich angehakte Varianten des Teamprofils (status vorhanden, Varianten sichtbar und aktiv). */
     private function teamVarianten(Team $team): \Illuminate\Support\Collection
     {
@@ -350,6 +413,7 @@ class GeraeteAnsatzService
     public function vergiss(): void
     {
         $this->profilCache = [];
+        $this->statusCache = [];
     }
 
     /**
