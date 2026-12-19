@@ -297,6 +297,10 @@ it('Testbefund 19.12.2026 (2): Zukaufware ohne Gerät, Deckel und Durchgänge; D
     expect($z['durchgaenge'])->toBe(1)->and($z['quelle'])->toBe('zukauf')->and($z['hinweise'])->toBe([]);
     $codes = array_column(app(\Platform\FoodAlchemist\Services\Reife\RecipeReifeAdapter::class)->messe($this->rootTeam, $zukauf->id)['luecken'], 'schwere', 'code');
     expect($codes)->not->toHaveKey('geraetetyp');
+    // nur der Namenszusatz, keine Fertigungstiefe (Bestand)
+    $nurName = $this->gulasch($this->rootTeam, ['name' => 'Pudding: Schokolade (Zukauf)', 'production_depth' => null], false);
+    DB::table('foodalchemist_recipe_equipment')->where('recipe_id', $nurName->id)->delete();
+    expect(app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->waehle($this->rootTeam, $nurName->fresh(), 28)['quelle'])->toBe('zukauf');
 
     $kopie = app(RecipeService::class)->duplicate($this->rootTeam, $this->gulasch->id, 'Gulasch Kopie');
     $geraete = fn (int $id) => DB::table('foodalchemist_recipe_equipment')->where('recipe_id', $id)->orderBy('equipment_id')
