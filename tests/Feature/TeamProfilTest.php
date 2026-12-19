@@ -179,3 +179,19 @@ it('MCP: team_profile.PUT/GET und machbarkeit.CHECK, Rechte werden durchgesetzt 
     $chk = (new MachbarkeitCheckTool)->execute(['recipe_ids' => [$r->id], 'team_id' => $this->childA->id], new ToolContext($this->rootUser, $this->rootTeam));
     expect($chk->success)->toBeTrue()->and($chk->data['ergebnisse'][0]['status'])->toBe('warnung');
 });
+
+it('19.12.2026: neues Team ohne Profil — Schneebesen und Kochmesser sind Standard (kein Hinweis), Pacojet ist unbekannt', function () {
+    $eq = fn (string $name, bool $standard) => FoodAlchemistVocabKochequipment::create(['team_id' => null, 'slug' => \Illuminate\Support\Str::slug($name),
+        'name' => $name, 'sort_order' => 10, 'is_standard' => $standard]);
+    $besen = $eq('Schneebesen', true);
+    $messer = $eq('Kochmesser', true);
+    $paco = $eq('Pacojet', false);
+
+    $r = $this->makeRecipe($this->childA, 'Creme TEST');
+    ($this->braucht)($r, $besen, $messer);
+    expect(($this->status)($r)['status'])->toBe('ok')->and(($this->status)($r)['hinweise'])->toBe([]);
+
+    ($this->braucht)($r, $paco);
+    $s = ($this->status)($r);
+    expect($s['status'])->toBe('hinweis')->and(array_column($s['hinweise'], 'equipment'))->toBe(['Pacojet']);
+});

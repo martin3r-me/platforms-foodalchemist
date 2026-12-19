@@ -72,6 +72,17 @@ it('Schritt-Editor: Art-Knopf und Minuten schreiben die Schrittzeit (Quelle manu
     expect($step->fresh()->zeit_art)->toBe('passiv')->and($step->fresh()->zeit_je_kg_min)->toBeNull();
 });
 
+it('Schritt-Editor: passiver Schritt hat den Schalter „belegt Gerät“ ↔ „parallel“ (Entscheid 19.12.2026)', function () {
+    $step = FoodAlchemistRecipeStep::where('recipe_id', $this->gulasch->id)->where('zeit_art', 'passiv')->firstOrFail();
+    expect($step->belegt_geraet)->toBeNull()->and($step->belegtGeraet())->toBeTrue();   // „Schmoren“ aus dem Text
+
+    Livewire::test(StepEditor::class, ['recipeId' => $this->gulasch->id])
+        ->assertSeeHtml('data-step-belegt-geraet')->assertSee('belegt Gerät')
+        ->call('belegtGeraetUmschalten', $step->id)
+        ->assertSee('parallel');
+    expect($step->fresh()->belegt_geraet)->toBeFalse();
+});
+
 it('Teamprofil: Größen stehen unter ihrem Gerät, eine Anzahl hakt die Größe an, ein Zustandswechsel behält sie', function () {
     $iv100 = DB::table('foodalchemist_vocab_kitchen_equipment')->where('parent_id', $this->typId('iVario'))->where('volumen_l', 100)->value('id');
     $lw = Livewire::test(\Platform\FoodAlchemist\Livewire\Settings\Teamprofil::class)

@@ -184,6 +184,14 @@
                                 @if($z['art'] !== null)
                                     <x-fa::input size="sm" inputmode="decimal" class="w-20" wire:model.blur="zeiten.{{ $s->id }}.fix" placeholder="0" aria-label="Minuten fest" :disabled="! $schreibbar" data-step-zeit-fix />
                                     <span class="fa-t-muted">min fest</span>
+                                    @if($z['art'] === 'passiv')
+                                        {{-- Entscheid 19.12.2026: belegt das Gerät → im Durchlauf je Durchgang; parallel (Kühlen, Ruhen) → einmal je Lauf --}}
+                                        <x-fa::button size="sm" :variant="($z['belegt'] ?? true) ? 'primary' : 'ghost'" wire:click="belegtGeraetUmschalten({{ $s->id }})" :disabled="! $schreibbar"
+                                                aria-pressed="{{ ($z['belegt'] ?? true) ? 'true' : 'false' }}" data-step-belegt-geraet
+                                                title="An: belegt das Gerät, zählt im Durchlauf je Durchgang (Schmoren). Aus: läuft parallel, einmal je Lauf (Kühlen, Ruhen).">
+                                            {{ ($z['belegt'] ?? true) ? 'belegt Gerät' : 'parallel' }}</x-fa::button>
+                                        @if(($z['belegt_quelle'] ?? null) === 'text')<span class="fa-t-muted">(aus Text)</span>@endif
+                                    @endif
                                     @if($z['art'] !== 'passiv')
                                         <x-fa::input size="sm" inputmode="decimal" class="w-20" wire:model.blur="zeiten.{{ $s->id }}.kg" placeholder="0" aria-label="Minuten je kg" :disabled="! $schreibbar" data-step-zeit-kg />
                                         <span class="fa-t-muted">min/kg</span>

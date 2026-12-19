@@ -200,6 +200,12 @@ class StepEditor extends Component
         $this->zeitSchreiben($stepId, ['zeit_art' => $alt === $art ? null : $art]);
     }
 
+    /** Passiver Schritt: belegt das Gerät (je Durchgang) ↔ läuft parallel (einmal je Lauf). Gilt der Textwert, wird er festgeschrieben. */
+    public function belegtGeraetUmschalten(int $stepId): void
+    {
+        $this->zeitSchreiben($stepId, ['belegt_geraet' => ! ($this->zeiten[$stepId]['belegt'] ?? true)]);
+    }
+
     public function updatedZeiten(mixed $value, ?string $key = null): void
     {
         if (! $this->sofortSchreibenErlaubt()) {   // Spec 65
@@ -670,7 +676,8 @@ class StepEditor extends Component
             $this->texte[$s->id] = (string) $s->text;
             $this->phasen[$s->id] = (string) ($s->phase ?? '');
             $this->zeiten[$s->id] = ['art' => $s->zeit_art, 'fix' => $s->zeit_fix_min !== null ? (float) $s->zeit_fix_min : null,
-                'kg' => $s->zeit_je_kg_min !== null ? (float) $s->zeit_je_kg_min : null, 'quelle' => $s->zeit_quelle];
+                'kg' => $s->zeit_je_kg_min !== null ? (float) $s->zeit_je_kg_min : null, 'quelle' => $s->zeit_quelle,
+                'belegt' => $s->belegtGeraet(), 'belegt_quelle' => $s->belegt_geraet === null ? 'text' : 'gepflegt'];
         }
     }
 

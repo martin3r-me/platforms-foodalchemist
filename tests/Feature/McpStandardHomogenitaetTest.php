@@ -41,7 +41,7 @@ it('equipment_standard.PUT: Trockenlauf ist Standard und schreibt nichts; dry_ru
 
     $r = (new EquipmentStandardPutTool)->execute([], ($this->ctx)($this->admin));
     expect($r->success)->toBeTrue()->and($r->data['trockenlauf'])->toBeTrue()->and(array_column($r->data['neu'], 'name'))->toBe(['Topf'])
-        ->and(array_column($r->data['zurueck'], 'name'))->toBe(['Kombidämpfer'])->and(count($r->data['nicht_gefunden']))->toBe(14);
+        ->and(array_column($r->data['zurueck'], 'name'))->toBe(['Kombidämpfer'])->and(count($r->data['nicht_gefunden']))->toBe(33);
     expect($topf->fresh()->is_standard)->toBeFalse()->and($kombi->fresh()->is_standard)->toBeTrue();     // nichts geschrieben
 
     $w = (new EquipmentStandardPutTool)->execute(['dry_run' => false], ($this->ctx)($this->admin));
@@ -50,6 +50,18 @@ it('equipment_standard.PUT: Trockenlauf ist Standard und schreibt nichts; dry_ru
 
     $nochmal = (new EquipmentStandardPutTool)->execute(['dry_run' => false], ($this->ctx)($this->admin));
     expect($nochmal->data['neu'])->toBe([])->and($nochmal->data['zurueck'])->toBe([])->and(array_column($nochmal->data['schon'], 'name'))->toBe(['Topf']);
+});
+
+it('equipment_standard.PUT 19.12.2026: Liste per ID oder Name, hinzufuegen/entfernen; Modus ohne Liste → Fehler', function () {
+    $topf = FoodAlchemistVocabKochequipment::create(['team_id' => null, 'slug' => 'topf', 'name' => 'Topf', 'is_standard' => true]);
+    $paco = FoodAlchemistVocabKochequipment::create(['team_id' => null, 'slug' => 'pacojet', 'name' => 'Pacojet']);
+    $run = fn (array $a) => (new EquipmentStandardPutTool)->execute($a, ($this->ctx)($this->admin));
+
+    expect($run(['liste' => [(string) $paco->id], 'modus' => 'hinzufuegen', 'dry_run' => false])->success)->toBeTrue();
+    expect($paco->fresh()->is_standard)->toBeTrue()->and($topf->fresh()->is_standard)->toBeTrue();
+    expect($run(['liste' => ['PACOJET'], 'modus' => 'entfernen', 'dry_run' => false])->success)->toBeTrue();
+    expect($paco->fresh()->is_standard)->toBeFalse()->and($topf->fresh()->is_standard)->toBeTrue();
+    expect($run(['modus' => 'entfernen'])->success)->toBeFalse();
 });
 
 it('equipment_standard.PUT: nur Plattform-Admin, auch der Trockenlauf; Inhaber, Betrachter und KI bekommen FORBIDDEN', function () {
