@@ -401,3 +401,21 @@ it('Plausibilitätstest 19.12.2026 (1): passive Zeit je Durchgang nur, wenn sie 
     expect($nachText['Schmoren 2 h'])->toBeTrue()->and($nachText['Im Kühlraum abkühlen lassen'])->toBeTrue()
         ->and($nachText['Rindfleisch würfeln'])->toBeNull();
 });
+
+it('19.12.2026: Küchenmaschine ist Standard-Typ, ihre Größen aber nie — 50 kg ohne gepflegte Größe = 1 Durchgang, „Gerät fehlt“', function () {
+    $typ = DB::table('foodalchemist_vocab_kitchen_equipment')->insertGetId(['uuid' => (string) \Illuminate\Support\Str::uuid7(), 'team_id' => null,
+        'slug' => 'kuechenmaschine-t', 'name' => 'Küchenmaschine / Planetenrührwerk', 'kapazitaet_art' => 'volumen', 'is_standard' => true,
+        'sort_order' => 1, 'created_at' => now(), 'updated_at' => now()]);
+    DB::table('foodalchemist_vocab_kitchen_equipment')->insert(['uuid' => (string) \Illuminate\Support\Str::uuid7(), 'team_id' => null,
+        'slug' => 'pr-30-t', 'name' => 'Planetenrührwerk 30 l', 'parent_id' => $typ, 'volumen_l' => 30, 'is_standard' => true,
+        'sort_order' => 1, 'created_at' => now(), 'updated_at' => now()]);
+    $r = $this->gulasch($this->rootTeam, ['name' => 'Bavarois TEST'], false);
+    DB::table('foodalchemist_recipe_equipment')->where('recipe_id', $r->id)->delete();
+    DB::table('foodalchemist_recipe_equipment')->insert(['recipe_id' => $r->id, 'equipment_id' => $typ, 'ist_standard' => true,
+        'source' => 'manual', 'created_at' => now(), 'updated_at' => now()]);
+    app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->vergiss();
+
+    $w = app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->waehle($this->rootTeam, $r->fresh(), 50);
+    expect($w['durchgaenge'])->toBe(1)->and($w['variante'])->toBeNull()
+        ->and(implode(' ', $w['hinweise']))->toContain('Gerät fehlt');
+});

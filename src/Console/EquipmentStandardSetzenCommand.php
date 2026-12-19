@@ -6,7 +6,7 @@ use Illuminate\Console\Command;
 use Platform\FoodAlchemist\Services\Produktion\EquipmentStandardService;
 
 /**
- * Spec 82 §6 — Standardausstattung im Equipment-Vokabular setzen (Dominique 13.10.: 15 Einträge).
+ * Spec 82 §6 — Standardausstattung im Equipment-Vokabular setzen (13.10.2026, erweitert 19.12.2026).
  *
  * Idempotent: setzt genau diese Liste auf `is_standard = 1` und alle anderen Einträge auf 0. Gematcht wird nach
  * Name (Groß-/Kleinschreibung, Umlaute und Sonderzeichen egal). Bewusst ein Befehl und keine Migration: ein Deploy
@@ -19,7 +19,7 @@ class EquipmentStandardSetzenCommand extends Command
 
     protected $signature = 'foodalchemist:equipment-standard-setzen {--dry-run : nur anzeigen, nichts schreiben}';
 
-    protected $description = 'Setzt das Flag Standardausstattung am Equipment-Vokabular (15 Einträge), idempotent';
+    protected $description = 'Setzt das Flag Standardausstattung am Equipment-Vokabular (bestätigte Liste), idempotent';
 
     public function handle(EquipmentStandardService $service): int
     {

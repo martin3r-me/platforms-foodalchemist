@@ -19,8 +19,9 @@ class EquipmentStandardPutTool extends WareneingangTool implements ToolContract,
 
     public function getDescription(): string
     {
-        return 'Setzt das Flag Standardausstattung am Equipment-Vokabular auf die bestätigte Liste von 15 Geräten (Topf, Kasserolle, Pfanne, Chinois / Passiersieb, Backblech, '
-            .'Bräter, Spritzbeutel, Kuchenform, Stabmixer, Pürierstab, Mixer, Küchenmaschine / Planetenrührwerk, Induktionsplatte, Mörser, Mandoline / Hobel), alle anderen auf aus. '
+        return 'Setzt das Flag Standardausstattung am Equipment-Vokabular (nur Gerätetypen, nie Größen-Varianten). Ohne liste: die bestätigte Liste '
+            .'(Grundgeräte wie Topf, Pfanne, Stabmixer, Küchenmaschine / Planetenrührwerk plus Handwerkzeug wie Kochmesser, Schneebesen, Küchenwaage, Schüssel, Gastronorm-Behälter). '
+            .'liste = IDs oder Namen; modus ersetzen (Standard: die Liste IST die Standardausstattung, alle anderen aus) | hinzufuegen | entfernen. Inaktive Einträge (Dubletten) werden nie Standard. '
             .'Standardausstattung gilt in jedem Teamprofil als vorhanden, solange ein Team sie nicht ausdrücklich als fehlend markiert. '
             .'dry_run ist STANDARD (true): zeigt nur neu gesetzt, schon gesetzt, zurückgesetzt, nicht gefunden. Mit dry_run=false wird wirklich geschrieben und protokolliert (idempotent). '
             .'Nur Plattform-Admin, sonst FORBIDDEN. Das Vokabular gilt plattformweit.';
@@ -28,7 +29,11 @@ class EquipmentStandardPutTool extends WareneingangTool implements ToolContract,
 
     public function getSchema(): array
     {
-        return ['type' => 'object', 'properties' => ['dry_run' => ['type' => 'boolean', 'description' => 'Standard true (nur anzeigen).']]];
+        return ['type' => 'object', 'properties' => [
+            'dry_run' => ['type' => 'boolean', 'description' => 'Standard true (nur anzeigen).'],
+            'liste' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'IDs oder Namen der Gerätetypen; leer = bestätigte Standardliste'],
+            'modus' => ['type' => 'string', 'enum' => EquipmentStandardService::MODI, 'description' => 'ersetzen (Standard) | hinzufuegen | entfernen'],
+        ]];
     }
 
     public function execute(array $arguments, ToolContext $context): ToolResult
@@ -36,13 +41,18 @@ class EquipmentStandardPutTool extends WareneingangTool implements ToolContract,
         return $this->ausfuehren($context, function (Team $team) use ($arguments, $context) {
             $svc = app(EquipmentStandardService::class);
             $dry = (bool) ($arguments['dry_run'] ?? true);
+            $liste = is_array($arguments['liste'] ?? null) && $arguments['liste'] !== [] ? array_values($arguments['liste']) : null;
+            $modus = (string) ($arguments['modus'] ?? 'ersetzen');
+            if ($liste === null && $modus !== 'ersetzen') {
+                throw new \RuntimeException('modus hinzufuegen/entfernen braucht eine liste.');
+            }
             if ($dry) {
                 $svc->nurPlattformAdminOeffentlich($context->user, 'Standardausstattung einsehen');
 
-                return $svc->setzen(true);
+                return $svc->setzen(true, $liste, $modus);
             }
 
-            return $svc->schreiben($context->user) + ['hinweis' => 'Geschrieben und protokolliert.'];
+            return $svc->schreiben($context->user, $liste, $modus) + ['hinweis' => 'Geschrieben und protokolliert.'];
         });
     }
 
