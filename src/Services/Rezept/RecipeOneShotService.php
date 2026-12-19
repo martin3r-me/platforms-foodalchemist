@@ -415,6 +415,9 @@ class RecipeOneShotService
                 // der Prompt fragt sie an, bekam aber nie eine Bezugsgröße.
                 'yield_kg' => $recipe->yield_kg_manual ?? $recipe->yield_kg,
                 'yield_pieces' => $recipe->yield_pieces,
+                // Wareneinsatz nach Bedarf (19.12.2026): Mindestmenge im selben Aufruf, kein eigener Durchlauf
+                'ist_basisrezept' => ! $recipe->is_sales_recipe,
+                'ansatz_min_kg' => $recipe->ansatz_min_kg,
                 'preparation' => $recipe->preparation,
                 'zutaten' => $recipe->ingredients()->whereNull('deleted_at')->with(['gp:id,name', 'referencedRecipe:id,name'])->orderBy('position')->limit(30)->get()->map->anzeigeName()->filter()->values()->all(),
             ], [
@@ -492,6 +495,17 @@ class RecipeOneShotService
                 }
             }
 
+            // Mindestmenge (19.12.2026): nur Basisrezept, nie über einen gepflegten Wert (manuell) und nie bei Zukauf (Gebinde-Automatik);
+            // ohne refresh nur, wenn noch leer
+            $minKi = $vorschlag->werte['ansatz_min_kg'] ?? null;
+            if (! $recipe->is_sales_recipe && is_numeric($minKi) && (float) $minKi >= 0
+                && $recipe->ansatz_min_quelle !== 'manuell'
+                && ! \Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::istZukauf($recipe)
+                && ($refresh || $recipe->ansatz_min_kg === null)) {
+                $update['ansatz_min_kg'] = round((float) $minKi, 3);
+                $update['ansatz_min_quelle'] = 'ki';
+            }
+
             if ($update === []) {
                 return ['status' => $refresh ? 'leer' : 'gefuellt_geschuetzt'];
             }
@@ -510,6 +524,7 @@ class RecipeOneShotService
                 'function' => $update['function'] ?? $recipe->function,
                 'batch_max_kg' => $update['batch_max_kg'] ?? $recipe->batch_max_kg,
                 'batch_max_pieces' => $update['batch_max_pieces'] ?? $recipe->batch_max_pieces,
+                'ansatz_min_kg' => $recipe->ansatz_min_kg,
             ];
         } catch (\Platform\FoodAlchemist\Exceptions\KiAuftragAusstehendException) {
             return ['status' => 'wartet_auf_ki'];   // externer Weg: die Lagerung wartet darauf (liest Temperatur und Funktion)
@@ -1123,7 +1138,7 @@ class RecipeOneShotService
             // Override-First (Weg-B-Befund 5, 12.10.): eine gepflegte Klasse bleibt; die Kaskade füllt nur eine leere.
             $standard = $this->darreichungen->ensureStandard($team, $recipe->id, 'one_shot');
             if ($standard !== null && $standard->markup_class_id === null
-                && ($ak = $this->markupKaskade($team, $recipe)['id']) !== null) {
+                && ($kas = $this->markupKaskade($team, $recipe))['quelle'] !== 'team' && ($ak = $kas['id']) !== null) {
                 $this->darreichungen->aktualisieren($team, (int) $standard->id, ['markup_class_id' => $ak]);
             } elseif ($standard !== null && $standard->price_mode === 'auto' && $standard->sales_net === null) {
                 // Spec 85 D-1 PR-C: eine vorhandene Auto-Darreichung ohne gerechneten VK (z. B. angelegt, bevor die Zutaten standen)
@@ -1266,6 +1281,10 @@ class RecipeOneShotService
         }
         if (($ak = $sichtbar($recipe->dishMainGroup?->default_markup_class_id)) !== null) {
             return ['id' => (int) $ak->id, 'code' => $ak->code, 'quelle' => 'hauptgruppe'];
+        }
+        // Preisklassen neu (19.12.2026): ohne gesetzte Klasse gilt der Team-Standard — wird NICHT festgeschrieben (wirkt live im Preisweg)
+        if (($ak = $sichtbar($this->settings->defaultMarkupClassId($team))) !== null) {
+            return ['id' => (int) $ak->id, 'code' => $ak->code, 'quelle' => 'team'];
         }
 
         return ['id' => null, 'code' => null, 'quelle' => 'keine'];

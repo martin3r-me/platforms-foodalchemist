@@ -24,6 +24,7 @@ class FoodAlchemistMarkupClass extends Model
         'class_factor_pct' => 'decimal:3',
         'rounding_decimals' => 'integer',
         'pricing_v2_migrated_at' => 'datetime',
+        'service_inkludiert' => 'boolean',
         'is_inactive' => 'boolean',
     ];
 

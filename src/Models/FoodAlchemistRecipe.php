@@ -63,6 +63,7 @@ class FoodAlchemistRecipe extends Model
         'variable_work_time_min' => 'decimal:3',
         'standzeit_min' => 'integer',   // passive Gar-/Standzeit (Durchlaufzeit, bindet keinen Posten)
         'batch_max_kg' => 'decimal:3',
+        'ansatz_min_kg' => 'decimal:3',
         'batch_max_pieces' => 'decimal:2',
         'ek_total_eur' => 'decimal:4',
         'ek_per_kg_eur' => 'decimal:4',

@@ -9,6 +9,7 @@ use Platform\FoodAlchemist\Models\FoodAlchemistConcept;
 use Platform\FoodAlchemist\Models\FoodAlchemistFoodbookBlock;
 use Platform\FoodAlchemist\Models\FoodAlchemistFoodbookKapitel;
 use Platform\FoodAlchemist\Models\FoodAlchemistGp;
+use Platform\FoodAlchemist\Services\Produktion\MindestmengeService;
 use Platform\FoodAlchemist\Models\FoodAlchemistRecipe;
 use Platform\FoodAlchemist\Models\FoodAlchemistRecipeDarreichung;
 
@@ -27,7 +28,8 @@ use Platform\FoodAlchemist\Models\FoodAlchemistRecipeDarreichung;
  *
  * Rechen-Prinzip (Dominique 2026-07-13): „so wie das Rezept in FA angelegt ist."
  * Nichts wird künstlich runter-fraktioniert — VK-Gerichte skalieren linear auf
- * die Menge, Basisrezepte werden auf GANZE Ansätze aufgerundet. Mengen/Preise
+ * die Menge, Basisrezepte auf den BEDARF (19.12.2026: keine ganzen Ansätze mehr; nur eine
+ * Mindestmenge hebt an, Zukauf = volle Gebinde, {@see MindestmengeService}). Mengen/Preise
  * kommen ausschließlich aus der bestehenden Kaskade (RecipeRecomputeService::
  * bruttoMasseG = T1-Roh-Eingangsmasse, preisProGrammPublic = Lead-€/g,
  * LeadLaService = Lieferanten-Rangliste) — keine eigene Rechen-Wahrheit.
@@ -51,7 +53,9 @@ class PlanungsblattService
         private \Platform\FoodAlchemist\Services\Einkauf\GebindeRechner $gebinde,
         private \Platform\FoodAlchemist\Services\Produktion\ProductionTimeService $productionTimes,
         private \Platform\FoodAlchemist\Services\Produktion\BehaelterBedarfService $behaelter,
+        private ?\Platform\FoodAlchemist\Services\Produktion\MindestmengeService $mindestmenge = null,
     ) {
+        $this->mindestmenge ??= app(\Platform\FoodAlchemist\Services\Produktion\MindestmengeService::class);
     }
 
     // ── Öffentliche Blätter ──────────────────────────────────────────────
@@ -544,8 +548,8 @@ class PlanungsblattService
     /**
      * Einzel-Rezept-Ziel → Top-Batches. VK: Portionen ÷ Portionszahl; Basisrezept:
      * Ziel = # Ansätze ODER Ziel-Kilogramm (amount_kg, P1). Bei kg werden die Roh-Batches
-     * = kg ÷ Basis-Yield zurückgegeben — explodiere() rundet sie auf ganze Ansätze auf
-     * (Kern-Entscheid BR: man kocht keinen Teil-Ansatz). yield_kg NULL/0 ⇒ Warnung + 1 Ansatz.
+     * = kg ÷ Basis-Yield zurückgegeben — explodiere() rechnet nach Bedarf (Mindestmenge/Gebinde hebt an;
+     * 19.12.2026 ersetzt den alten Kern-Entscheid „ganze Ansätze“). yield_kg NULL/0 ⇒ Warnung + 1 Ansatz.
      */
     private function rezeptTopBatches(FoodAlchemistRecipe $recipe, array $ziel, array &$warnungen): array
     {
@@ -615,7 +619,7 @@ class PlanungsblattService
 
     /**
      * Kern: Top-Produktionen → Bedarf. VK-Gerichte skalieren linear, Basisrezepte
-     * runden auf GANZE Ansätze. Verarbeitung streng von der Top-Ebene nach unten
+     * nach Bedarf (Mindestmenge/Zukauf-Gebinde hebt an). Verarbeitung streng von der Top-Ebene nach unten
      * (Longest-Path-Tiefe), damit der Bedarf eines Basisrezepts erst gerundet wird,
      * wenn ALLE Eltern beigetragen haben (Diamond-sicher).
      *
@@ -743,8 +747,22 @@ class PlanungsblattService
                     continue;   // ganz aus dem Lager: kein Ansatz, keine Zutaten
                 }
             }
-            // VK-Gericht linear; Basisrezept auf ganze Ansätze aufrunden (Kern-Entscheid).
-            $batches = $istVk ? $roh : (float) max(1, (int) ceil($roh - 1e-9));
+            // VK-Gericht linear. Basisrezept (Auftrag Dominique 19.12.2026): produziert und berechnet wird der BEDARF, keine
+            // ganzen Ansätze mehr. Nur die Mindestmenge hebt ihn an (technische Grenze; Zukauf = volle Gebinde des Leit-Artikels).
+            // Ohne Ertrag lässt sich kein Bedarf in kg rechnen — dann wie bisher ein ganzer Ansatz (mit Warnung).
+            $yieldKgRoh = $recipe->yield_kg !== null ? (float) $recipe->yield_kg : 0.0;
+            $mengeInfo = null;
+            if ($istVk) {
+                $batches = $roh;
+            } elseif ($yieldKgRoh > 0) {
+                $mengeInfo = $this->mindestmenge->produziert($team, $recipe, $roh * $yieldKgRoh);
+                $batches = $mengeInfo['kg'] / $yieldKgRoh;
+                if (($mengeInfo['mindest']['hinweis'] ?? null) !== null) {
+                    $warnings[] = $mengeInfo['mindest']['hinweis'];
+                }
+            } else {
+                $batches = (float) max(1, (int) ceil($roh - 1e-9));
+            }
 
             $zeilen = [];
             $komponentenMasse = [];
@@ -825,7 +843,8 @@ class PlanungsblattService
             $anzahlProBatch = ($recipe->yield_pieces !== null && (float) $recipe->yield_pieces > 0)
                 ? (float) $recipe->yield_pieces
                 : 1.0;
-            $zeitplanung = $this->productionTimes->calculateForBatches($team, $recipe, $roh, null,
+            // Zeit je kg und Füllmenge auf die tatsächlich produzierte Menge (Bedarf bzw. Mindestmenge); Rüsten und Durchgänge wie bisher
+            $zeitplanung = $this->productionTimes->calculateForBatches($team, $recipe, $istVk ? $roh : $batches, null,
                 $istVk && ($formenTop[$rid] ?? []) !== [] ? array_values($formenTop[$rid]) : null);
             $warnings = array_merge($warnings, $zeitplanung['warnings']);
             $produktion[] = [
@@ -833,13 +852,22 @@ class PlanungsblattService
                 'name' => $recipe->name,
                 'ist_basisrezept' => ! $istVk,
                 'tiefe' => $tiefe[$rid],
-                'ansaetze' => $istVk ? round($batches, 3) : (int) $batches,
+                'ansaetze' => round($batches, 3),   // Basisrezept: Bedarf in Ansätzen (Teil-Ansatz erlaubt, 19.12.2026)
                 // Verkaufte Portionen aus den Zielen (je Darreichung), sonst aus den Ansätzen zurückgerechnet.
                 'portionen' => $istVk ? (int) round($portionenTop[$rid] ?? $batches * $anzahlProBatch) : null,
                 'formen' => $istVk ? $this->formenAnzeige($recipe, $formenTop[$rid] ?? []) : [],
                 'benoetigt_ansaetze' => round($roh, 3),      // fraktional — Transparenz „ganze Ansätze vs. Bedarf"
                 'basis_yield_kg' => $basisYieldKg,
                 'produzierte_menge_kg' => $basisYieldKg !== null ? round($basisYieldKg * $batches, 3) : null,
+                // Wareneinsatz nach Bedarf: Bedarf, Mindestmenge und Überproduktion (Gebinde-Rest bzw. Mindestmenge über Bedarf)
+                'bedarf_kg' => ! $istVk && $basisYieldKg !== null ? round($basisYieldKg * $roh, 3) : null,
+                'mindestmenge' => $mengeInfo !== null ? [
+                    'kg' => $mengeInfo['mindest']['kg'], 'quelle' => $mengeInfo['mindest']['quelle'],
+                    'volle_gebinde' => $mengeInfo['mindest']['volle_gebinde'], 'gebinde' => $mengeInfo['mindest']['gebinde'],
+                ] : null,
+                'ueberproduktion_kg' => $mengeInfo !== null ? round($mengeInfo['ueber_kg'], 3) : 0.0,
+                'ueberproduktion_eur' => $mengeInfo !== null && $mengeInfo['ueber_kg'] > 0 && $recipe->ek_per_kg_eur !== null
+                    ? round($mengeInfo['ueber_kg'] * (float) $recipe->ek_per_kg_eur, 2) : 0.0,
                 // Stufe 3 P3.2: nicht-lineare Zeit (Rüst + Marginal je Koch-Batch unter Topf-Deckel).
                 // Posten unbekannt bei der Explosion → nur Rezept-Deckel; Defaults = heutiges Verhalten.
                 // Spec 83 B3i: am Gericht rechnet das Anrichten je bestellter Darreichung (formenTop, #175)

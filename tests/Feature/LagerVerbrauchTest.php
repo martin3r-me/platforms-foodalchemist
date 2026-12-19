@@ -86,8 +86,8 @@ it('Bestellrunde: eingefrorenes Gericht wird angezeigt und kürzt den Bedarf ers
 it('Bestellrunde: eingefrorenes Basisrezept kürzt nur die Komponente, nicht das Gericht', function () {
     app(EigenproduktionService::class)->einlagern($this->rootTeam, ['recipe_id' => $this->sauce->id, 'menge' => 1]);     // 1 kg Sauce
     $p = app(OrderService::class)->previewFromSources($this->rootTeam, $this->quelle, null, ['lager_abgleich' => true]);
-    // Bedarf Sauce 1,5 kg − 1 kg Lager = 0,5 kg → 1 Ansatz → 500 g Zucker statt 1 kg (2 Ansätze)
-    expect((float) vorschauPos($p, $this->zucker)['needed_base_g'])->toEqual(500)
+    // Bedarf Sauce 1,5 kg − 1 kg Lager = 0,5 kg → nach Bedarf 250 g Zucker (statt 750 g ohne Lager)
+    expect((float) vorschauPos($p, $this->zucker)['needed_base_g'])->toEqual(250)
         ->and((float) vorschauPos($p, $this->mehl)['qty_packs'])->toBe(10.0)
         ->and(collect($p['rezept_lager'])->firstWhere('recipe_id', $this->sauce->id)['abgezogen'])->toBe(1.0);
 });

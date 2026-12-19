@@ -159,7 +159,7 @@ final class FaBereiche
         ['favorites', 'stammdaten'], ['match', 'stammdaten'], ['la', 'stammdaten'], ['lead_la', 'stammdaten'], ['lead_sicht', 'stammdaten'], ['ingest', 'stammdaten'],
         ['struktur_vokabular', 'stammdaten'], ['component_equivalents', 'stammdaten'], ['naehrwerte', 'stammdaten'], ['naehrwert_pruefung', 'stammdaten'],
         // Einstellungen
-        ['settings', 'einstellungen'], ['team_settings', 'einstellungen'], ['team_profile', 'einstellungen'], ['vocab_', 'einstellungen'], ['outlet_settings', 'einstellungen'], ['einstellungs_listen', 'einstellungen'],
+        ['settings', 'einstellungen'], ['team_settings', 'einstellungen'], ['team_profile', 'einstellungen'], ['vocab_', 'einstellungen'], ['outlet_settings', 'einstellungen'], ['einstellungs_listen', 'einstellungen'], ['preisklassen', 'einstellungen'],
         ['outlets', 'einstellungen'], ['presentation_designs', 'einstellungen'], ['presentation_fonts', 'einstellungen'], ['behaelter_katalog', 'einstellungen'],
     ];
 

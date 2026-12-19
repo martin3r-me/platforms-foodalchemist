@@ -2151,12 +2151,15 @@ return [
                 . 'Gewichts-Rezepte bzw. batch_max_pieces fuer Stueck-Rezepte). Technische Grenze heisst: das Produkt gelingt '
                 . 'in groesserer Menge nicht (Gel, Emulsion, Bisquit, Karamell), NICHT die Topfgroesse — wie viel in ein Geraet '
                 . 'passt, rechnet das System aus den Geraeten der Kueche. Ohne technische Grenze batch_max_* weglassen. '
+                . 'Nur bei BASISREZEPTEN (ist_basisrezept = true) zusaetzlich die Mindestmenge je Produktion in kg (ansatz_min_kg): '
+                . 'die kleinste Menge, die technisch gelingt (Emulsion, Gel, Karamell, Biskuit, Teig mit Mindestvolumen im Ruehrwerk). '
+                . 'Ist das Produkt beliebig teilbar (Salat, Sauce, Gemuese, Topping), ansatz_min_kg = 0 liefern — 0 ist eine gueltige Antwort. '
                 . 'Ist zeiten_aus_schritten = true, kommen alle Zeiten aus den Produktionsschritten: dann KEINE Zeitfelder liefern '
                 . '(work_time_min, setup_time_min, variable_work_time_min, variable_work_time_basis, standzeit_min weglassen). '
                 . 'Mengen und vorhandene Zubereitung beachten; keine Zeiten, Haltbarkeit oder Chargengroessen '
                 . 'vortaeuschen, wenn sie nicht belastbar ableitbar sind (dann Feld weglassen): werte = '
                 . '{work_time_min, setup_time_min, variable_work_time_min, variable_work_time_basis, standzeit_min, '
-                . 'max_vorlauf_tage, temperature, function, batch_max_kg, batch_max_pieces}.',
+                . 'max_vorlauf_tage, temperature, function, batch_max_kg, batch_max_pieces, ansatz_min_kg}.',
         ],
         'recipe.geschmack' => [
             'klasse' => 'mittel',                                            // Auto-Apply-Ausnahme (GL-07 §4.3)

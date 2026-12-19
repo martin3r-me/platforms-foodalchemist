@@ -909,6 +909,15 @@ class SalesRecipeService
                         $catalog['base_factor'], $catalog['class_factor_pct']),
                     'source' => $catalog['base_source'],
                 ] : null,
+                // Preisklassen neu (19.12.2026): welche Klasse, welcher Faktor, Service inkludiert, und woher (am Gericht oder Team-Standard)
+                'preisklasse' => (function () use ($catalog) {
+                    $k = $catalog['class_id'] !== null ? \Platform\FoodAlchemist\Models\FoodAlchemistMarkupClass::find($catalog['class_id']) : null;
+
+                    return ['id' => $k?->id, 'code' => $k?->code, 'label' => $k?->label, 'class_factor_pct' => (float) $catalog['class_factor_pct'],
+                        'service_inkludiert' => (bool) ($k?->service_inkludiert ?? false),
+                        'quelle' => match ($catalog['class_source']) { 'darreichung' => 'gericht', 'team_standard' => 'team', default => 'keine' },
+                        'bedeutung' => '100 % = Vollkosten plus Marge; mehr = bewusster Aufschlag, weniger = bewusster Verzicht.'];
+                })(),
             ];
             $mwst = (float) $catalog['vat_rate'];
         }

@@ -73,24 +73,24 @@ beforeEach(function () {
     $rc->recomputePipeline($this->kuchen->id);
 });
 
-it('Produktionsblatt: Top-Gericht linear (100 Ansätze zu je 1 Portion), Basisrezept auf ganze Ansätze gerundet (1,5 → 2)', function () {
+it('Produktionsblatt: Top-Gericht linear (100 Ansätze zu je 1 Portion), Basisrezept nach Bedarf (1,5 Ansätze, 19.12.2026)', function () {
     $blatt = $this->svc->produktionsblatt($this->rootTeam, ['recipe_id' => $this->kuchen->id, 'portions' => 100]);
 
     $rez = collect($blatt['rezepte'])->keyBy('name');
     // Kuchen: 100 Portionen = 100 Ansätze (98 · 3.5-6a B: Gericht = eine Portion je Ansatz; vorher ÷ 10). Mengen unverändert: das Fixture ist auf 1 Portion skaliert.
     expect($rez['DES: Kuchen']['ansaetze'])->toBe(100.0)
         ->and($rez['DES: Kuchen']['ist_basisrezept'])->toBeFalse();
-    // Vanillesauce: 15 g × 100 = 1500 g Bedarf ÷ 1000 g Basis = 1,5 → aufgerundet 2 GANZE Ansätze.
+    // Vanillesauce: 15 g × 100 = 1500 g Bedarf ÷ 1000 g Basis = 1,5 Ansätze — nach Bedarf, kein Aufrunden mehr (19.12.2026).
     expect($rez['Vanillesauce']['benoetigt_ansaetze'])->toBe(1.5)
-        ->and($rez['Vanillesauce']['ansaetze'])->toBe(2)
+        ->and($rez['Vanillesauce']['ansaetze'])->toBe(1.5)
         ->and($rez['Vanillesauce']['ist_basisrezept'])->toBeTrue()
-        ->and($rez['Vanillesauce']['produzierte_menge_kg'])->toBe(2.0);
+        ->and($rez['Vanillesauce']['produzierte_menge_kg'])->toBe(1.5);
 
     // Zutaten-Zeilen skaliert: Kuchen 10000 g Mehl; Vanillesauce 2 Ansätze → 1000 g Zucker/Butter.
     $kuchenMehl = collect($rez['DES: Kuchen']['zutaten'])->firstWhere('name', 'Mehl');
     expect($kuchenMehl['menge'])->toBe(10000.0);
     $sauceZucker = collect($rez['Vanillesauce']['zutaten'])->firstWhere('name', 'Zucker');
-    expect($sauceZucker['menge'])->toBe(1000.0);
+    expect($sauceZucker['menge'])->toBe(750.0);
 });
 
 it('GP-Bedarf verlustfrei aggregiert über den Baum, EK aus Lead-€/g', function () {
@@ -100,9 +100,9 @@ it('GP-Bedarf verlustfrei aggregiert über den Baum, EK aus Lead-€/g', functio
     // Mehl: 1000 g × 10 Ansätze = 10 kg, EK 10000 g × 0,002 €/g = 20,00 €.
     expect($gp['Mehl']['menge_kg'])->toBe(10.0)->and($gp['Mehl']['ek_eur'])->toBe(20.0);
     // Zucker: 500 g × 2 Ansätze = 1 kg, EK 1,00 €.
-    expect($gp['Zucker']['menge_kg'])->toBe(1.0)->and($gp['Zucker']['ek_eur'])->toBe(1.0);
+    expect($gp['Zucker']['menge_kg'])->toBe(0.75)->and($gp['Zucker']['ek_eur'])->toBe(0.75);
     // Butter: 500 g × 2 Ansätze = 1 kg, EK 12,00 €.
-    expect($gp['Butter']['menge_kg'])->toBe(1.0)->and($gp['Butter']['ek_eur'])->toBe(12.0);
+    expect($gp['Butter']['menge_kg'])->toBe(0.75)->and($gp['Butter']['ek_eur'])->toBe(9.0);
 });
 
 it('Bestellvorschlag: nach Lead-LA-Lieferant gruppiert, EK-Summe je Lieferant', function () {
@@ -155,9 +155,9 @@ it('Spec 18: produktionsblattFuerZiele() aggregiert mehrere Ziele VOR der Ansät
 
     // 2×20 Portionen = 40 Ansätze Kuchen (linear, VOR Rundung zusammengeführt; 98 · 3.5-6a B: Gericht = eine Portion je Ansatz).
     expect($rez['DES: Kuchen']['ansaetze'])->toBe(40.0);
-    // Sauce-Bedarf 15g×40=600g ÷ 1000g = 0,6 → GEMEINSAM gerundet auf 1 Ansatz (nicht 1+1=2).
+    // Sauce-Bedarf 15g×40=600g ÷ 1000g = 0,6 Ansätze, gemeinsam nach Bedarf (19.12.2026: kein Aufrunden).
     expect($rez['Vanillesauce']['benoetigt_ansaetze'])->toBe(0.6)
-        ->and($rez['Vanillesauce']['ansaetze'])->toBe(1);
+        ->and($rez['Vanillesauce']['ansaetze'])->toBe(0.6);
 });
 
 // ── P1b: Foodbook-Kapitel als Ziel ────────────────────────────────────────
@@ -257,7 +257,7 @@ it('MCP: die drei Blätter-Tools sind registriert, read-only und liefern konsist
     $prod = $registry->get('foodalchemist.produktionsblatt.GET')
         ->execute(['recipe_id' => $this->kuchen->id, 'portions' => 100], $kontext);
     expect($prod->success)->toBeTrue()
-        ->and(collect($prod->data['rezepte'])->firstWhere('name', 'Vanillesauce')['ansaetze'])->toBe(2);
+        ->and(collect($prod->data['rezepte'])->firstWhere('name', 'Vanillesauce')['ansaetze'])->toBe(1.5);
 
     $best = $registry->get('foodalchemist.bestellvorschlag.GET')
         ->execute(['recipe_id' => $this->kuchen->id, 'portions' => 100], $kontext);

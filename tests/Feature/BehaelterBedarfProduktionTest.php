@@ -356,9 +356,9 @@ it('ein angebrochener Ansatz treibt den Behälterbedarf NICHT hoch', function ()
     $zeile = collect($blatt['rezepte'])->firstWhere('recipe_id', $sauce->id);
     $ab = $zeile['behaelter']['abfuellen'];
 
-    // Der Ansatz wird weiterhin auf 1 aufgerundet — das ist fuer Zeit und Rezeptmenge richtig.
-    expect((int) $zeile['ansaetze'])->toBe(1)
-        ->and($zeile['produzierte_menge_kg'])->toBe(10.0)
+    // Seit 19.12.2026 wird nach Bedarf produziert: 0,4 Ansätze = 4 kg.
+    expect($zeile['ansaetze'])->toBe(0.4)
+        ->and($zeile['produzierte_menge_kg'])->toBe(4.0)
         // Der Behaelter folgt aber den 4 kg, nicht den 10.
         ->and($ab['menge_kg'])->toBe(4.0)
         ->and($ab['varianten'][0]['anzahl'])->toBe(1);

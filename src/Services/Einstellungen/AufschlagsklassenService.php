@@ -111,6 +111,9 @@ class AufschlagsklassenService
             throw new \InvalidArgumentException('Der Klassenfaktor muss größer als 0 sein.');
         }
         $werte['class_factor_pct'] = (float) $factor;
+        if (array_key_exists('service_inkludiert', $eingabe)) {
+            $werte['service_inkludiert'] = filter_var($eingabe['service_inkludiert'], FILTER_VALIDATE_BOOLEAN);
+        }
         $werte['vat_profile_key'] = in_array($eingabe['vat_profile_key'] ?? '', ['regulaer', 'ermaessigt'], true)
             ? $eingabe['vat_profile_key'] : null;
         $decimals = trim((string) ($eingabe['rounding_decimals'] ?? ''));
