@@ -374,6 +374,8 @@ class RecipeRecomputeService implements \Platform\FoodAlchemist\Services\Rezept\
     private function yieldUndZaehler(FoodAlchemistRecipe $recipe, Collection $zutaten): void
     {
         $yieldG = 0.0;
+        $rohG = 0.0;
+        $ohneGewicht = false;
         $nTotal = 0;
         $nUngemappt = 0;
 
@@ -386,12 +388,18 @@ class RecipeRecomputeService implements \Platform\FoodAlchemist\Services\Rezept\
                 continue;                                          // Yield-Beitrag 0 (T2)
             }
             // Ungemappte tragen zum Yield bei (Masse ist mapping-unabhängig, §3.1)
-            $yieldG += $this->mengeAvg($z) * $this->grammFaktor($z)
+            $g = $this->mengeAvg($z) * $this->grammFaktor($z);
+            $rohG += $g;
+            $ohneGewicht = $ohneGewicht || ($this->mengeAvg($z) > 0 && $g <= 0);
+            $yieldG += $g
                 * (1 - $this->effektiverPutzverlust($z) / 100)       // A-1: multiplikativ (Entscheid)
                 * (1 - $this->effektiverGarverlust($z) / 100);
         }
 
         $recipe->yield_kg = $yieldG > 0 ? round($yieldG / 1000, 3) : null;
+        // Füllmenge (19.12.2026): Rohmasse vor Putz- und Garverlust — was ins Gerät kommt. Füllfaktor = Rohmasse ÷ Ertrag (auch manueller Ertrag).
+        // NULL = unsicher (eine Zutat ohne Gewicht).
+        $recipe->rohmasse_kg = ($ohneGewicht || $rohG <= 0) ? null : round($rohG / 1000, 3);
         $recipe->n_ingredients_total = $nTotal;
         $recipe->n_ingredients_unmapped = $nUngemappt;
         // GL-01 §4.4 — Allergen-Konfidenz = schwächstes Glied aus:
@@ -409,6 +417,32 @@ class RecipeRecomputeService implements \Platform\FoodAlchemist\Services\Rezept\
             $this->gpKonfidenzRang($zutaten),
             $this->subKonfidenzRang($zutaten, 'allergens_confidence'),
         )];
+    }
+
+    /**
+     * Rohmasse (kg) vor Putz- und Garverlust aus denselben Regeln wie yieldUndZaehler, ohne zu schreiben — für den Nachtrag der Spalte
+     * rohmasse_kg (Migration 2027_01_22). NULL, wenn eine Zutat kein Gewicht hat oder das Rezept keine Masse.
+     */
+    public function rohmasseKg(FoodAlchemistRecipe $recipe): ?float
+    {
+        return $this->vorrat->lauf(fn () => \Platform\FoodAlchemist\Models\Scopes\TeamSicht::lesenIm((int) $recipe->team_id, function () use ($recipe) {
+            $recipe->loadMissing(['ingredients.unit', 'ingredients.gp', 'ingredients.referencedRecipe']);
+            $zutaten = $recipe->ingredients->filter(fn ($z) => $z->match_method !== MatchMethod::Ignored);
+            $this->vorrat->vorladen($zutaten, Team::find($recipe->team_id), $this->gpAggregate);
+            $roh = 0.0;
+            foreach ($zutaten as $z) {
+                if ($z->is_optional || $z->unit?->slug === 'qs') {
+                    continue;
+                }
+                $g = $this->mengeAvg($z) * $this->grammFaktor($z);
+                if ($this->mengeAvg($z) > 0 && $g <= 0) {
+                    return null;
+                }
+                $roh += $g;
+            }
+
+            return $roh > 0 ? round($roh / 1000, 3) : null;
+        }));
     }
 
     /** Verlust-Kaskade (GL-02): Zutat → GP → Team-WG → 0. Medium (§6a/§18.7) ohne Zeilen-/GP-Wert = 100 % verworfen, kein WG-Default. */

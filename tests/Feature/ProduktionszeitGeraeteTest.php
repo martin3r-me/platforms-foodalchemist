@@ -429,3 +429,40 @@ it('19.12.2026: Typ vorhanden, aber keine Größe angehakt → Standardgröße d
     expect($w['variante'])->toBe('Planetenrührwerk 20 l')->and($w['durchgaenge'])->toBeGreaterThan(1)
         ->and(implode(' ', $w['hinweise']))->toContain('Standardgröße Planetenrührwerk 20 l');
 });
+
+it('19.12.2026 Füllfaktor: das Gerät fasst die Rohmasse, nicht den Ertrag (Brühe ≈ Faktor 5)', function () {
+    // Gulasch-Fixture als Brühe: 1.000 g Wasser (70 % verkocht) + 500 g Knochen (100 % verworfen) → Rohmasse 1,5 kg, Ertrag 0,3 kg
+    $r = $this->gulasch($this->rootTeam, ['name' => 'Brühe TEST'], false);
+    $this->makeIngredient($r, 'Wasser', null, '1000', 1)->update(['cooking_loss_pct' => 70]);
+    $this->makeIngredient($r, 'Knochen', null, '500', 2)->update(['cooking_loss_pct' => 100]);
+    $recompute = app(\Platform\FoodAlchemist\Services\Rezept\RecipeRecomputeService::class);
+    $recompute->recomputePipeline($r->id);
+    expect((float) $r->fresh()->rohmasse_kg)->toBe(1.5)->and((float) $r->fresh()->yield_kg)->toBe(0.3)
+        ->and($recompute->rohmasseKg($r->fresh()))->toBe(1.5);
+    $svc = app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class);
+    $svc->vergiss();
+
+    // 10 kg: Topf 50 l fasst 40 kg Füllung = 8 kg Ertrag → zu klein; iVario 150 l (120 kg Füllung = 24 kg Ertrag), 50 kg Füllmenge
+    $w = $svc->waehle($this->rootTeam, $r->fresh(), 10);
+    expect($w['variante'])->toBe('iVario 150 l')->and($w['durchgaenge'])->toBe(1)
+        ->and($w['fuellfaktor'])->toBe(5.0)->and($w['fuellmenge_kg'])->toBe(50.0)
+        ->and($w['kapazitaet_info'])->toContain('÷ 5 Füllfaktor');
+
+    // 100 kg: Kipper 290 l × 80 % = 232 kg Füllung = 46,4 kg Ertrag → 3 Durchgänge
+    $w = $svc->waehle($this->rootTeam, $r->fresh(), 100);
+    expect($w['variante'])->toBe('Kippbratpfanne 290 l')->and($w['ansatz_kg'])->toBe(46.4)->and($w['durchgaenge'])->toBe(3);
+
+    // Topfgrenze 20 kg (Ertrag) deckelt danach wie bisher
+    $r->forceFill(['batch_max_kg' => 20])->saveQuietly();
+    $w = $svc->waehle($this->rootTeam, $r->fresh(), 100);
+    expect($w['ansatz_kg'])->toBe(20.0)->and($w['durchgaenge'])->toBe(5)->and($w['fuellmenge_kg'])->toBe(100.0);
+
+    // Manueller Ertrag zählt: 0,5 kg gemessen → Faktor 3
+    $r->forceFill(['batch_max_kg' => null, 'yield_kg_manual' => 0.5])->saveQuietly();
+    expect($svc->waehle($this->rootTeam, $r->fresh(), 10)['fuellfaktor'])->toBe(3.0);
+
+    // Zutat ohne Gewicht → Rohmasse NULL, Faktor 1, Hinweis „Füllmenge unsicher“
+    $r->fresh()->forceFill(['rohmasse_kg' => null, 'yield_kg_manual' => null])->saveQuietly();
+    $w = $svc->waehle($this->rootTeam, $r->fresh(), 10);
+    expect($w['fuellfaktor'])->toBe(1.0)->and(implode(' ', $w['hinweise']))->toContain('Füllmenge unsicher');
+});

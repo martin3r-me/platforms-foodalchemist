@@ -25,7 +25,7 @@ class ProduktionszeitPreviewTool extends WareneingangTool implements ToolContrac
 
     public function getDescription(): string
     {
-        return 'Vorschau, wie lange ein BASISREZEPT in der Produktion braucht und was der Lohn kostet — für eine Menge in kg. '
+        return 'Vorschau, wie lange ein BASISREZEPT in der Produktion braucht und was der Lohn kostet — für eine Menge in kg (Ertrag). Das Gerät fasst die Füllmenge = Ertrag × fuellfaktor (Rohmasse vor Garverlust ÷ Ertrag, z. B. Brühe ≈ 3). '
             .'Liefert Gerät und Größe aus dem Teamprofil (kleinstes Gerät, in das die Menge in einem Durchgang passt, sonst das größte), '
             .'Ansatz je Durchgang (Volumen × Füllgrad × Dichte bzw. GN-Einschübe beim Kombidämpfer), Durchgänge, Lohnzeit je Art '
             .'(einmal je Auftrag · je Durchgang · passiv, nicht Lohn), Durchlauf inkl. Garzeit, Lohn in € (Stundensatz × (1 + Lohnnebenkosten)) '
@@ -92,6 +92,8 @@ class ProduktionszeitPreviewTool extends WareneingangTool implements ToolContrac
             'variante' => $g['variante'] ?? null,
             'kapazitaet' => $g['kapazitaet_info'] ?? null,
             'ansatz_kg' => $g['ansatz_kg'] ?? null,
+            'fuellfaktor' => $g['fuellfaktor'] ?? null,          // Rohmasse ÷ Ertrag (was in den Topf kommt je kg Ertrag)
+            'fuellmenge_kg' => $g['fuellmenge_kg'] ?? null,      // Füllmenge je Durchgang
             'durchgaenge' => (int) $c['operations'],
             'lohnzeit_min' => round($lohn, 1),
             'lohnzeit_je_art_min' => $c['minuten_je_art'],

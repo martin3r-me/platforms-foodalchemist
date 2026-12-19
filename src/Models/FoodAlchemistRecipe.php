@@ -53,6 +53,7 @@ class FoodAlchemistRecipe extends Model
         'is_split_result' => 'boolean',
         'is_user_stub' => 'boolean',
         'yield_kg' => 'decimal:3',
+        'rohmasse_kg' => 'decimal:3',
         'yield_kg_manual' => 'decimal:3',
         'yield_pieces' => 'decimal:2',   // Basisrezept-Ertrag in Stück (kg↔Stück)
         // Stufe 3 (Auto-Produktionsplaner)

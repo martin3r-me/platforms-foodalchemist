@@ -52,7 +52,7 @@ class GeraeteAnsatzService
             // Testbefund 19.12.2026: Zukaufware wird nicht produziert — kein Gerät, kein Deckel, ein Vorgang für die ganze Menge
             return ['geraet' => null, 'geraet_id' => null, 'variante' => null, 'variante_id' => null, 'kapazitaet_art' => null,
                 'kapazitaet_info' => null, 'ansatz_kg' => $mengeKg > 0 ? round($mengeKg, 3) : null, 'durchgaenge' => 1,
-                'zuschlag_je_durchgang_min' => 0.0, 'fuellgrad_pct' => null, 'dichte' => null, 'deckel' => null,
+                'zuschlag_je_durchgang_min' => 0.0, 'fuellgrad_pct' => null, 'dichte' => null, 'fuellfaktor' => null, 'fuellmenge_kg' => null, 'deckel' => null,
                 'quelle' => 'zukauf', 'kandidaten' => [], 'hinweise' => []];
         }
         $hinweise = [];
@@ -78,6 +78,9 @@ class GeraeteAnsatzService
             'variante' => $gewaehlt['variante'], 'variante_id' => $gewaehlt['variante_id'],
             'kapazitaet_art' => $gewaehlt['art'], 'kapazitaet_info' => $gewaehlt['info'],
             'ansatz_kg' => round($gewaehlt['ansatz_kg'], 3), 'durchgaenge' => $durchgaenge,
+            // Füllmenge je Durchgang: was real in das Gerät kommt (Ertrag je Durchgang × Füllfaktor)
+            'fuellfaktor' => $gewaehlt['fuellfaktor'],
+            'fuellmenge_kg' => round(($mengeKg > 0 ? min($gewaehlt['ansatz_kg'], $mengeKg / $durchgaenge) : $gewaehlt['ansatz_kg']) * $gewaehlt['fuellfaktor'], 3),
             'zuschlag_je_durchgang_min' => $gewaehlt['zuschlag'], 'fuellgrad_pct' => $gewaehlt['fuellgrad_pct'],
             'dichte' => $gewaehlt['dichte'], 'deckel' => $gewaehlt['deckel'], 'quelle' => 'geraet',
             'kandidaten' => array_map(fn ($k) => ['variante' => $k['variante'], 'variante_id' => $k['variante_id'], 'geraet' => $k['typ'],
@@ -124,6 +127,7 @@ class GeraeteAnsatzService
             'geraet' => $beste['typ'], 'geraet_id' => $beste['typ_id'], 'variante' => $beste['variante'], 'variante_id' => $beste['variante_id'],
             'kapazitaet_art' => $beste['art'], 'kapazitaet_info' => $beste['info'], 'ansatz_kg' => round($beste['ansatz_kg'], 3),
             'ansatz_geraet_kg' => round($beste['ansatz_geraet_kg'], 3),   // ohne Topfgrenze (REIFE „Topfgrenze deckelt Gerät“)
+            'fuellfaktor' => $beste['fuellfaktor'], 'fuellmenge_kg' => round($beste['ansatz_kg'] * $beste['fuellfaktor'], 3),
             'durchgaenge' => 1, 'zuschlag_je_durchgang_min' => $beste['zuschlag'], 'fuellgrad_pct' => $beste['fuellgrad_pct'],
             'dichte' => $beste['dichte'], 'deckel' => $beste['deckel'], 'quelle' => $global ? 'global' : 'teamprofil',
             'kandidaten' => [], 'hinweise' => array_values(array_unique(array_merge($hinweise, $beste['hinweise'],
@@ -236,6 +240,7 @@ class GeraeteAnsatzService
         $durchgaengeFest = null;
         $fuellgrad = null;
         $dichte = null;
+        $fuellfaktor = 1.0;
         if ($art === GeraeteKatalogService::ART_EINSCHUEBE) {
             $k = $this->kombiDurchgaenge($team, $recipe, $mengeKg > 0 ? $mengeKg : (float) ($recipe->yield_kg ?? 1), 'garen', (int) ($v->einschuebe ?? 0));
             if ($k['durchgaenge'] === null || $k['ansatz_kg'] === null) {
@@ -260,9 +265,16 @@ class GeraeteAnsatzService
                 $eigene[] = sprintf('Dichte fehlt: „%s" ohne Dichteklasse — gerechnet mit 1,0 kg/l.', $recipe->name);
                 $dichte = 1.0;
             }
-            $ansatz = $volumen * $fuellgrad / 100 * $dichte;
+            // Plausibilitätstest 19.12.2026: das Gerät fasst die FÜLLMENGE (Rohmasse vor Garverlust), nicht den Ertrag.
+            $ff = $this->fuellfaktor($recipe);
+            $fuellfaktor = $ff['faktor'];
+            $ansatz = $volumen * $fuellgrad / 100 * $dichte / $fuellfaktor;
             $info = sprintf('%s × %d %% × %s kg/l (%s)', GeraeteKatalogService::kapazitaetText($v, $art), $fuellgrad,
-                rtrim(rtrim(number_format($dichte, 2, ',', ''), '0'), ','), $herkunft);
+                rtrim(rtrim(number_format($dichte, 2, ',', ''), '0'), ','), $herkunft)
+                .($fuellfaktor > 1.0 ? ' ÷ '.rtrim(rtrim(number_format($fuellfaktor, 2, ',', ''), '0'), ',').' Füllfaktor' : '');
+            if ($ff['unsicher']) {
+                $eigene[] = sprintf('Füllmenge unsicher: „%s" hat Zutaten ohne Gewicht — gerechnet mit Füllfaktor 1 (Füllmenge = Ertrag).', $recipe->name);
+            }
         }
 
         $ansatzGeraet = $ansatz;
@@ -276,7 +288,7 @@ class GeraeteAnsatzService
 
         return ['typ' => (string) $typ->name, 'typ_id' => (int) $typ->id, 'variante' => (string) $v->name, 'variante_id' => (int) $v->id,
             'art' => $art, 'groesse' => (float) ($v->volumen_l ?? $v->einschuebe ?? 0), 'ansatz_kg' => $ansatz, 'ansatz_geraet_kg' => $ansatzGeraet, 'info' => $info,
-            'zuschlag' => (float) ($typ->zuschlag_je_durchgang_min ?? 0), 'fuellgrad_pct' => $fuellgrad, 'dichte' => $dichte,
+            'zuschlag' => (float) ($typ->zuschlag_je_durchgang_min ?? 0), 'fuellgrad_pct' => $fuellgrad, 'dichte' => $dichte, 'fuellfaktor' => $fuellfaktor,
             'deckel' => $deckel, 'durchgaenge_fest' => $durchgaengeFest, 'hinweise' => $eigene];
     }
 
@@ -297,7 +309,7 @@ class GeraeteAnsatzService
 
         return ['geraet' => null, 'geraet_id' => null, 'variante' => null, 'variante_id' => null, 'kapazitaet_art' => null,
             'kapazitaet_info' => null, 'ansatz_kg' => $ansatz !== null ? round($ansatz, 3) : null, 'durchgaenge' => $durchgaenge,
-            'zuschlag_je_durchgang_min' => 0.0, 'fuellgrad_pct' => null, 'dichte' => null, 'deckel' => $deckel,
+            'zuschlag_je_durchgang_min' => 0.0, 'fuellgrad_pct' => null, 'dichte' => null, 'fuellfaktor' => null, 'fuellmenge_kg' => null, 'deckel' => $deckel,
             'quelle' => $deckel !== null ? 'deckel' : 'ohne_geraet', 'kandidaten' => [], 'hinweise' => $hinweise];
     }
 
@@ -407,6 +419,22 @@ class GeraeteAnsatzService
             return $ids->isEmpty() ? collect() : FoodAlchemistVocabKochequipment::visibleToTeam($team)->whereNotNull('parent_id')
                 ->where('is_inactive', false)->whereIn('id', $ids)->get();
         })();
+    }
+
+    /**
+     * Füllfaktor = Rohmasse (Spalte recipes.rohmasse_kg aus dem Recompute, wie yield_kg) ÷ Ertrag (manuell vor berechnet).
+     * Rohmasse NULL bei vorhandenem Ertrag = eine Zutat ohne Gewicht → Faktor 1, unsicher. Zunehmende Rezepte (Reis) → ≥ 1 gedeckelt.
+     *
+     * @return array{faktor: float, unsicher: bool}
+     */
+    private function fuellfaktor(FoodAlchemistRecipe $recipe): array
+    {
+        $ertrag = (float) ($recipe->yield_kg_manual ?? $recipe->yield_kg ?? 0);
+        if ($recipe->rohmasse_kg === null || $ertrag <= 0) {
+            return ['faktor' => 1.0, 'unsicher' => $ertrag > 0 && $recipe->yield_kg !== null];
+        }
+
+        return ['faktor' => round(max(1.0, (float) $recipe->rohmasse_kg / $ertrag), 3), 'unsicher' => false];
     }
 
     /** Cache leeren (Tests, nach Teamprofil-Änderung in derselben Anfrage). */
