@@ -339,3 +339,40 @@ it('Testbefund 19.12.2026 (3): Zukauf = „Zukauf“ im Namen oder convenience m
     $codes = array_column(app(\Platform\FoodAlchemist\Services\Reife\RecipeReifeAdapter::class)->messe($this->rootTeam, $z->id)['luecken'], 'schwere', 'code');
     expect($codes)->not->toHaveKey('dichteklasse')->not->toHaveKey('schrittzeiten')->not->toHaveKey('geraetetyp');
 });
+
+it('Plausibilitätstest 19.12.2026 (2): kalte Küche ohne Gerät → nur Hinweis; warme Küche ohne Gerät → wichtig', function () {
+    $schwere = fn ($r) => array_column(app(\Platform\FoodAlchemist\Services\Reife\RecipeReifeAdapter::class)->messe($this->rootTeam, $r->id)['luecken'], 'schwere', 'code')['geraetetyp'] ?? null;
+    $ohneGeraet = function (array $attrs, array $texte) {
+        $r = $this->gulasch($this->rootTeam, $attrs, false);
+        DB::table('foodalchemist_recipe_equipment')->where('recipe_id', $r->id)->delete();
+        foreach ($texte as $i => $t) {
+            \Platform\FoodAlchemist\Models\FoodAlchemistRecipeStep::create(['team_id' => $this->rootTeam->id, 'recipe_id' => $r->id,
+                'ebene' => 'produktion', 'position' => $i + 1, 'text' => $t, 'zeit_art' => 'einmal', 'zeit_fix_min' => 5]);
+        }
+
+        return $r->fresh();
+    };
+
+    expect($schwere($ohneGeraet(['name' => 'Krautsalat TEST', 'temperature' => 'kalt'], [])))->toBe('hinweis')
+        ->and($schwere($ohneGeraet(['name' => 'Krautsalat 2 TEST'], ['Weißkohl fein hobeln.', 'Mit Essig und Öl in der Schüssel marinieren.'])))->toBe('hinweis')
+        ->and($schwere($ohneGeraet(['name' => 'Suppe TEST', 'temperature' => 'warm oder kalt'], ['Gemüse anschwitzen.', 'Aufkochen und 20 min garen.'])))->toBe('wichtig')
+        ->and($schwere($ohneGeraet(['name' => 'Unbekannt TEST'], [])))->toBe('wichtig');
+});
+
+it('Plausibilitätstest 19.12.2026 (3): REIFE „Topfgrenze deckelt Gerät“, wenn batch_max_kg kleiner als der Standardansatz ist', function () {
+    $luecken = fn ($r) => array_column(app(\Platform\FoodAlchemist\Services\Reife\RecipeReifeAdapter::class)->messe($this->rootTeam, $r->id)['luecken'], null, 'code');
+
+    expect($luecken($this->gulasch))->not->toHaveKey('topfgrenze_deckelt_geraet');
+
+    $this->gulasch->forceFill(['batch_max_kg' => 80])->saveQuietly();
+    app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->vergiss();
+    $l = $luecken($this->gulasch->fresh());
+    expect($l)->toHaveKey('topfgrenze_deckelt_geraet')
+        ->and($l['topfgrenze_deckelt_geraet']['schwere'])->toBe('wichtig')
+        ->and($l['topfgrenze_deckelt_geraet']['was'])->toContain('80 kg')->toContain('Kippbratpfanne 290 l');
+
+    // Topfgrenze größer als das Gerät deckelt nichts
+    $this->gulasch->forceFill(['batch_max_kg' => 500])->saveQuietly();
+    app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->vergiss();
+    expect($luecken($this->gulasch->fresh()))->not->toHaveKey('topfgrenze_deckelt_geraet');
+});
