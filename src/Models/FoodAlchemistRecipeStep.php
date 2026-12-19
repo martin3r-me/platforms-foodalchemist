@@ -39,6 +39,10 @@ class FoodAlchemistRecipeStep extends Model
         'zeit_fix_min' => 'float',
         'zeit_je_kg_min' => 'float',
         'belegt_geraet' => 'boolean',
+        'rolle_id' => 'integer',
+        'personen' => 'float',
+        'aufsicht_pct' => 'integer',
+        'aufsicht_rolle_id' => 'integer',
     ];
 
     /**
@@ -58,6 +62,16 @@ class FoodAlchemistRecipeStep extends Model
     }
 
     /** Spec Geräte/Ansatz §5.4: wie ein Produktionsschritt mit der Menge wächst. */
+    /** Lohn nach Küchenrolle (19.12.2026): Rolle, Personen und Aufsicht des Schritts für die Tool-Ausgaben. @return array<string, mixed> */
+    public function lohnFelder(): array
+    {
+        return [
+            'rolle_id' => $this->rolle_id, 'personen' => $this->personen ?? 1.0,
+            'aufsicht_pct' => $this->zeit_art === self::ZEIT_PASSIV ? (int) ($this->aufsicht_pct ?? 0) : null,
+            'aufsicht_rolle_id' => $this->zeit_art === self::ZEIT_PASSIV ? $this->aufsicht_rolle_id : null,
+        ];
+    }
+
     public const ZEIT_EINMAL = 'einmal';
 
     public const ZEIT_JE_DURCHGANG = 'je_durchgang';

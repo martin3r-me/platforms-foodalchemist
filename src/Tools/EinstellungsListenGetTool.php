@@ -18,7 +18,7 @@ class EinstellungsListenGetTool extends FoodAlchemistTool implements ToolContrac
 
     public function getDescription(): string
     {
-        return 'Liest die einfachen Listen aus den Einstellungen. Ohne liste: welche Listen es gibt, mit ihren Feldern und ob Ändern geht. Mit liste: alle für das Team sichtbaren Einträge (id, name, gruppe, aktiv, eigen), auch inaktive. Listen: Koch-Equipment, Behälter, Regenerations-Geräte, Servier-Vehikel, Preisklassen, Leistungskategorien, Schreibstile, Küchenrollen, Wissens-Kategorien, Konzept-Merkmale (Einsatzmomente, Eventtypen, Saisons, Servierformen, Service-Arten, Zielgruppen).';
+        return 'Liest die einfachen Listen aus den Einstellungen. Ohne liste: welche Listen es gibt, mit ihren Feldern und ob Ändern geht. Mit liste: alle für das Team sichtbaren Einträge (id, name, gruppe, aktiv, eigen), auch inaktive; Küchenrollen zusätzlich satz (€/Std ohne Lohnnebenkosten, fehlt = Team-Satz), Gerätetypen zuschlag_rolle_id. Listen: Koch-Equipment, Behälter, Regenerations-Geräte, Servier-Vehikel, Preisklassen, Leistungskategorien, Schreibstile, Küchenrollen, Wissens-Kategorien, Konzept-Merkmale (Einsatzmomente, Eventtypen, Saisons, Servierformen, Service-Arten, Zielgruppen).';
     }
 
     public function getSchema(): array

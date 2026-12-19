@@ -231,9 +231,14 @@ class KalkulationService
         $kg = (float) $std['ansatz_kg'];
         $zeit = app(\Platform\FoodAlchemist\Services\Produktion\ProductionTimeService::class)->calculate($team, $recipe, $kg, 'kg');
         $min = (float) $zeit['active_person_minutes'];
-        $satz = $this->settings->stundensatz($team, $outlet);
         $lnk = $this->settings->lohnnebenkostenPct($team, $outlet);
-        $eur = $min / 60 * $satz * (1 + $lnk / 100);
+        // 19.12.2026: gleicher Grundsatz wie Vorschau und Kalkulation (Posten-Besetzung, sonst Team), dann je Rolle bewertet
+        $lr = app(\Platform\FoodAlchemist\Services\Produktion\LohnRollenService::class);
+        $grund = $lr->grundsatz($team, $recipe, null, $outlet);
+        $satz = $grund['satz'];
+        $bewertung = $lr->bewerten($team, $zeit['lohn_teile'] ?? [], $grund['posten'], $satz, 1 + $lnk / 100, $outlet,
+            $grund['quelle'] === 'posten' ? 'posten_besetzung' : 'team');
+        $eur = $bewertung['eur'];
         $jeKg = $eur / $kg;
         $anzahl = $this->resolver->portionenJeAnsatz($recipe);
         $yield = (float) ($recipe->yield_kg_manual ?? $recipe->yield_kg ?? 0);
@@ -250,6 +255,10 @@ class KalkulationService
             'lohn_je_portion' => $jePortion !== null ? round($jePortion, 3) : null,
             'stundensatz' => $satz,
             'lnk_pct' => $lnk,
+            'stundensatz_quelle' => $grund['quelle'],
+            'posten' => $grund['posten_name'],
+            'aufsicht_min' => $bewertung['aufsicht_min'],
+            'lohn_je_rolle' => $bewertung['lohn_je_rolle'],
             'text' => 'Produktionslohn bei Standardansatz ('.$std['variante'].', '.$kgText.' kg): '
                 .number_format($jeKg, 2, ',', '.').' €/kg',
         ];

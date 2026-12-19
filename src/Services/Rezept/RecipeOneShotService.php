@@ -634,6 +634,7 @@ class RecipeOneShotService
         }
         try {
             $std = app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->standard($team, $recipe);
+            $rollen = \Platform\FoodAlchemist\Models\FoodAlchemistKitchenRole::visibleToTeam($team)->where('is_inactive', false)->orderBy('sort_order')->get(['id', 'name']);
             $vorschlag = app(\Platform\FoodAlchemist\Services\Ai\AiGatewayService::class)->propose('recipe.schritt_zeiten', [
                 'name' => $recipe->name,
                 'ausbeute_kg' => $recipe->yield_kg_manual ?? $recipe->yield_kg,
@@ -644,6 +645,8 @@ class RecipeOneShotService
                 // neue IDs 11218 → 11226 → …) — mit der ID im Prompt bekam der Auftrag jede Runde einen neuen Fingerabdruck (Endlosschleife).
                 'schritte' => $steps->values()->map(fn ($st, $i) => ['nr' => $i + 1, 'phase' => $st->phase, 'text' => $st->text,
                     'zeit_art' => $st->zeit_art, 'offen' => $offen->contains('id', $st->id)])->all(),
+                // Lohn nach Küchenrolle (19.12.2026): die KI wählt je Schritt eine dieser Rollen (rolle_id) und die Personen
+                'rollen' => $rollen->map(fn ($r) => ['id' => (int) $r->id, 'name' => $r->name])->values()->all(),
             ], [
                 'target_table' => 'foodalchemist_recipe_steps',
                 'target_id' => $recipe->id,
@@ -659,7 +662,9 @@ class RecipeOneShotService
                 $zeilen[] = ['id' => (int) $step->id, 'zeit_art' => $z['zeit_art'],
                     'zeit_fix_min' => is_numeric($z['zeit_fix_min'] ?? null) ? min(600.0, max(0.0, (float) $z['zeit_fix_min'])) : null,
                     'zeit_je_kg_min' => is_numeric($z['zeit_je_kg_min'] ?? null) ? min(30.0, max(0.0, (float) $z['zeit_je_kg_min'])) : null]
-                    + (is_bool($z['belegt_geraet'] ?? null) ? ['belegt_geraet' => $z['belegt_geraet']] : []);
+                    + (is_bool($z['belegt_geraet'] ?? null) ? ['belegt_geraet' => $z['belegt_geraet']] : [])
+                    + (is_numeric($z['rolle_id'] ?? null) && $rollen->contains('id', (int) $z['rolle_id']) ? ['rolle_id' => (int) $z['rolle_id']] : [])
+                    + (is_numeric($z['personen'] ?? null) && (float) $z['personen'] > 0 ? ['personen' => min(10.0, (float) $z['personen'])] : []);
             }
             if ($zeilen === []) {
                 return ['status' => 'leer'];

@@ -49,6 +49,13 @@ class DarreichungsZeitService
                 throw new \RuntimeException('Bitte eine Zeit zwischen 0 und 100.000 eingeben.');
             }
             $out = ['use_case' => $z['use_case'], 'basis' => $z['basis'], 'ort' => $z['ort'], 'wert' => (float) $wert];
+            // Lohn nach Küchenrolle (19.12.2026): wer die Tätigkeit macht, z. B. Abfüllen in Schraubgläser durch die Küchenhilfe
+            if (($z['rolle_id'] ?? null) !== null && $z['rolle_id'] !== '') {
+                if (! is_numeric($z['rolle_id']) || ! \Platform\FoodAlchemist\Models\FoodAlchemistKitchenRole::whereKey((int) $z['rolle_id'])->where('is_inactive', false)->exists()) {
+                    throw new \RuntimeException('rolle_id: unbekannte oder stillgelegte Küchenrolle.');
+                }
+                $out['rolle_id'] = (int) $z['rolle_id'];
+            }
             if (($z['quelle'] ?? null) === 'ki_vorschlag') {
                 $out += ['quelle' => 'ki_vorschlag', 'confidence' => max(0, min(1, (float) ($z['confidence'] ?? 0)))];
             } elseif (($z['quelle'] ?? null) === 'bestand') {

@@ -234,6 +234,7 @@ class RecipeStepService
         if ($raus !== []) {
             $raus['zeit_quelle'] = in_array($row['zeit_quelle'] ?? null, ['ki', 'manual'], true) ? $row['zeit_quelle'] : 'manual';
         }
+        $raus += \Platform\FoodAlchemist\Services\Produktion\RezeptZeitenService::rollenFelder($row);   // Lohn nach Küchenrolle
 
         return $raus;
     }

@@ -334,11 +334,22 @@ class OrderCostingService
                         }
                         $r = $st !== null ? $this->laborRates->rate($team, $st, $outlet)
                             : ['hourly_rate' => $this->settings->stundensatz($team, $outlet), 'source' => 'nicht_zugeteilt', 'warnings' => []];
-                        $fekTeile[$b] += (float) $teil['minuten'] / 60 * $r['hourly_rate'];
+                        $teilEur = (float) $teil['minuten'] / 60 * $r['hourly_rate'];
+                        $rollen = $b === 'abfuellen' ? ($time['bloecke'][$b]['rollen'] ?? []) : [];
+                        $blockMin = (float) ($time['bloecke'][$b]['minuten'] ?? 0);
+                        if ($rollen !== [] && $blockMin > 0 && collect($rollen)->contains(fn ($x) => $x['rolle_id'] !== null)) {
+                            // Abfüllen je Rolle (z. B. Küchenhilfe), anteilig wie der Posten-Anteil an der Abfüll-Zeit
+                            $f = (float) $teil['minuten'] / $blockMin;
+                            $teilEur = app(\Platform\FoodAlchemist\Services\Produktion\LohnRollenService::class)->bewerten($team,
+                                array_map(fn ($x) => ['rolle_id' => $x['rolle_id'], 'minuten' => $x['minuten'] * $f, 'art' => 'arbeit'], $rollen),
+                                $st, (float) $r['hourly_rate'], 1.0, $outlet)['eur'];
+                        }
+                        $fekTeile[$b] += $teilEur;
                         $warnings = array_merge($warnings, $r['warnings']);
                         $ohnePosten = $st === null ? max($ohnePosten, (int) $teil['komponenten']) : $ohnePosten;
-                        $lastJePosten[$sid ?? 0] ??= ['minuten' => 0.0, 'station' => $st, 'rate' => $r];
+                        $lastJePosten[$sid ?? 0] ??= ['minuten' => 0.0, 'station' => $st, 'rate' => $r, 'eur' => 0.0];
                         $lastJePosten[$sid ?? 0]['minuten'] += (float) $teil['minuten'];
+                        $lastJePosten[$sid ?? 0]['eur'] += $teilEur;
                     }
                 }
                 if (isset($lastJePosten[0])) {
@@ -346,10 +357,14 @@ class OrderCostingService
                         $ohnePosten > 0 ? $ohnePosten.' Komponente(n)' : 'Gericht');
                 }
             } else {
-                $lastJePosten[$station?->id ?? 0] = ['minuten' => $minutes, 'station' => $station, 'rate' => $rate];
-                $fekTeile['produktion'] += $minutes / 60 * $rate['hourly_rate'];
+                // Lohn nach Küchenrolle (19.12.2026): Schritte je Rolle bewertet, inkl. Aufsicht; ohne Rollen = Minuten × Posten-/Team-Satz
+                $eur = app(\Platform\FoodAlchemist\Services\Produktion\LohnRollenService::class)
+                    ->bewerten($team, $time['lohn_teile'] ?? [], $station, (float) $rate['hourly_rate'], 1.0, $outlet,
+                        $rate['source'] === 'station_roles' ? 'posten_besetzung' : 'team')['eur'];
+                $lastJePosten[$station?->id ?? 0] = ['minuten' => $minutes, 'station' => $station, 'rate' => $rate, 'eur' => $eur];
+                $fekTeile['produktion'] += $eur;
             }
-            $fek += array_sum(array_map(fn ($l) => $l['minuten'] / 60 * $l['rate']['hourly_rate'], $lastJePosten));
+            $fek += array_sum(array_map(fn ($l) => $l['eur'] ?? $l['minuten'] / 60 * $l['rate']['hourly_rate'], $lastJePosten));
             if ($service['minuten'] > 0) {
                 $fek += $service['lohn_eur'];
                 $fekTeile['service'] = ($fekTeile['service'] ?? 0) + $service['lohn_eur'];

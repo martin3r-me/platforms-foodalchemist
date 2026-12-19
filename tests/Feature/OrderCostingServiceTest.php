@@ -319,3 +319,24 @@ it('Konzept ohne Gesamtpreis (einzel): Kalkulation warnt, dass die Summe kein Ve
         ->and($r['ab_preis'])->toBeGreaterThan(0)
         ->and(implode(' ', $r['warnings']))->toContain('ohne Gesamtpreis');
 });
+
+it('Lohn nach Küchenrolle 19.12.2026: Abfüllen am Gericht rechnet mit der Rolle des Darreichungs-Zeitpostens (Küchenhilfe)', function () {
+    $svc = app(DarreichungService::class);
+    $dar = $this->recipe->standardPresentation()->firstOrFail();
+    $zeiten = [['use_case' => 'abfuellen', 'basis' => 'einheit', 'ort' => 'kueche', 'wert' => 36]];   // 100 × 36 s = 60 min
+    $svc->aktualisieren($this->rootTeam, $dar->id, ['arbeitszeiten' => $zeiten]);
+    $abfuellen = fn () => collect(app(OrderCostingService::class)->costConcept($this->rootTeam, $this->concept->fresh(), 100)['cost_breakdown'])
+        ->firstWhere('key', 'fek_abfuellen')['amount'] ?? null;
+    $team = $abfuellen();
+
+    $hilfe = \Platform\FoodAlchemist\Models\FoodAlchemistKitchenRole::create(['team_id' => $this->rootTeam->id, 'slug' => 'kuechenhilfe',
+        'name' => 'Küchenhilfe', 'stundensatz_eur' => 30]);
+    $svc->aktualisieren($this->rootTeam, $dar->id, ['arbeitszeiten' => [$zeiten[0] + ['rolle_id' => $hilfe->id]]]);
+    expect($dar->fresh()->arbeitszeiten[0]['rolle_id'])->toBe($hilfe->id)
+        ->and(round($abfuellen() / $team, 2))->toBe(0.5);   // 30 € statt Team 60 €
+
+    // Stilllegen mit Ersatzrolle übergibt auch den Darreichungs-Zeitposten
+    $koch = \Platform\FoodAlchemist\Models\FoodAlchemistKitchenRole::create(['team_id' => $this->rootTeam->id, 'slug' => 'koch', 'name' => 'Koch', 'stundensatz_eur' => 45]);
+    app(\Platform\FoodAlchemist\Services\Einstellungen\KuechenRollenService::class)->aktivUmschalten($this->rootTeam, $hilfe->id, $koch->id);
+    expect($dar->fresh()->arbeitszeiten[0]['rolle_id'])->toBe($koch->id)->and(round($abfuellen() / $team, 2))->toBe(0.75);
+});
