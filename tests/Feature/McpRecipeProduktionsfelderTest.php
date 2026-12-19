@@ -85,3 +85,12 @@ it('settings.GET liefert den Standard-Topf-Deckel (Team-Default)', function () {
         // Team unpflegt → effektiver Code-Default (nie null)
         ->and((float) $get->data['default_topf_deckel_kg'])->toBeGreaterThan(0.0);
 });
+
+it('recipes.PUT setzt die Fertigungstiefe (Zukauf-Nachtrag 19.12.2026), "" leert sie', function () {
+    $r = $this->makeRecipe($this->rootTeam, 'Pudding: Vanille (Zukauf)', ['status' => 'draft']);
+    $put = $this->registry->get('foodalchemist.recipes.PUT')->execute(['recipe_id' => $r->id, 'production_depth' => 'convenience'], $this->kontext);
+    expect($put->success)->toBeTrue($put->error ?? '')->and($r->fresh()->production_depth)->toBe('convenience');
+
+    $this->registry->get('foodalchemist.recipes.PUT')->execute(['recipe_id' => $r->id, 'production_depth' => ''], $this->kontext);
+    expect($r->fresh()->production_depth)->toBeNull();
+});

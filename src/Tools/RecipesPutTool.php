@@ -27,7 +27,7 @@ class RecipesPutTool extends FoodAlchemistTool implements ToolContract, ToolMeta
     public function getDescription(): string
     {
         return 'Aktualisiert ein Rezept im Status stub/draft (Felder: name, description, preparation, '
-            . 'taste_direction, vorgabe_convenience, vorgabe_niveau, temperature, function, notes_manual, yield_pieces, equipment_ids bzw. geraete [{equipment_id, fuellgrad_pct, ist_standard}], work_time_min, variable_work_time_min + variable_work_time_basis (Zeit je kg/Stück/Portion), zeiten_quelle, yield_kg_manual, category_id). status="review" reicht '
+            . 'taste_direction, production_depth (Fertigungstiefe), vorgabe_convenience, vorgabe_niveau, temperature, function, notes_manual, yield_pieces, equipment_ids bzw. geraete [{equipment_id, fuellgrad_pct, ist_standard}], work_time_min, variable_work_time_min + variable_work_time_basis (Zeit je kg/Stück/Portion), zeiten_quelle, yield_kg_manual, category_id). status="review" reicht '
             . 'den Entwurf zum menschlichen Review ein (einzige erlaubte Transition). Gepflegte Rezepte '
             . '(review/approved/archived) sind für den MCP-Pfad locked. '
             . '`preparation` (Markdown) wird beim Schreiben in Schritte geparst, ABER nur wenn das '
@@ -45,6 +45,9 @@ class RecipesPutTool extends FoodAlchemistTool implements ToolContract, ToolMeta
                 'description' => ['type' => 'string'],
                 'preparation' => ['type' => 'string'],
                 'taste_direction' => ['type' => 'string'],
+                // 19.12.2026: Fertigungstiefe setzbar — Zukaufware = convenience (kein Gerät, 1 Durchgang); "" = offen
+                'production_depth' => ['type' => 'string', 'enum' => ['', 'from_scratch', 'teilfertig', 'convenience'],
+                    'description' => 'Fertigungstiefe: from_scratch | teilfertig | convenience (Zukaufware: kein Gerät, ein Durchgang); "" = offen.'],
                 // 29.10.: Leitplanken-Vorgabe am Rezept — entscheidet bei Basiskomponenten selbst oder gekauft; "" = keine Vorgabe
                 'vorgabe_convenience' => ['type' => 'string', 'enum' => ['', 'from_scratch', 'teil_convenience', 'voll_convenience'],
                     'description' => 'Eigenleistung: from_scratch (alles selbst) | teil_convenience | voll_convenience; "" = keine Vorgabe (Standard: Unterrezept).'],
@@ -111,7 +114,7 @@ class RecipesPutTool extends FoodAlchemistTool implements ToolContract, ToolMeta
         }
 
         $in = array_intersect_key($arguments, array_flip([
-            'name', 'description', 'preparation', 'taste_direction', 'vorgabe_convenience', 'vorgabe_niveau',
+            'name', 'description', 'preparation', 'taste_direction', 'production_depth', 'vorgabe_convenience', 'vorgabe_niveau',
             'work_time_min', 'setup_time_min', 'standzeit_min', 'variable_work_time_min', 'variable_work_time_basis', 'batch_max_kg', 'batch_max_pieces',
             'max_vorlauf_tage', 'default_station_id', 'yield_kg_manual', 'category_id',
             'storage_type', 'shelf_life_chilled_days', 'shelf_life_frozen_days', 'shelf_life_dry_days', 'storage_types', 'zeiten_quelle',

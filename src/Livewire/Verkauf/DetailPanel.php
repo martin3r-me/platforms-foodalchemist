@@ -345,6 +345,8 @@ class DetailPanel extends Component
                 ? app(\Platform\FoodAlchemist\Services\Plattform\FoodAlchemistMediaService::class)->url($rezept->image_context_file_id, $rezept->image_path)
                 : null,
             'cockpit' => $rezept !== null ? $verkauf->cockpit($rezept, $team, $outlet) : null,
+            // Dominique 19.12.2026: Lohn je Portion am Gericht (wie im Konzept, bei 100 Portionen) — fließt in die Herstellkosten
+            'lohn' => $rezept !== null && $team !== null ? app(\Platform\FoodAlchemist\Services\Preis\KalkulationService::class)->gerichtLohn($team, $rezept, $outlet) : null,
             // Layer: Pairing-Netz-Daten hier laden statt in der anonymen x-Komponente (gleiche Guard wie im Blade: $rezept !== null).
             // Spec 60: Kombinationslogik + Netz — NACHGELADEN (pairingLaden), Bestandteile = Basisrezepte, Vorschläge.
             ...$this->pairingFuerView($team, $rezept, $rezept !== null),
