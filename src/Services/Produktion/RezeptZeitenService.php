@@ -34,7 +34,7 @@ class RezeptZeitenService
     /**
      * Exakte Summen aus den Produktionsschritten, je Art. NULL, wenn kein Schritt eine Zeit-Art trägt.
      *
-     * @return array{setup:float, je_kg:float, je_kg_einmal:float, je_kg_durchgang:float, je_durchgang:float, passiv:float, schritte:int, ohne_zeit:int}|null
+     * @return array{setup:float, je_kg:float, je_kg_einmal:float, je_kg_durchgang:float, je_durchgang:float, passiv:float, passiv_geraet:float, passiv_frei:float, schritte:int, ohne_zeit:int}|null
      */
     public function summen(FoodAlchemistRecipe $recipe): ?array
     {
@@ -42,19 +42,20 @@ class RezeptZeitenService
             return null;
         }
         $steps = FoodAlchemistRecipeStep::where('recipe_id', $recipe->id)->ebene(FoodAlchemistRecipeStep::EBENE_PRODUKTION)
-            ->orderBy('position')->get(['id', 'zeit_art', 'zeit_fix_min', 'zeit_je_kg_min', 'text']);
+            ->orderBy('position')->get(['id', 'zeit_art', 'zeit_fix_min', 'zeit_je_kg_min', 'belegt_geraet', 'text']);
         $mit = $steps->whereNotNull('zeit_art');
         if ($mit->isEmpty()) {
             return null;
         }
-        $s = ['setup' => 0.0, 'je_kg_einmal' => 0.0, 'je_kg_durchgang' => 0.0, 'je_durchgang' => 0.0, 'passiv' => 0.0];
+        $s = ['setup' => 0.0, 'je_kg_einmal' => 0.0, 'je_kg_durchgang' => 0.0, 'je_durchgang' => 0.0, 'passiv' => 0.0,
+            'passiv_geraet' => 0.0, 'passiv_frei' => 0.0];
         foreach ($mit as $st) {
             $fix = max(0.0, (float) ($st->zeit_fix_min ?? 0));
             $kg = max(0.0, (float) ($st->zeit_je_kg_min ?? 0));
             match ($st->zeit_art) {
                 FoodAlchemistRecipeStep::ZEIT_EINMAL => [$s['setup'] += $fix, $s['je_kg_einmal'] += $kg],
                 FoodAlchemistRecipeStep::ZEIT_JE_DURCHGANG => [$s['je_durchgang'] += $fix, $s['je_kg_durchgang'] += $kg],
-                FoodAlchemistRecipeStep::ZEIT_PASSIV => $s['passiv'] += $fix,
+                FoodAlchemistRecipeStep::ZEIT_PASSIV => [$s['passiv'] += $fix, $s[$st->belegtGeraet() ? 'passiv_geraet' : 'passiv_frei'] += $fix],
                 default => null,
             };
         }
@@ -186,6 +187,9 @@ class RezeptZeitenService
                         }
                         $update[$feld] = $wert === null || $wert === '' ? null : round((float) $wert, $feld === 'zeit_je_kg_min' ? 3 : 2);
                     }
+                }
+                if (array_key_exists('belegt_geraet', $z)) {
+                    $update['belegt_geraet'] = $z['belegt_geraet'] === null || $z['belegt_geraet'] === '' ? null : (bool) $z['belegt_geraet'];
                 }
                 if ($update === []) {
                     continue;

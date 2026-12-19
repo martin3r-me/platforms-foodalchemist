@@ -376,3 +376,28 @@ it('Plausibilitätstest 19.12.2026 (3): REIFE „Topfgrenze deckelt Gerät“, w
     app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->vergiss();
     expect($luecken($this->gulasch->fresh()))->not->toHaveKey('topfgrenze_deckelt_geraet');
 });
+
+it('Plausibilitätstest 19.12.2026 (1): passive Zeit je Durchgang nur, wenn sie das Gerät belegt (Kühlen einmal je Lauf)', function () {
+    // Gulasch: „Schmoren 2 h“ belegt den Kipper → 600 kg = 3 × 120 (unverändert)
+    expect($this->pts->calculate($this->rootTeam, $this->gulasch, 600, 'kg')['passive_minutes'])->toBe(360.0);
+
+    // Zusätzlicher Schritt „Abkühlen 3 h“ läuft parallel → +180 einmal, nicht × 3
+    $kuehlen = \Platform\FoodAlchemist\Models\FoodAlchemistRecipeStep::create(['team_id' => $this->rootTeam->id, 'recipe_id' => $this->gulasch->id,
+        'ebene' => 'produktion', 'position' => 99, 'text' => 'Im Kühlraum abkühlen lassen', 'zeit_art' => 'passiv', 'zeit_fix_min' => 180]);
+    expect($kuehlen->belegtGeraet())->toBeFalse();
+    $c = $this->pts->calculate($this->rootTeam, $this->gulasch->fresh(), 600, 'kg');
+    expect($c['passive_minutes'])->toBe(540.0)->and($c['minuten_je_art']['passiv'])->toBe(540.0);
+
+    // Von Hand umgestellt: belegt das Gerät → × 3; per recipe_steps.PUT (zeiten)
+    $put = app(\Platform\Core\Tools\ToolRegistry::class)->get('foodalchemist.recipe_steps.PUT')
+        ->execute(['recipe_id' => $this->gulasch->id, 'zeiten' => [['id' => $kuehlen->id, 'belegt_geraet' => true]]], new ToolContext($this->user, $this->rootTeam));
+    expect($put->success)->toBeTrue();
+    expect($this->pts->calculate($this->rootTeam, $this->gulasch->fresh(), 600, 'kg')['passive_minutes'])->toBe(900.0);
+
+    // GET zeigt den wirksamen Wert
+    $get = app(\Platform\Core\Tools\ToolRegistry::class)->get('foodalchemist.recipe_steps.GET')
+        ->execute(['recipe_id' => $this->gulasch->id], new ToolContext($this->user, $this->rootTeam));
+    $nachText = collect($get->data['steps'])->pluck('belegt_geraet', 'text');
+    expect($nachText['Schmoren 2 h'])->toBeTrue()->and($nachText['Im Kühlraum abkühlen lassen'])->toBeTrue()
+        ->and($nachText['Rindfleisch würfeln'])->toBeNull();
+});

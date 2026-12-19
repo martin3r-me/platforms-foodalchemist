@@ -170,8 +170,10 @@ class ProductionTimeService
         $batch = $recipe->is_sales_recipe ? 0.0 : ($jeDurchgang + $zuschlag) * $operations;
         $variable = $zeitJeMenge['min'] * $variableQuantity;
         $standzeit = max(0.0, (float) ($schritte['passiv'] ?? $recipe->standzeit_min ?? 0));
-        // §7: Durchlauf = Lohnzeit + Durchgänge × Standzeit (nacheinander, E6) — nur Basisrezepte auf kg-Basis; sonst wie bisher.
-        $passive = $geraet !== null ? $standzeit * $operations : $standzeit;
+        // §7: Durchlauf = Lohnzeit + passive Zeit. Entscheid Dominique 19.12.2026: je Durchgang nur, was das Gerät belegt (Schmoren im
+        // Kipper); Kühlen, Ziehen, Ruhen laufen parallel und zählen einmal je Lauf. Ohne Schrittzeiten: Standzeit je Durchgang (wie bisher).
+        $passive = $geraet === null ? $standzeit
+            : ($schritte !== null ? (float) $schritte['passiv_geraet'] * $operations + (float) $schritte['passiv_frei'] : $standzeit * $operations);
         // Gerät-Hinweise (Gerät fehlt, Behälter fehlt, Dichte fehlt) stehen in `geraet.hinweise` — nicht in den Auftrags-Warnungen,
         // sonst trüge jeder Auftrag mit nicht angereicherten Rezepten eine Zeile je Rezept (die Lücke meldet REIFE).
 
