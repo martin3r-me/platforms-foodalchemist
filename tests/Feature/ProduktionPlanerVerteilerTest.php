@@ -147,20 +147,20 @@ it('Gerät aus dem Teamprofil bestimmt den Ansatz, der Posten deckelt (Spec Ger�
     expect((int) $line->fresh()->arbeitszeit_min)->toBe(900);
 });
 
-it('der Team-Standard-Topf-Deckel zählt nicht mehr; ohne Gerät ist der Ertrag der Ansatz (E10)', function () {
-    // Ohne Gerät: Ertrag 4 kg je Ansatz → 24 kg = 6 Durchgänge × 300 = 1800, mit und ohne Team-Standard.
+it('der Team-Standard-Topf-Deckel zählt nicht mehr; ohne Gerät ein Durchgang für die ganze Menge (E10, Testbefund 19.12.2026)', function () {
+    // Ohne Gerät: die ganze Menge in einem Ansatz (nicht mehr der Ertrag) → 24 kg = 1 Durchgang × 300 = 300, mit und ohne Team-Standard.
     $ohne = $this->svc->saveNew($this->rootTeam, '2026-08-20', 'Fond A', [
         ['source_ref' => 'r:fond', 'recipe_id' => $this->fond->id, 'amount_kg' => 24.0],
     ]);
     $lineOhne = Line::where('production_order_id', $ohne->id)->where('recipe_id', $this->fond->id)->firstOrFail();
-    expect((int) $lineOhne->arbeitszeit_min)->toBe(1800);
+    expect((int) $lineOhne->arbeitszeit_min)->toBe(300);
 
     app(TeamSettingsService::class)->update($this->rootTeam, ['default_batch_max_kg' => 40.0]);
     $mit = $this->svc->saveNew($this->rootTeam, '2026-08-21', 'Fond B', [
         ['source_ref' => 'r:fond', 'recipe_id' => $this->fond->id, 'amount_kg' => 24.0],
     ]);
     $lineMit = Line::where('production_order_id', $mit->id)->where('recipe_id', $this->fond->id)->firstOrFail();
-    expect((int) $lineMit->arbeitszeit_min)->toBe(1800);
+    expect((int) $lineMit->arbeitszeit_min)->toBe(300);
 });
 
 it('speichert die Planer-Felder auch beim NEUANLEGEN (Create-Parität)', function () {

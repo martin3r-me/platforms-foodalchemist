@@ -2150,6 +2150,8 @@ return [
                 . 'Gewichts-Rezepte bzw. batch_max_pieces fuer Stueck-Rezepte). Technische Grenze heisst: das Produkt gelingt '
                 . 'in groesserer Menge nicht (Gel, Emulsion, Bisquit, Karamell), NICHT die Topfgroesse — wie viel in ein Geraet '
                 . 'passt, rechnet das System aus den Geraeten der Kueche. Ohne technische Grenze batch_max_* weglassen. '
+                . 'Ist zeiten_aus_schritten = true, kommen alle Zeiten aus den Produktionsschritten: dann KEINE Zeitfelder liefern '
+                . '(work_time_min, setup_time_min, variable_work_time_min, variable_work_time_basis, standzeit_min weglassen). '
                 . 'Mengen und vorhandene Zubereitung beachten; keine Zeiten, Haltbarkeit oder Chargengroessen '
                 . 'vortaeuschen, wenn sie nicht belastbar ableitbar sind (dann Feld weglassen): werte = '
                 . '{work_time_min, setup_time_min, variable_work_time_min, variable_work_time_basis, standzeit_min, '
@@ -2279,7 +2281,7 @@ return [
                 . 'vorgeschnitten, Zukauf) braucht je kg nahezu 0. Ein Durchgang = ein Ansatz im Standardgeraet (`standardansatz`). '
                 . 'Minuten realistisch fuer eine Grossküche, keine Zeit vortaeuschen (dann Schritt weglassen). Abfuellen meint nur das '
                 . 'Abfuellen in Produktions-GN, nie in Ausgabe- oder Kundenbehaelter. '
-                . 'werte = {schritte: [{id, zeit_art, zeit_fix_min, zeit_je_kg_min}]}.',
+                . 'Schritte ueber ihre Nummer `nr` ansprechen: werte = {schritte: [{nr, zeit_art, zeit_fix_min, zeit_je_kg_min}]}.',
         ],
         'recipe.ueberarbeiten' => [
             'klasse' => 'stark',                                            // R6 (Ist: KI-Überarbeiten-Button) — freie Anweisung, Gesamt-Rezept

@@ -139,6 +139,9 @@ class RecipesGetTool extends FoodAlchemistTool implements ToolContract, ToolMeta
                 ->map(fn ($g) => ['equipment_id' => (int) $g->id, 'name' => $g->name, 'kapazitaet_art' => $g->kapazitaet_art,
                     'fuellgrad_pct' => $g->fuellgrad_pct !== null ? (int) $g->fuellgrad_pct : null, 'ist_standard' => (bool) $g->ist_standard,
                     'source' => $g->source])->all(),
+            // Testbefund 19.12.2026: die Dichte, mit der die Produktion den Ansatz rechnet, war im GET unsichtbar
+            'dichteklasse' => $r->dichteklasse,
+            'dichteklasse_source' => $r->dichteklasse_source ?? null,
             'zeiten_quelle' => $r->zeiten_quelle,
             'schritt_summen' => $s !== null ? ['setup_min' => round($s['setup'], 2), 'je_kg_min' => round($s['je_kg'], 3),
                 'je_durchgang_min' => round($s['je_durchgang'], 2), 'passiv_min' => round($s['passiv'], 2), 'schritte_ohne_zeit' => $s['ohne_zeit']] : null,

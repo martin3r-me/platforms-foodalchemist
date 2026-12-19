@@ -135,7 +135,7 @@ class ProductionTimeService
             $effective = ['value' => null, 'source' => 'gericht'];
         } elseif ($geraet !== null) {
             $effective = ['value' => $geraet['ansatz_kg'], 'source' => match ($geraet['quelle']) {
-                'geraet' => 'geraet', 'deckel' => $geraet['deckel']['quelle'] ?? 'recipe', 'ertrag' => 'ertrag', default => null,
+                'geraet' => 'geraet', 'deckel' => $geraet['deckel']['quelle'] ?? 'recipe', 'ohne_geraet' => 'ohne_geraet', default => null,
             }];
             $operations = $totalQuantity > 0 && $geraet['ansatz_kg'] !== null
                 ? (int) $geraet['durchgaenge']
