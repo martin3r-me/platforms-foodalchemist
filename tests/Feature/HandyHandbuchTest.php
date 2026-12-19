@@ -34,7 +34,7 @@ it('Rezept-Detail am Handy: Handbuch mit Kernwerten, Zutaten und Schritten statt
     Livewire::withCookie(HandyLesemodus::COOKIE, '1')
         ->test(RezeptDetail::class, ['recipeId' => $this->rezept->id])
         ->assertSeeHtml('data-fa-handbuch="rezept"')
-        ->assertSee('Arbeitszeit')->assertSee('25 min')
+        ->assertSee('Arbeitszeit')
         ->assertSee('Senf: Dijon')->assertSee('Senf glatt ruehren.')
         ->assertDontSeeHtml('data-rezept-panel')
         ->assertDontSeeHtml('data-pairing-laedt');   // kein Pairing-Nachladen am Handy
@@ -117,4 +117,16 @@ it('Hotfix 31.10.: FA-Hülle setzt data-fa-handy schon vom Server (wire:navigate
     $layout = file_get_contents(__DIR__ . '/../../resources/views/layouts/standalone.blade.php');
 
     expect($layout)->toContain('<html lang="de" @if(\Platform\FoodAlchemist\Support\HandyLesemodus::anfrageVomHandy()) data-fa-handy @endif>');
+});
+
+it('Handy-Arbeitszeit ist die gerechnete Lohnzeit des Ansatzes, nicht das alte Feld (Testbefund 19.12.)', function () {
+    $this->rezept->forceFill(['yield_kg_manual' => 8, 'work_time_min' => 20, 'setup_time_min' => 10,
+        'variable_work_time_min' => 4, 'variable_work_time_basis' => 'per_kg'])->saveQuietly();
+    $c = app(\Platform\FoodAlchemist\Services\Produktion\ProductionTimeService::class)->calculate($this->rootTeam, $this->rezept->fresh(), 8.0, 'kg');
+    $soll = (int) round((float) $c['active_person_minutes']);
+    expect($soll)->not->toBe(20);
+
+    Livewire::withCookie(HandyLesemodus::COOKIE, '1')
+        ->test(RezeptDetail::class, ['recipeId' => $this->rezept->id])
+        ->assertSee('Arbeitszeit')->assertSee($soll . ' min');
 });
