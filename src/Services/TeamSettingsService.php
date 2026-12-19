@@ -603,6 +603,48 @@ class TeamSettingsService
     }
 
     /**
+     * Zuschlagsschema aus MCP prüfen (team_settings.PUT und outlet_settings.PUT, gleiche Regel): Liste von Blöcken
+     * {key, label, type, value, active?, mode?, sort?}; type basis|pct_mek|pct_fek|pct_hk|eur_pro_portion|arbeitszeit, value Zahl ≥ 0,
+     * key eindeutig. Fehlt sort, gilt die Reihenfolge der Liste. Wirft \InvalidArgumentException mit der Meldung fürs Werkzeug.
+     *
+     * @return list<array{key:string,label:string,type:string,value:float,active:bool,mode:string,sort:int}>
+     */
+    public static function pruefeSchema(mixed $wert): array
+    {
+        if (! is_array($wert) || ! array_is_list($wert) || $wert === []) {
+            throw new \InvalidArgumentException('calculation_schema muss eine nicht-leere Liste von Blöcken {key, label, type, value} sein (null setzt zurück).');
+        }
+        $typen = ['basis', 'pct_mek', 'pct_fek', 'pct_hk', 'eur_pro_portion', 'arbeitszeit'];   // basis = Wareneinsatz-Zeile (Anzeige, ohne Wert)
+        $raus = [];
+        $keys = [];
+        foreach ($wert as $i => $b) {
+            $nr = $i + 1;
+            if (! is_array($b) || trim((string) ($b['key'] ?? '')) === '') {
+                throw new \InvalidArgumentException("calculation_schema Block {$nr}: key fehlt.");
+            }
+            $key = trim((string) $b['key']);
+            if (isset($keys[$key])) {
+                throw new \InvalidArgumentException("calculation_schema: key «{$key}» doppelt.");
+            }
+            $keys[$key] = true;
+            $typ = ($b['type'] ?? null) === 'pct_we' ? 'pct_mek' : ($b['type'] ?? null);
+            if (! in_array($typ, $typen, true)) {
+                throw new \InvalidArgumentException("calculation_schema Block «{$key}»: type muss ".implode('|', $typen).' sein.');
+            }
+            if (! is_numeric($b['value'] ?? 0) || (float) ($b['value'] ?? 0) < 0) {
+                throw new \InvalidArgumentException("calculation_schema Block «{$key}»: value muss eine Zahl ≥ 0 sein.");
+            }
+            $modus = $b['mode'] ?? 'manuell';
+            $raus[] = ['key' => $key, 'label' => trim((string) ($b['label'] ?? '')) ?: $key, 'type' => $typ, 'value' => (float) ($b['value'] ?? 0),
+                'active' => array_key_exists('active', $b) ? (bool) $b['active'] : true,
+                'mode' => in_array($modus, ['manuell', 'abgeleitet'], true) ? $modus : 'manuell',
+                'sort' => is_numeric($b['sort'] ?? null) ? (int) $b['sort'] : $nr * 10];
+        }
+
+        return $raus;
+    }
+
+    /**
      * Aktives Kalkulations-Schema (gespeichert oder Default), nach `sort` geordnet,
      * normalisiert. Legacy `pct_we` → `pct_mek`. arbeitszeit-Block ohne Wert →
      * Default-Stundensatz (in der Berechnung).

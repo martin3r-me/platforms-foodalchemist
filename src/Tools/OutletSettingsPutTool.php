@@ -2,6 +2,8 @@
 
 namespace Platform\FoodAlchemist\Tools;
 
+use Platform\FoodAlchemist\Services\TeamSettingsService;
+
 use Platform\Core\Contracts\ToolContract;
 use Platform\Core\Contracts\ToolContext;
 use Platform\Core\Contracts\ToolMetadataContract;
@@ -102,10 +104,11 @@ class OutletSettingsPutTool extends FoodAlchemistTool implements ToolContract, T
                 continue;
             }
             if ($key === 'calculation_schema') {
-                if (! is_array($wert) || ! array_is_list($wert)) {
-                    return ToolResult::error('calculation_schema muss eine Liste von Block-Objekten oder null sein.', 'VALIDATION_ERROR');
+                try {
+                    $clean[$key] = TeamSettingsService::pruefeSchema($wert);   // gleiche Prüfung wie team_settings.PUT
+                } catch (\InvalidArgumentException $e) {
+                    return ToolResult::error($e->getMessage(), 'VALIDATION_ERROR');
                 }
-                $clean[$key] = $wert;
                 continue;
             }
             if ($key === 'calculation_reference_bases') {

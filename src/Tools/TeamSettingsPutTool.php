@@ -18,9 +18,10 @@ use Platform\FoodAlchemist\Services\TeamSettingsService;
  * (`TeamSettingsService::update` → firstOrNew(team_id)); es gibt hier keine fremden
  * Datensätze. Genau EINE FK — `default_markup_class_id` — wird team-scoped re-autorisiert.
  *
- * Bewusst NICHT hier (eigene, komplexere Fläche → spätere Tools): Vokabular-/Taxonomie-CRUD,
- * `calculation_schema`, `lead_la_*`, `vat_defaults`, `rundungsregeln`, `type_colors`,
- * `calculation_reference_bases`. Das Löschen/Umbenennen von Vokabular bleibt human-only.
+ * Seit 19.12.2026 auch `calculation_schema` und `calculation_reference_bases` (gleiche Prüfung wie outlet_settings.PUT),
+ * damit Teams ohne Kalkulationsprofil ihr Zuschlagsschema per MCP pflegen.
+ * Bewusst NICHT hier: Vokabular-/Taxonomie-CRUD, `lead_la_*`, `vat_defaults`, `rundungsregeln`, `type_colors`.
+ * Das Löschen/Umbenennen von Vokabular bleibt human-only.
  */
 class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, ToolMetadataContract
 {
@@ -61,7 +62,11 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
             . 'Einkaufsjournal-Trigger, Garverlust-/Putzverlust-Defaults, Standard-Preisklasse (team-scoped geprüft), '
             . 'Sprachbefehl-Agenten-Modus + dauerhaft-aktiv-Schalter + Vorlesen/Stimme. '
             . 'Nur die im Schema gelisteten Keys sind erlaubt; unbekannte Keys werden abgewiesen. '
-            . 'Idempotent (PUT). Vokabular/Taxonomie und komplexe JSON-Konfigs laufen über eigene Tools bzw. die UI.';
+            . 'Zuschlagsschema des Teams: calculation_schema (ganze Blockliste [{key, label, type basis|pct_mek|pct_fek|pct_hk|eur_pro_portion|arbeitszeit, value, active, mode}], '
+            . 'ersetzt das Team-Schema; null = zurück auf das Standard-Schema) und calculation_reference_bases {mek, fek, hk}. Gilt für Kalkulation, Konzepte und Angebote '
+            . 'ohne Kalkulationsprofil; ein Profil (outlet_settings.PUT) überschreibt es. Den alten Stand vorher mit settings.GET lesen. '
+            . 'Nach Änderungen an Satz, Marge, Zuschlägen oder Schema rechnen Darreichungen, Konzepte und Auto-Angebote des Teams im Hintergrund neu. '
+            . 'Idempotent (PUT). Vokabular/Taxonomie laufen über eigene Tools bzw. die UI.';
     }
 
     public function getSchema(): array
@@ -78,7 +83,7 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
                         'target_food_cost_pct' => ['type' => 'number', 'description' => 'Ziel-Wareneinsatzquote (%, gastro-üblich 28–35).'],
                         'stundensatz_eur' => ['type' => 'number', 'description' => 'Default-Lohnsatz €/h für den Arbeitszeit-Block.'],
                         'margin_pct' => ['type' => 'number', 'description' => 'Marge % auf die HK → VK-Vorschlag.'],
-                        'hk2_surcharge_pct' => ['type' => 'number', 'description' => 'Material-Gemeinkosten-Zuschlag % auf den Wareneinsatz.'],
+                        'hk2_surcharge_pct' => ['type' => 'number', 'description' => 'Material-Gemeinkosten % auf den Wareneinsatz — wirkt NUR als Wert des Blocks „Material-Gemeinkosten“ (gemeinkosten) im Standard-Schema, also solange das Team kein eigenes calculation_schema hat. Mit eigenem Schema ändert er weder kalkulation.GET noch concepts.KALKULATION noch den VK-Vorschlag; dann den Block im Schema ändern.'],
                         'labor_overhead_pct' => ['type' => 'number', 'description' => 'Lohnnebenkosten-Zuschlag % auf den Produktionslohn.'],
                         'labor_cost_source' => ['type' => 'string', 'description' => 'Lohnquelle: team_flat|station_roles.'],
                         'price_alarm_threshold_pct' => ['type' => 'number', 'description' => 'Preis-Alarm-Schwelle (relative LA-Preisänderung %).'],
@@ -89,6 +94,8 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
                         'default_batch_max_pieces' => ['type' => 'number', 'description' => 'Standard-Topf-Deckel je Koch-Vorgang (Stück).'],
                         'default_markup_class_id' => ['type' => 'integer', 'description' => 'ID der Standard-Aufschlagsklasse (team-scoped geprüft).'],
                 'gerichte_station_id' => ['description' => 'Ganzzahl oder null (null hebt auf) — Posten für Gerichte (Pass): Auftragszeilen von Gerichten ohne Rezept-Posten bekommen ihn. ID aus production_stations.GET, für das Team sichtbar und aktiv. 0, null oder leer löscht die Vorgabe. Ohne type im Schema, damit null den Core-Executor passiert (Spec 83 L2).'],
+                        'calculation_schema' => ['description' => 'Liste oder null — ganzes Zuschlagsschema des Teams [{key, label, type, value, active, mode}]; type basis|pct_mek|pct_fek|pct_hk|eur_pro_portion|arbeitszeit, value ≥ 0, key eindeutig; null = Standard-Schema. Ohne type im Schema, damit null den Core-Executor passiert.'],
+                        'calculation_reference_bases' => ['description' => 'Objekt oder null — Monats-Bezugsbasen {mek, fek, hk} für abgeleitete %-Sätze; null = keine.'],
                         'show_fallback_chain' => ['type' => 'boolean', 'description' => 'Ausweich-Kette (Lead-LA) anzeigen.'],
                         'standorte_uebernehmen_favoriten' => ['type' => 'boolean', 'description' => 'Am Kunden-Hauptteam: Standorte übernehmen unsere Favoriten; eigene Favoriten/Ausschlüsse eines Standorts gehen vor. Standard AN.'],
                         'standorte_uebernehmen_leitartikel' => ['type' => 'boolean', 'description' => 'Am Kunden-Hauptteam: Standorte (Unter-Teams) übernehmen unsere Leitartikel (Pins) und Sperren; eigener Pin eines Standorts gewinnt. Standard AN.'],
@@ -129,7 +136,7 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
             self::INT_KEYS,
             array_keys(self::ENUM_KEYS),
             self::LOSS_MAP_KEYS,
-            ['kitchen_type', 'default_markup_class_id', 'gerichte_station_id'],
+            ['kitchen_type', 'default_markup_class_id', 'gerichte_station_id', 'calculation_schema', 'calculation_reference_bases'],
         );
         $unbekannt = array_values(array_diff(array_keys($settings), $erlaubt));
         if ($unbekannt !== []) {
@@ -175,6 +182,17 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
                     $map[(string) $wg] = (float) $pct;
                 }
                 $clean[$key] = $map;
+            } elseif ($key === 'calculation_schema') {
+                try {
+                    $clean[$key] = $wert === null ? null : TeamSettingsService::pruefeSchema($wert);
+                } catch (\InvalidArgumentException $e) {
+                    return ToolResult::error($e->getMessage(), 'VALIDATION_ERROR');
+                }
+            } elseif ($key === 'calculation_reference_bases') {
+                if ($wert !== null && (! is_array($wert) || array_is_list($wert) && $wert !== [])) {
+                    return ToolResult::error('calculation_reference_bases muss ein Objekt {mek, fek, hk} oder null sein.', 'VALIDATION_ERROR');
+                }
+                $clean[$key] = $wert === null ? null : ['mek' => (float) ($wert['mek'] ?? 0), 'fek' => (float) ($wert['fek'] ?? 0), 'hk' => (float) ($wert['hk'] ?? 0)];
             } elseif ($key === 'gerichte_station_id') {
                 if ($wert === null || $wert === '' || (is_numeric($wert) && (int) $wert === 0)) {   // null, '' oder 0 löscht die Vorgabe
                     $clean[$key] = null;
@@ -209,7 +227,18 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
             \Platform\FoodAlchemist\Jobs\RecomputeTeamRecipesJob::dispatch((int) $team->id);
         }
 
+        // Kalkulationswerte geändert → Preise der Darreichungen, Konzepte und Auto-Angebote nachziehen wie beim Speichern in der App
+        // (Herstellkosten-Einstellungen). Nach der Antwort, damit der MCP-Aufruf nicht auf die Team-Kaskade wartet.
+        $kalk = ['calculation_schema', 'calculation_reference_bases', 'stundensatz_eur', 'margin_pct', 'hk2_surcharge_pct', 'labor_overhead_pct',
+            'target_food_cost_pct', 'labor_cost_source'];
+        $preiseNeu = array_intersect(array_keys($clean), $kalk) !== [];
+        if ($preiseNeu) {
+            $teamId = (int) $team->id;
+            dispatch(fn () => app(\Platform\FoodAlchemist\Services\PricingCascadeService::class)->recomputeTeam(\Platform\Core\Models\Team::findOrFail($teamId)))->afterResponse();
+        }
+
         return ToolResult::success(array_filter([
+            'preise_werden_neu_gerechnet' => $preiseNeu ?: null,
             'team_id' => (int) $team->id,
             'updated' => array_keys($clean),
             'settings' => $clean,
