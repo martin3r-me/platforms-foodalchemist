@@ -76,14 +76,13 @@ it('recipes.GET liefert die Produktionszeit-/Topf-Deckel-Felder zurück', functi
         ->and($get->data)->toHaveKeys(['setup_time_min', 'batch_max_pieces']);
 });
 
-// MCP-Lockstep: settings.GET exponiert den team-weiten Standard-Topf-Deckel (Fallback der Zeitrechnung).
-it('settings.GET liefert den Standard-Topf-Deckel (Team-Default)', function () {
+// MCP-Lockstep: settings.GET exponiert den Standard-Topf-Deckel nur noch für Stück (19.12.2026: kg rechnet über Gerät und Teamprofil).
+it('settings.GET liefert den Standard-Topf-Deckel nur für Stück', function () {
     $get = $this->registry->get('foodalchemist.settings.GET')->execute([], $this->kontext);
 
     expect($get->success)->toBeTrue()
-        ->and($get->data)->toHaveKeys(['default_topf_deckel_kg', 'default_topf_deckel_stueck'])
-        // Team unpflegt → effektiver Code-Default (nie null)
-        ->and((float) $get->data['default_topf_deckel_kg'])->toBeGreaterThan(0.0);
+        ->and($get->data)->toHaveKey('default_topf_deckel_stueck')->not->toHaveKey('default_topf_deckel_kg')
+        ->and((float) $get->data['default_topf_deckel_stueck'])->toBeGreaterThan(0.0);
 });
 
 it('recipes.PUT setzt die Fertigungstiefe (Zukauf-Nachtrag 19.12.2026), "" leert sie', function () {

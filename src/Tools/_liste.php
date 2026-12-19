@@ -423,6 +423,7 @@ return [
     \Platform\FoodAlchemist\Tools\PlanNutzungGetTool::class,
     \Platform\FoodAlchemist\Tools\PlanPreiseGetTool::class,
     \Platform\FoodAlchemist\Tools\PlanPreisePostTool::class,
+    \Platform\FoodAlchemist\Tools\PlanungKaskadeAbbrechenTool::class,
     \Platform\FoodAlchemist\Tools\PlanungKaskadeFreigabePostTool::class,
     \Platform\FoodAlchemist\Tools\PlanungKaskadeLetzteGetTool::class,
     \Platform\FoodAlchemist\Tools\PlanungKaskadeStartPostTool::class,

@@ -246,3 +246,31 @@ it('Lauf 65: ein Gericht-Schritt aus einer Idee wartet sichtbar auf seinen KI-Au
     $offen = ($this->get)(['run_id' => $run->id]);
     expect(array_column($offen->data['auftraege'], 'auftrag_id'))->toBe([$uuid]);
 });
+
+it('planung_kaskade.ABBRECHEN (19.12.2026): schließt einen an einer KI-Frage hängenden Lauf, verwirft den Auftrag, auch am Tor', function () {
+    $run = ($this->starte)();
+    $tool = $this->registry->get('foodalchemist.planung_kaskade.ABBRECHEN');
+    expect(DB::table('foodalchemist_ki_auftraege')->where('status', 'offen')->count())->toBe(1);
+
+    // Standard: nur zeigen
+    $probe = $tool->execute(['run_id' => $run->id], $this->mcp);
+    expect($probe->success)->toBeTrue($probe->error ?? '')->and($probe->data['dry_run'])->toBeTrue()
+        ->and($probe->data['ki_auftraege_offen'])->toBe(1)->and($run->fresh()->status)->toBe('running');
+
+    $r = $tool->execute(['run_id' => $run->id, 'dry_run' => false], $this->mcp);
+    expect($r->success)->toBeTrue($r->error ?? '')->and($r->data['ki_auftraege_verworfen'])->toBe(1)
+        ->and($r->data['schritte_beendet'])->toBeGreaterThanOrEqual(1)
+        ->and($run->fresh()->status)->toBe('failed')
+        ->and(DB::table('foodalchemist_ki_auftraege')->where('status', 'offen')->count())->toBe(0)
+        ->and(($this->get)(['run_id' => $run->id])->data['anzahl'] ?? 0)->toBe(0);
+
+    // schon geschlossen → klare Meldung
+    expect($tool->execute(['run_id' => $run->id, 'dry_run' => false], $this->mcp)->errorCode ?? null)->toBe('NICHT_OFFEN');
+
+    // Lauf am Tor (review) wird ebenfalls geschlossen; der UI-Abbruch (ohne Tor) lässt ihn stehen
+    $tor = ($this->starte)();
+    $tor->update(['status' => 'review']);
+    expect(app(PlanningCascadeService::class)->brecheLaufAb($this->rootTeam, (int) $tor->id))->toBeFalse();
+    $r = $tool->execute(['run_id' => $tor->id, 'dry_run' => false], $this->mcp);
+    expect($r->success)->toBeTrue($r->error ?? '')->and($r->data['status_vorher'])->toBe('review')->and($tor->fresh()->status)->toBe('failed');
+});

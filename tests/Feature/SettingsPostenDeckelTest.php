@@ -18,25 +18,26 @@ beforeEach(function () {
     $this->actingAs($this->makeUser($this->rootTeam));
 });
 
-it('speichert den Team-Standard-Topf-Deckel (kg + Stück)', function () {
+it('speichert den Team-Standard-Topf-Deckel (nur Stück; kg rechnet über Gerät)', function () {
     Livewire::test(Posten::class)
-        ->set('standardTopfKg', '40')
         ->set('standardTopfStueck', '150')
         ->call('standardDeckelSpeichern')
         ->assertSet('fehler', null)
         ->assertSet('meldung', fn ($m) => str_contains((string) $m, 'gespeichert'));
 
     $svc = app(TeamSettingsService::class);
-    expect($svc->defaultTopfDeckelKg($this->rootTeam))->toBe(40.0)
-        ->and($svc->defaultTopfDeckelStueck($this->rootTeam))->toBe(150.0);
+    expect($svc->defaultTopfDeckelStueck($this->rootTeam))->toBe(150.0)
+        ->and(method_exists($svc, 'defaultTopfDeckelKg'))->toBeFalse();   // 19.12.2026: kein kg-Team-Deckel mehr
 });
 
 it('lädt gepflegte Werte beim Mount; leeres Feld = System-Standard (Code-Konstante)', function () {
-    app(TeamSettingsService::class)->update($this->rootTeam, ['default_batch_max_kg' => 12.5]);
+    app(TeamSettingsService::class)->update($this->rootTeam, ['default_batch_max_pieces' => 120]);
 
     Livewire::test(Posten::class)
-        ->assertSet('standardTopfKg', '12.5')
-        ->assertSet('standardTopfStueck', '');
+        ->assertSet('standardTopfStueck', '120')
+        ->assertDontSeeHtml('data-posten-standard-kg');
+
+    app(TeamSettingsService::class)->update($this->rootTeam, ['default_batch_max_pieces' => null]);
 
     // Stück nie gepflegt ⇒ Getter fällt auf die Code-Konstante zurück.
     expect(app(TeamSettingsService::class)->defaultTopfDeckelStueck($this->rootTeam))

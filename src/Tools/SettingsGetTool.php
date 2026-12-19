@@ -52,13 +52,10 @@ class SettingsGetTool extends FoodAlchemistTool implements ToolContract, ToolMet
             'cooking_loss_defaults_von_team_id' => $svc->quelleTeamId($team, 'cooking_loss_defaults'),
             'trimming_loss_defaults' => $svc->rohWert($team, 'trimming_loss_defaults') ?? (object) [],
             'trimming_loss_defaults_von_team_id' => $svc->quelleTeamId($team, 'trimming_loss_defaults'),
-            // MCP-Lockstep zum Produktionszeit-Feature: team-weiter Standard-Topf-Deckel je
-            // Koch-Vorgang (Fallback der Zeitrechnung, wenn Rezept/Posten keinen eigenen pflegen).
-            // Effektiver Wert inkl. Code-Default (nie null).
-            'default_topf_deckel_kg' => $svc->defaultTopfDeckelKg($team),
             // Spec 83 B2: Team-Vorgabe "Posten für Gerichte" (Pass), org-vererbt; null = nicht gesetzt (oder Posten für das Team nicht nutzbar).
             'gerichte_station_id' => $svc->gerichtePostenId($team),
             'gerichte_station_id_von_team_id' => $svc->quelleTeamId($team, 'gerichte_station_id'),
+            // Team-Standard je Koch-Vorgang nur noch für Stück-Rezepte; kg-Basisrezepte rechnen über Gerät und Teamprofil (19.12.2026)
             'default_topf_deckel_stueck' => $svc->defaultTopfDeckelStueck($team),
             'note' => 'Skalar-Config via team_settings.PUT. Vokabular/Taxonomie additiv/reversibel via vocab_*.POST/PUT/'
                 . 'TOGGLE/REORDER (nur eigene Team-Zeilen; globale/kanonische read-only; KEIN hartes DELETE — Entfernen = TOGGLE inaktiv).',

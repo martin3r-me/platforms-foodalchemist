@@ -135,11 +135,8 @@
         <div class="grid gap-4 md:grid-cols-2">
             <div class="flex flex-col gap-2" data-posten-standarddeckel>
                 <div class="flex items-center gap-2 fa-t-strong">Standard-Topf-Deckel
-                    @include('foodalchemist::livewire.settings.partials.info', ['text' => 'Größte Charge je Koch-Vorgang, solange ein Rezept oder Posten keinen eigenen Deckel hat. So zählt ein Kessel Sauce als ein Vorgang und nicht als zehn kleine Töpfe. Leer gilt der Standard von 20 kg bzw. 200 Stück. Rezept- und Posten-Deckel gehen immer vor, der kleinere gilt.'])</div>
+                    @include('foodalchemist::livewire.settings.partials.info', ['text' => 'Größte Stückzahl je Vorgang für Stück-Rezepte, solange Rezept oder Posten keinen eigenen Deckel haben. Leer gilt 200 Stück. Rezepte in kg rechnen über die Geräte im Teamprofil.'])</div>
                 <div class="flex flex-wrap items-end gap-2">
-                    <x-fa::field label="kg je Vorgang" for="posten-standard-kg" class="w-32">
-                        <x-fa::input id="posten-standard-kg" numeric inputmode="decimal" wire:model="standardTopfKg" placeholder="20" data-posten-standard-kg />
-                    </x-fa::field>
                     <x-fa::field label="Stück je Vorgang" for="posten-standard-stueck" class="w-32">
                         <x-fa::input id="posten-standard-stueck" numeric inputmode="decimal" wire:model="standardTopfStueck" placeholder="200" data-posten-standard-stueck />
                     </x-fa::field>

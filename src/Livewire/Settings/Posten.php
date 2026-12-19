@@ -42,7 +42,6 @@ class Posten extends Component
     public ?string $meldung = null;
 
     /** Team-Standard-Topf-Deckel (Fallback für die Produktionszeit) — leer = System-Standard. */
-    public string $standardTopfKg = '';
 
     public string $standardTopfStueck = '';
 
@@ -56,7 +55,6 @@ class Posten extends Component
             return;
         }
         $s = app(TeamSettingsService::class)->for($team);
-        $this->standardTopfKg = $s->default_batch_max_kg !== null ? (string) (float) $s->default_batch_max_kg : '';
         $this->standardTopfStueck = $s->default_batch_max_pieces !== null ? (string) (float) $s->default_batch_max_pieces : '';
         $this->gerichteStationId = (string) (app(TeamSettingsService::class)->gerichtePostenId($team) ?? '');
     }
@@ -86,7 +84,7 @@ class Posten extends Component
         $this->meldung = $id === null ? 'Vorgabe für Gerichte entfernt.' : 'Posten für Gerichte gespeichert.';
     }
 
-    /** Team-Standard-Topf-Deckel speichern — greift als Fallback, wenn Rezept/Posten keinen Deckel haben. */
+    /** Team-Standard-Topf-Deckel (Stück) speichern — Fallback für Stück-Rezepte ohne Rezept-/Posten-Deckel. kg-Basisrezepte rechnen über Gerät und Teamprofil. */
     public function standardDeckelSpeichern(): void
     {
         $this->fehler = null;
@@ -100,7 +98,6 @@ class Posten extends Component
         }
 
         app(TeamSettingsService::class)->update($team, [
-            'default_batch_max_kg' => $this->zahl($this->standardTopfKg),
             'default_batch_max_pieces' => $this->zahl($this->standardTopfStueck),
         ]);
         $this->meldung = 'Standard-Topf-Deckel gespeichert.';

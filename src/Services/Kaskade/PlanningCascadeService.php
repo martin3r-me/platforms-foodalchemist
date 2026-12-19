@@ -372,21 +372,51 @@ class PlanningCascadeService
      * Provider-Requests lassen sich nicht hart unterbrechen; ihre Rückmeldung wird aber ignoriert und
      * es werden keine Folgestufen mehr gestartet. Queued/geplante Steps werden sofort terminal.
      */
-    public function brecheLaufAb(Team $team, int $runId): bool
+    public function brecheLaufAb(Team $team, int $runId, bool $auchAmTor = false): bool
+    {
+        return $this->schliesseLauf($team, $runId, $auchAmTor) !== null;
+    }
+
+    /**
+     * Abbruch mit Bilanz (planung_kaskade.ABBRECHEN, 19.12.2026: Testläufe 466–470 hingen nach dem Löschen ihrer Rezepte an KI-Fragen
+     * und am Freigabe-Tor). Wie {@see brecheLaufAb}, dazu: mit $auchAmTor auch ein Lauf im Status `review` (Tor), und die offenen
+     * KI-Aufträge der Schritte werden verworfen (Status `verworfen`), damit sie in keiner Frage-Liste mehr auftauchen. Angelegte
+     * Entwürfe bleiben unberührt (Löschen ist ein eigener Schritt).
+     *
+     * @return array{status_vorher: string, schritte_beendet: int, ki_auftraege_verworfen: int, entwuerfe: list<array{step_id: int, ref_type: ?string, ref_id: ?int}>}|null null = nicht gefunden, fremd oder schon abgeschlossen
+     */
+    public function schliesseLauf(Team $team, int $runId, bool $auchAmTor = false): ?array
     {
         $run = $this->kontext()->lauf($team, $runId);
-        if ($run === null || ! $run->isOwnedBy($team) || $run->status !== 'running') {
-            return false;
+        $erlaubt = $auchAmTor ? ['running', 'review'] : ['running'];
+        if ($run === null || ! $run->isOwnedBy($team) || ! in_array($run->status, $erlaubt, true)) {
+            return null;
         }
+        $vorher = (string) $run->status;
+        $steps = $run->steps()->get();
+        $keys = [];
+        foreach ($steps as $s) {
+            array_push($keys, ...$this->kiLaufKeys($s));
+        }
+        $verworfen = $keys === [] ? 0 : DB::table('foodalchemist_ki_auftraege')->where('team_id', $run->team_id)
+            ->whereIn('lauf_key', array_values(array_unique($keys)))->where('status', 'offen')
+            ->update(['status' => 'verworfen', 'updated_at' => now()]);
         $params = is_array($run->params) ? $run->params : [];
         $params[self::ABBRUCH_KEY] = now()->toIso8601String();
         $run->update(['params' => $params, 'status' => 'failed']);
-        $run->steps()->whereIn('status', ['geplant', 'queued', 'running'])->update([
+        $beendet = $run->steps()->whereIn('status', ['geplant', 'queued', 'running'])->update([
             'status' => 'failed',
             'error' => 'Vom Benutzer abgebrochen. Weitere Schritte werden nicht gestartet.',
         ]);
 
-        return true;
+        return [
+            'status_vorher' => $vorher,
+            'schritte_beendet' => (int) $beendet,
+            'ki_auftraege_verworfen' => (int) $verworfen,
+            'entwuerfe' => $steps->where('status', 'done')->whereNotNull('ref_id')->map(fn ($s) => [
+                'step_id' => (int) $s->id, 'ref_type' => $s->ref_type, 'ref_id' => (int) $s->ref_id,
+            ])->values()->all(),
+        ];
     }
 
     /**

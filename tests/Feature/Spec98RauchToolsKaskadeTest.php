@@ -84,6 +84,7 @@ it('Kaskade-Tools: Weiter und Freigabe an einem Lauf mit fertigem und geplantem 
     $r(Tools\PlanungKaskadeWeiterTool::class, ['run_id' => (int) $run->id]);                // Tor: fertiger Entwurf
     $r(Tools\PlanungKaskadeFreigabePostTool::class, ['step_id' => (int) $fertig->id]);      // done → freigegeben
     $r(Tools\PlanungKaskadeFreigabePostTool::class, ['step_id' => (int) $geplant->id]);     // geplant → erzeugt (Job gefakt)
+    $r(Tools\PlanungKaskadeAbbrechenTool::class, ['run_id' => (int) $run->id, 'dry_run' => false]);   // Tor → geschlossen (19.12.2026)
 });
 
 it('Kaskade-Tools: Sync gleicht die Kapitel eines gestuften Foodbook-Laufs ab', function () {
