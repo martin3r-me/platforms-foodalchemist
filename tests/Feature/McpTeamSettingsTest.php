@@ -34,7 +34,7 @@ it('schreibt Skalar-Config (Allow-List) und settings.GET/Service spiegeln sie', 
             'ai_active' => false,
             'kitchen_type' => 'catering',
             'target_food_cost_pct' => 30,
-            'default_batch_max_kg' => 8.5,
+            'default_batch_max_pieces' => 80,
             'cooking_loss_defaults' => ['*' => 12.5],
         ],
     ], $this->kontext);
@@ -46,7 +46,7 @@ it('schreibt Skalar-Config (Allow-List) und settings.GET/Service spiegeln sie', 
     expect($svc->kiAktiv($this->rootTeam))->toBeFalse()
         ->and($svc->kuechenTyp($this->rootTeam))->toBe('catering')
         ->and($svc->zielWareneinsatzPct($this->rootTeam))->toBe(30.0)
-        ->and($svc->defaultTopfDeckelKg($this->rootTeam))->toBe(8.5)
+        ->and($svc->defaultTopfDeckelStueck($this->rootTeam))->toBe(80.0)
         ->and($svc->garverlustDefault($this->rootTeam))->toBe(12.5);
 
     $get = $this->registry->get('foodalchemist.settings.GET')->execute([], $this->kontext);
