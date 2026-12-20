@@ -35,6 +35,7 @@ class FoodAlchemistRecipeDarreichung extends Model
         'anrichten_wert' => 'float',            // Spec 83 B3i: Einheit hängt an der Servierform
         'anrichten_pauschal_min' => 'float',    // Spec 83 B3l: Pauschale je Auftragszeile
         'ek_portion' => 'float',
+        'vollkosten_portion' => 'float',
         'sales_net' => 'float',
         'calculated_sales_net' => 'float',
         'sales_gross' => 'float',

@@ -177,13 +177,13 @@
                 </div>
             </x-fa::field>
             @if(! $scopeOutletName)
-                <x-fa::field label="Ziel-DB auf Vollkosten" for="hk-ziel-db" hint="Deckungsbeitrag am Gericht (VK netto minus Vollkosten je Portion). Grün ab diesem Wert. Startwert = Marge.">
+                <x-fa::field label="Ziel-Gewinn" for="hk-ziel-db" :hint="'Gewinn nach Vollkosten am Gericht (VK netto minus Vollkosten), in % vom VK. Grün ab diesem Wert. Leer = aus der Marge: ' . $zielDbAusMarge . ' %.'">
                     <div class="flex items-center gap-1.5">
-                        <x-fa::input id="hk-ziel-db" wire:model="zielDb" placeholder="10" numeric class="w-24" />
+                        <x-fa::input id="hk-ziel-db" wire:model="zielDb" :placeholder="$zielDbAusMarge" numeric class="w-24" />
                         <span class="fa-t-muted">%</span>
                     </div>
                 </x-fa::field>
-                <x-fa::field label="Mindest-DB" for="hk-db-rot" hint="Darunter steht der DB am Gericht rot, dazwischen gelb. 0 % heißt: rot erst bei Verlust.">
+                <x-fa::field label="Gewinn rot unter" for="hk-db-rot" hint="Darunter steht der Gewinn am Gericht rot, zwischen hier und dem Ziel gelb. Leer oder 0 % heißt: rot erst bei Verlust.">
                     <div class="flex items-center gap-1.5">
                         <x-fa::input id="hk-db-rot" wire:model="dbRot" placeholder="0" numeric class="w-24" />
                         <span class="fa-t-muted">%</span>

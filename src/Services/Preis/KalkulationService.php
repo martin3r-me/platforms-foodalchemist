@@ -169,10 +169,10 @@ class KalkulationService
         $dbVoll = null;
         $std = $recipe->is_sales_recipe ? app(\Platform\FoodAlchemist\Services\Rezept\DarreichungResolver::class)->standardFuer($recipe) : null;
         if ($std !== null) {
-            // DB auf Vollkosten (20.12.2026): wie am Gericht — vorher zog der DB hier auch den Service-Lohn ab, der ohne
+            // Gewinn nach Vollkosten (20.12.2026): wie am Gericht — vorher zog der DB hier auch den Service-Lohn ab, der ohne
             // „Service inklusive“ gar nicht im VK steckt (#347: −0,19 € statt +0,33 €).
             $voll = app(CatalogPricingService::class)->catalogPrice($team, $std, $outlet, null, 'vollkosten')['vollkosten'];
-            $dbVoll = DbVollkosten::rechne($vk !== null ? (float) $vk : null, $voll, $this->settings->zielDbPct($team), $this->settings->dbRotUnterPct($team));
+            $dbVoll = GewinnVollkosten::rechne($vk !== null ? (float) $vk : null, $voll, $this->settings->zielDbPct($team), $this->settings->dbRotUnterPct($team));
         }
         if ($std !== null && $this->settings->vkMethode($team) === 'vollkosten') {
             $cat = app(CatalogPricingService::class)->catalogPrice($team, $std, $outlet);
@@ -192,9 +192,10 @@ class KalkulationService
             'nebenkosten' => round($nebenTotal, 4),
             'anzahl_portionen' => $anzahl,
             'sales_net' => $vk,
-            'db_eur' => ($dbVoll['moeglich'] ?? false) ? $dbVoll['db_eur'] : ($ekVoll && $vk !== null ? round($vk - $hk2Pp, 2) : null),
-            'db_pct' => ($dbVoll['moeglich'] ?? false) ? $dbVoll['db_pct'] : ($ekVoll && $vk !== null && $vk > 0 ? round(($vk - $hk2Pp) / $vk * 100, 1) : null),
-            'db_vollkosten' => $dbVoll,
+            // db_eur/db_pct: Gewinn nach Vollkosten, wenn berechenbar (Namen bleiben für bestehende Leser); Details in gewinn_vollkosten
+            'db_eur' => ($dbVoll['moeglich'] ?? false) ? $dbVoll['gewinn_eur'] : ($ekVoll && $vk !== null ? round($vk - $hk2Pp, 2) : null),
+            'db_pct' => ($dbVoll['moeglich'] ?? false) ? $dbVoll['gewinn_pct'] : ($ekVoll && $vk !== null && $vk > 0 ? round(($vk - $hk2Pp) / $vk * 100, 1) : null),
+            'gewinn_vollkosten' => $dbVoll,
             'wareneinsatz_pct' => $ekVoll ? MargeService::wareneinsatzPct($hk1Pp, $vk) : null,
             'bloecke' => $r['bloecke'],
             'marge_pct' => $r['marge_pct'],

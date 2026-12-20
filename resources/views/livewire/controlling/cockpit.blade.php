@@ -179,6 +179,10 @@
             @endif
 
             @if($tab === 'preise')
+                <x-fa::modal-section title="Preise gegen Vollkosten" icon="heroicon-o-scale">
+                    <livewire:foodalchemist.controlling.panels.gewinn-liste key="controlling-cockpit--controlling.panels.gewinn-liste" />
+                </x-fa::modal-section>
+
                 <x-fa::modal-section title="Preisvergleich über Lieferanten" icon="heroicon-o-currency-euro">
                     <livewire:foodalchemist.controlling.panels.preisvergleich key="controlling-cockpit--controlling.panels.preisvergleich" />
                 </x-fa::modal-section>

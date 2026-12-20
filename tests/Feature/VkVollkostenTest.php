@@ -143,32 +143,77 @@ it('Preisprotokoll zeigt standardmäßig nur wirksame VK-Änderungen', function 
         ->and($svc->aenderungen($this->team, null, null, null, 200, false)['anzahl'])->toBe(2);
 });
 
-it('DB auf Vollkosten: VK minus Vollkosten, Ampel aus Ziel-DB und Mindestmarge', function () {
-    $voll = ['moeglich' => true, 'hk2' => 2.57, 'einweg' => 0.0];
-    $gruen = \Platform\FoodAlchemist\Services\Preis\DbVollkosten::rechne(2.90, $voll, 10.0, 0.0);
-    expect($gruen['db_eur'])->toBe(0.33)->and($gruen['db_pct'])->toBe(11.4)->and($gruen['ampel'])->toBe('gruen')
-        ->and(\Platform\FoodAlchemist\Services\Preis\DbVollkosten::rechne(2.70, $voll, 10.0, 0.0)['ampel'])->toBe('gelb')
-        ->and(\Platform\FoodAlchemist\Services\Preis\DbVollkosten::rechne(2.50, $voll, 10.0, 0.0)['ampel'])->toBe('rot')
-        ->and(\Platform\FoodAlchemist\Services\Preis\DbVollkosten::rechne(2.90, ['moeglich' => false, 'grund' => 'Zeiten fehlen: X'], 10.0, 0.0))
-        ->toMatchArray(['moeglich' => false, 'db_eur' => null, 'text' => 'DB offen: Zeiten fehlen: X']);
+it('Gewinn nach Vollkosten: VK minus Vollkosten, Ampel aus Ziel-Gewinn und Rot-Grenze, Abstand zum Ziel', function () {
+    $voll = ['moeglich' => true, 'hk2' => 1.61, 'einweg' => 0.0];
+    $g = \Platform\FoodAlchemist\Services\Preis\GewinnVollkosten::rechne(1.90, $voll, 9.1, 0.0);
+    expect($g['gewinn_eur'])->toBe(0.29)->and($g['gewinn_pct'])->toBe(15.3)->and($g['ampel'])->toBe('gruen')
+        ->and($g['text'])->toContain('Gewinn 0,29 € (15,3 %)')
+        ->and($g['vk_fuer_ziel'])->toBe(1.77)->and($g['abstand_ziel_eur'])->toBe(0.13)
+        ->and(\Platform\FoodAlchemist\Services\Preis\GewinnVollkosten::rechne(1.70, $voll, 9.1, 0.0)['ampel'])->toBe('gelb')
+        ->and(\Platform\FoodAlchemist\Services\Preis\GewinnVollkosten::rechne(1.60, $voll, 9.1, 0.0))->toMatchArray(['ampel' => 'rot', 'abstand_ziel_eur' => -0.17])
+        ->and(\Platform\FoodAlchemist\Services\Preis\GewinnVollkosten::rechne(1.90, ['moeglich' => false, 'grund' => 'Zeiten fehlen: X'], 9.1, 0.0))
+        ->toMatchArray(['moeglich' => false, 'gewinn_eur' => null, 'text' => 'Gewinn offen: Zeiten fehlen: X']);
 });
 
-it('Ziel-DB folgt ohne Einstellung der Marge, Rot-Grenze 0; beides einstellbar', function () {
+it('Ziel-Gewinn ohne Einstellung = Marge ÷ (1 + Marge): formelgerechter Preis ist grün; gepflegter Wert gewinnt', function () {
     $ts = app(\Platform\FoodAlchemist\Services\TeamSettingsService::class);
-    expect($ts->zielDbPct($this->team))->toBe(10.0)->and($ts->dbRotUnterPct($this->team))->toBe(0.0);
+    expect($ts->zielDbPct($this->team))->toBe(9.1)->and($ts->dbRotUnterPct($this->team))->toBe(0.0);
+    // formelgerecht ohne Rundungsgewinn: VK = Vollkosten × 1,10
+    expect(\Platform\FoodAlchemist\Services\Preis\GewinnVollkosten::rechne(2.20, ['moeglich' => true, 'hk2' => 2.0], $ts->zielDbPct($this->team), 0.0)['ampel'])->toBe('gruen');
     FoodAlchemistTeamSetting::where('team_id', $this->team->id)->update(['ziel_db_pct' => 15, 'min_margin_pct' => 5]);
     $ts2 = new \Platform\FoodAlchemist\Services\TeamSettingsService();
     expect($ts2->zielDbPct($this->team->fresh()))->toBe(15.0)->and($ts2->dbRotUnterPct($this->team->fresh()))->toBe(5.0);
 });
 
-it('Cockpit und kalkulation.GET liefern denselben DB auf Vollkosten', function () {
+it('Cockpit: eine Ampel (Gewinn) bei Vollkosten-Teams, Wareneinsatz ohne Wertung; kalkulation.GET rechnet denselben Gewinn', function () {
     ($this->umschalten)('vollkosten');
     $std = app(\Platform\FoodAlchemist\Services\Rezept\DarreichungService::class)->ensureStandard($this->team, (int) $this->gericht->id, 'test');
     $std->forceFill(['ek_portion' => 0.96, 'price_mode' => 'fixed', 'sales_net' => 2.90])->save();
     $cockpit = app(\Platform\FoodAlchemist\Services\Rezept\SalesRecipeService::class)->cockpit($this->gericht->fresh(), $this->team);
     $kalk = app(KalkulationService::class)->recipeHk($this->team, $this->gericht->fresh());
 
-    expect($cockpit['db']['moeglich'])->toBeTrue()
-        ->and($kalk['db_vollkosten']['db_eur'])->toBe($cockpit['db']['db_eur'])
-        ->and($kalk['db_eur'])->toBe($cockpit['db']['db_eur']);
+    expect($cockpit['gewinn']['moeglich'])->toBeTrue()
+        ->and($cockpit['ampel_quelle'])->toBe('gewinn')
+        ->and($cockpit['ampel'])->toBe($cockpit['gewinn']['ampel'])
+        ->and($kalk['gewinn_vollkosten']['gewinn_eur'])->toBe($cockpit['gewinn']['gewinn_eur'])
+        ->and($kalk['db_eur'])->toBe($cockpit['gewinn']['gewinn_eur']);
+});
+
+it('Basissatz-Teams behalten die Wareneinsatz-Ampel', function () {
+    $std = app(\Platform\FoodAlchemist\Services\Rezept\DarreichungService::class)->ensureStandard($this->team, (int) $this->gericht->id, 'test');
+    $std->forceFill(['ek_portion' => 0.96, 'price_mode' => 'fixed', 'sales_net' => 2.90])->save();
+    $cockpit = app(\Platform\FoodAlchemist\Services\Rezept\SalesRecipeService::class)->cockpit($this->gericht->fresh(), $this->team);
+    expect($cockpit['ampel_quelle'])->toBe('wareneinsatz')->and($cockpit['ampel'])->toBe($cockpit['we_ampel']);
+});
+
+it('vk_gewinn.LISTE: Festpreise im Verlust sortiert, Zähler je Ampel getrennt nach fest und auto', function () {
+    $mk = function (string $name, string $modus, ?float $vk, ?float $voll, ?string $grund = null) {
+        $r = $this->makeRecipe($this->team, $name, ['status' => 'draft', 'is_sales_recipe' => true]);
+        $d = app(\Platform\FoodAlchemist\Services\Rezept\DarreichungService::class)->ensureStandard($this->team, (int) $r->id, 'test');
+        $d->forceFill(['price_mode' => $modus, 'sales_net' => $vk, 'vollkosten_portion' => $voll, 'vollkosten_grund' => $grund])->saveQuietly();
+
+        return $d;
+    };
+    $mk('Verlust klein', 'fixed', 2.00, 2.10);
+    $mk('Verlust gross', 'fixed', 2.00, 2.60);
+    $mk('Gut', 'fixed', 3.00, 2.00);
+    $mk('Offen', 'fixed', 3.00, null, 'Zeiten fehlen: X');
+    $mk('Auto gelb', 'auto', 2.00, 1.90);
+
+    $svc = app(\Platform\FoodAlchemist\Services\Preis\GewinnListeService::class);
+    $rot = $svc->liste($this->team, 'fixed', 'rot');
+    expect(array_column($rot['zeilen'], 'gericht'))->toBe(['Verlust gross', 'Verlust klein'])
+        ->and($rot['zeilen'][0]['gewinn_eur'])->toBe(-0.6)
+        ->and($rot['zeilen'][0]['abstand_ziel_eur'])->toBeLessThan(-0.6);
+
+    $alle = $svc->liste($this->team);
+    $z = $alle['zaehler'];
+    expect($z['fixed'])->toMatchArray(['rot' => 2, 'gruen' => 1, 'offen' => 1])
+        ->and($z['auto']['gelb'])->toBe(1)
+        ->and($z['mit_vollkosten']['fixed'] + $z['mit_vollkosten']['auto'])->toBe(4)
+        ->and(end($alle['zeilen'])['ampel'])->toBe('offen');
+
+    $tool = app(\Platform\FoodAlchemist\Tools\VkGewinnListeTool::class)->execute(['preis_modus' => 'fixed', 'ampel' => 'rot'],
+        new \Platform\Core\Contracts\ToolContext($this->makeUser($this->team), $this->team));
+    expect($tool->success)->toBeTrue();
 });

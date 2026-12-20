@@ -12,7 +12,7 @@
     }
     $konfidenzTon = ['high' => 'ok', 'medium' => 'warn', 'low' => 'crit'];
     $statusWahl = [\Platform\FoodAlchemist\Enums\RecipeStatus::Draft, \Platform\FoodAlchemist\Enums\RecipeStatus::Review, \Platform\FoodAlchemist\Enums\RecipeStatus::Approved, \Platform\FoodAlchemist\Enums\RecipeStatus::Deprecated];
-    $numSpalten = ['ek', 'vk', 'we', 'zutaten'];
+    $numSpalten = ['ek', 'vk', 'we', 'gewinn', 'zutaten'];
 @endphp
 
 <x-ui-page>
@@ -168,7 +168,10 @@
                                 $betriebsVk = ($vkDisplay[$r->id] ?? null) !== null;
                                 $vkR = $betriebsVk ? (float) $vkDisplay[$r->id] : $r->vk_netto;   // Spec 85 D-1: Baseline = Standard-Darreichung
                                 $weR = \Platform\FoodAlchemist\Services\Preis\MargeService::wareneinsatzPct($r->ek_pro_portion, $vkR, null);   // Spec 85: EK je Portion
-                                $weFarbe = $weR === null ? 'text-[var(--fa-ink-3)]' : ($weR > 35 ? 'text-[var(--fa-crit)] font-semibold' : ($weR > 30 ? 'text-[var(--fa-warn)] font-medium' : 'text-[var(--fa-ink)]'));
+                                // Eine Ampel: bei Vollkosten-Teams wertet der Gewinn (gespeicherte Vollkosten der Standard-Darreichung), der Wareneinsatz bleibt ohne Farbe
+                                $weFarbe = $weR === null ? 'text-[var(--fa-ink-3)]' : ($gewinnGrenzen['vollkosten'] ? '' : ($weR > 35 ? 'text-[var(--fa-crit)] font-semibold' : ($weR > 30 ? 'text-[var(--fa-warn)] font-medium' : 'text-[var(--fa-ink)]')));
+                                $gwR = $betriebsVk ? null : \Platform\FoodAlchemist\Services\Preis\GewinnVollkosten::ausGespeichert($vkR, $r->standardPresentation?->vollkosten_portion, $r->standardPresentation?->vollkosten_grund, $gewinnGrenzen['ziel'], $gewinnGrenzen['rot']);
+                                $gwFarbe = ! ($gwR['moeglich'] ?? false) ? 'fa-t-muted' : (['rot' => 'text-[var(--fa-crit)] font-semibold', 'gelb' => 'text-[var(--fa-warn)] font-medium', 'gruen' => 'text-[var(--fa-ok)]'][$gwR['ampel']] ?? '');
                             @endphp
                             <x-fa::table-row :active="$recipeId === $r->id" wire:key="vk-{{ $r->id }}" wire:click="waehleRezept({{ $r->id }})"
                                 x-data x-on:click="$store.ui?.mSet('activity_verkauf', 'open', true)"
@@ -188,6 +191,7 @@
                                     </span>
                                 </td>@endif
                                 @if(in_array('we', $spalten, true))<td class="num {{ $weFarbe }}" title="Wareneinsatz = EK geteilt durch VK netto">{{ $weR !== null ? number_format($weR, 1, ',', '.') . ' %' : '–' }}</td>@endif
+                                @if(in_array('gewinn', $spalten, true))<td class="num {{ $gwFarbe }}" title="{{ $betriebsVk ? 'Gewinn nach Vollkosten gilt für das Team, nicht für den Betrieb' : ($gwR['text'] ?? '') }}" data-vk-gewinn>{{ ($gwR['moeglich'] ?? false) ? number_format((float) $gwR['gewinn_pct'], 1, ',', '.') . ' %' : '–' }}</td>@endif
                                 @if(in_array('zutaten', $spalten, true))<td class="num text-[var(--fa-ink-2)]">{{ $r->n_ingredients_total }}</td>@endif
                                 @if(in_array('allergen', $spalten, true))<td class="whitespace-nowrap">
                                     <x-fa::badge :tone="$konfidenzTon[$r->allergens_confidence] ?? 'neutral'">{{ \Platform\FoodAlchemist\Support\Labels::konfidenz($r->allergens_confidence) }}</x-fa::badge>

@@ -38,10 +38,13 @@ class Herstellkosten extends Component
     /** #379+: Ziel-Wareneinsatzquote (Food-Cost-%) — Controlling-Ziel. */
     public string $zielWe = '30';
 
-    /** DB auf Vollkosten am Gericht (20.12.2026): Ziel (grün ab) und Mindest-DB (rot darunter, = Mindestmarge). Nur Team-Ebene. */
-    public string $zielDb = '10';
+    /** Gewinn nach Vollkosten am Gericht (20.12.2026): Ziel-Gewinn (grün ab, leer = aus der Marge) und „Gewinn rot unter“. Nur Team-Ebene. */
+    public string $zielDb = '';
 
-    public string $dbRot = '0';
+    public string $dbRot = '';
+
+    /** Anzeige: Ziel-Gewinn, der bei leerem Feld aus der Marge gilt. */
+    public string $zielDbAusMarge = '';
 
     /** #379+: Lohnnebenkosten-Zuschlag % (AG-Anteil auf den Produktionslohn). */
     public string $lnk = '0';
@@ -92,8 +95,12 @@ class Herstellkosten extends Component
 
         $this->marge = $this->fmt($svc->margePct($team, $outlet));
         $this->zielWe = $this->fmt($svc->zielWareneinsatzPct($team, $outlet));
-        $this->zielDb = $this->fmt($svc->zielDbPct($team));
-        $this->dbRot = $this->fmt($svc->dbRotUnterPct($team));
+        $rohZiel = $svc->rohWert($team, 'ziel_db_pct');
+        $rohRot = $svc->rohWert($team, 'min_margin_pct');
+        $this->zielDb = $rohZiel !== null ? $this->fmt((float) $rohZiel) : '';
+        $this->dbRot = $rohRot !== null ? $this->fmt((float) $rohRot) : '';
+        $m = $svc->margePct($team);
+        $this->zielDbAusMarge = $this->fmt(round($m / (100 + $m) * 100, 1));
         $this->lnk = $this->fmt($svc->lohnnebenkostenPct($team, $outlet));
         $this->laborSource = $svc->laborCostSource($team, $outlet);
 
@@ -264,8 +271,8 @@ class Herstellkosten extends Component
             'stundensatz_eur' => $stundensatz,
             'margin_pct' => $this->num($this->marge),
             'target_food_cost_pct' => $this->num($this->zielWe),
-            'ziel_db_pct' => $this->num($this->zielDb),
-            'min_margin_pct' => $this->num($this->dbRot),
+            'ziel_db_pct' => trim($this->zielDb) === '' ? null : $this->num($this->zielDb),
+            'min_margin_pct' => trim($this->dbRot) === '' ? null : $this->num($this->dbRot),
             'labor_overhead_pct' => $this->num($this->lnk),
             'labor_cost_source' => in_array($this->laborSource, ['team_flat', 'station_roles'], true) ? $this->laborSource : 'team_flat',
             'calculation_schema' => $this->baueSchema(),
