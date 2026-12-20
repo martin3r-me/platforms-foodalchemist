@@ -1146,6 +1146,7 @@
                                         </div>
                                     </div>
                                 @endif
+                                @include('foodalchemist::livewire.concepter.partials.gerichte-preisklassen', ['sim' => $auftragsSimulation])
                                 @if(count($auftragsSimulation['time_breakdown'] ?? []))
                                     <details class="pt-1" data-zeitaufschluesselung>
                                         <summary class="cursor-pointer {{ $klein }} font-medium text-[var(--fa-ink-2)] hover:text-[var(--fa-ink)]">Zeit je Rezept: {{ number_format((float) $auftragsSimulation['active_person_minutes'] / 60, 2, ',', '.') }} Personenstunden <span class="font-normal text-[var(--fa-ink-3)]">({{ number_format((float) $auftragsSimulation['active_person_minutes'], 1, ',', '.') }} Personenminuten)</span></summary>

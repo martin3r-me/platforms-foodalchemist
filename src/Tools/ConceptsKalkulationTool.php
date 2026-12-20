@@ -28,9 +28,12 @@ class ConceptsKalkulationTool extends FoodAlchemistTool implements ToolContract,
         return 'Rechnet ein sichtbares Concept für eine Gästezahl durch (read-only, wie die Auftragsvorschau im Concepter-Tab Kalkulation): '
             . 'Produktionsblatt-Explosion für pax Personen, Wareneinsatz (MEK), Lohn (FEK, getrennt nach Produktion/Regenerieren/Anrichten), '
             . 'Zuschläge bis HK2 (Vollkosten), Katalogpreis je Person/gesamt, Postenlast, Zeitaufschlüsselung und Warnungen. '
-            . 'Preisklasse: die des Konzepts (concepts.PUT markup_class_id), sonst Team-Standard. Klasse ohne service_inkludiert → Service-Lohn '
-            . 'und Gemeinkosten darauf NICHT in HK2/Zielpreis, sondern in service_separat (Minuten, Personenstunden, Personen, Euro); '
-            . 'Zielpreis = HK2 × (1 + Marge) × Klassenfaktor wie im VK-Vorschlag. '
+            . 'Preisklasse JE GERICHT (Darreichung, ohne Klasse Team-Standard), das Konzept hat keine eigene: gerichte[] zeigt je Gericht/Darreichung '
+            . 'Klasse, Anteil an den Küchen-Vollkosten, Service, Zielpreis und Katalog-VK; summe_gericht_vk vs. catalog_price_total zeigt, ob der Paketpreis passt. '
+            . 'Service-Lohn eines Gerichts mit Klasse ohne service_inkludiert steht NICHT in HK2/Zielpreis, sondern in service_separat (Minuten, '
+            . 'Personenstunden, Personen, Euro); mit service_inkludiert bleibt er im Preis — gemischt gibt es beide Anteile. '
+            . 'Zielpreis = Σ Gericht (Anteil HK2 × (1 + Marge) × Klassenfaktor) wie im VK-Vorschlag. Auf Konzept-Ebene nur, was aus der Personenzahl '
+            . 'entsteht: Ansatz, Mindestmenge, Gebinde-Rest, Überproduktion. '
             . 'Gerechnet wird im aktiven Betrieb (outlets.SET_ACTIVE), sonst gegen die Team-Baseline. Ändert nichts.';
     }
 
