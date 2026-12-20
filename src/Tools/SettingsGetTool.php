@@ -73,6 +73,7 @@ class SettingsGetTool extends FoodAlchemistTool implements ToolContract, ToolMet
                 'default_markup_class_id' => $svc->defaultMarkupClassId($team),
                 'vk_methode' => $svc->vkMethode($team),
                 'verpackung_zuschlag_pct' => $svc->verpackungZuschlagPct($team),
+                'portionen_je_platte' => $svc->portionenJePlatte($team),
             ],
             'note' => 'Skalar-Config via team_settings.PUT. Vokabular/Taxonomie additiv/reversibel via vocab_*.POST/PUT/'
                 . 'TOGGLE/REORDER (nur eigene Team-Zeilen; globale/kanonische read-only; KEIN hartes DELETE — Entfernen = TOGGLE inaktiv).',

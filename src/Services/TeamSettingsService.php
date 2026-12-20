@@ -735,6 +735,16 @@ class TeamSettingsService
         return ($this->rohWert($team, 'vk_methode') ?? 'basissatz') === 'vollkosten' ? 'vollkosten' : 'basissatz';
     }
 
+    public const PORTIONEN_JE_PLATTE_DEFAULT = 20;
+
+    /** Portionen je Ausgabeplatte/Behälter, wenn am Gericht keine Ausgabe-Behälter hinterlegt sind (Standard 20). */
+    public function portionenJePlatte(Team $team): int
+    {
+        $v = $this->rohWert($team, 'portionen_je_platte');
+
+        return $v !== null && (int) $v > 0 ? (int) $v : self::PORTIONEN_JE_PLATTE_DEFAULT;
+    }
+
     public const VERPACKUNG_ZUSCHLAG_DEFAULT = 10.0;
 
     /** Zuschlag auf Einweg-Gefäß und Zubehör im Vollkosten-VK (laufen nicht durch Marge und Klassenfaktor). */

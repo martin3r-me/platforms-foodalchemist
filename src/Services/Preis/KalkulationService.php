@@ -213,7 +213,11 @@ class KalkulationService
         if (! $gericht->is_sales_recipe || ! $gericht->exists) {
             return null;
         }
-        $key = sprintf('fa:gericht-lohn:v2:%d:%d:%d:%d:%s', $team->id, $gericht->id, $outlet?->id ?? 0, $presentationId ?? 0, optional($gericht->updated_at)->timestamp ?? 0);
+        // Schlüssel mit Stand der Darreichungen (Testbericht 20.12.2026): neue Darreichungszeiten wirkten sonst erst nach 10 Minuten, und der
+        // Preis, der beim Speichern neu rechnet, blieb auf dem alten Rückfall stehen.
+        $darStand = \Illuminate\Support\Facades\DB::table('foodalchemist_recipe_presentations')->where('recipe_id', $gericht->id)->max('updated_at');
+        $key = sprintf('fa:gericht-lohn:v3:%d:%d:%d:%d:%s:%s', $team->id, $gericht->id, $outlet?->id ?? 0, $presentationId ?? 0,
+            optional($gericht->updated_at)->timestamp ?? 0, md5((string) $darStand));
 
         try {
             return \Illuminate\Support\Facades\Cache::remember($key, 600, fn () => app(\Platform\FoodAlchemist\Services\Bestellung\OrderCostingService::class)
