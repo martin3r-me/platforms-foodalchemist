@@ -237,7 +237,7 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
         $preiseNeu = array_intersect(array_keys($clean), $kalk) !== [];
         if ($preiseNeu) {
             $teamId = (int) $team->id;
-            dispatch(fn () => app(\Platform\FoodAlchemist\Services\PricingCascadeService::class)->recomputeTeam(\Platform\Core\Models\Team::findOrFail($teamId)))->afterResponse();
+            \Platform\FoodAlchemist\Jobs\PreiseTeamNeuJob::versenden((int) $teamId);
         }
 
         return ToolResult::success(array_filter([
