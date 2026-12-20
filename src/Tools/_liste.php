@@ -731,6 +731,7 @@ return [
     \Platform\FoodAlchemist\Tools\VerkaufsrezepteSearchTool::class,
     \Platform\FoodAlchemist\Tools\VerkaufsrezepteStatusTool::class,
     \Platform\FoodAlchemist\Tools\VkAenderungenGetTool::class,
+    \Platform\FoodAlchemist\Tools\VkGewinnListeTool::class,
     \Platform\FoodAlchemist\Tools\VkVollkostenVorschauTool::class,
     \Platform\FoodAlchemist\Tools\VocabDishMaingroupsPostTool::class,
     \Platform\FoodAlchemist\Tools\VocabDishMaingroupsPutTool::class,

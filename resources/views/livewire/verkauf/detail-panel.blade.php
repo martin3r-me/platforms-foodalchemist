@@ -11,10 +11,12 @@
     // Ziel-Wareneinsatz aus den Einstellungen (vorher fest 30/35 %): grün bis Ziel, rot ab dem 1,5-Fachen (wie im VK-Fenster).
     $weZiel = $cockpitDa && ($cockpit['ziel_pct'] ?? null) !== null ? (float) $cockpit['ziel_pct'] : 30.0;
     $weRot = $weZiel * 1.5;
-    [$weTon, $weText] = $we === null ? ['neutral', 'kein VK'] : ($we > $weRot ? ['crit', 'zu hoch'] : ($we > $weZiel ? ['warn', 'knapp'] : ['ok', 'im Ziel']));
+    // Eine Ampel: rechnet das Team nach Vollkosten, wertet nur der Gewinn — der Wareneinsatz bleibt Kennzahl ohne Farbe
+    $gewinnAmpel = $cockpitDa && ($cockpit['ampel_quelle'] ?? null) === 'gewinn';
+    [$weTon, $weText] = $we === null ? ['neutral', 'kein VK'] : ($gewinnAmpel ? ['neutral', 'ohne Wertung'] : ($we > $weRot ? ['crit', 'zu hoch'] : ($we > $weZiel ? ['warn', 'knapp'] : ['ok', 'im Ziel'])));
     $weSkala = max(50.0, $weRot * 1.2);
-    $db = $cockpitDa ? ($cockpit['db'] ?? null) : null;
-    $dbTon = ($db['moeglich'] ?? false) ? (['gruen' => 'ok', 'gelb' => 'warn', 'rot' => 'crit'][$db['ampel']] ?? null) : 'warn';
+    $gew = $cockpitDa ? ($cockpit['gewinn'] ?? null) : null;
+    $gewTon = ($gew['moeglich'] ?? false) ? (['gruen' => 'ok', 'gelb' => 'warn', 'rot' => 'crit'][$gew['ampel']] ?? null) : 'warn';
     $weFuell = ['neutral' => 'bg-[var(--fa-ink-3)]', 'ok' => 'bg-[var(--fa-ok)]', 'warn' => 'bg-[var(--fa-warn)]', 'crit' => 'bg-[var(--fa-crit)]'][$weTon];
     $weBreite = $we === null ? 0 : round(max(0.0, min(100.0, (float) $we / $weSkala * 100)), 1);
     $vkQuelle = $cockpitDa ? (['manuell' => 'von Hand', 'class' => 'aus Klasse'][$cockpit['vk']['source'] ?? ''] ?? null) : null;
@@ -46,19 +48,20 @@
                 'kpi' => 'ek',
             ],
             [
-                'label' => 'DB auf Vollkosten',
-                'value' => ($db['moeglich'] ?? false) ? $geld($db['db_eur']) . ' · ' . number_format((float) $db['db_pct'], 1, ',', '.') . ' %' : 'offen',
-                'tone' => $dbTon,
-                'hint' => ($db['moeglich'] ?? false) ? null : ($db['grund'] ?? null),
-                'title' => $db['text'] ?? 'DB braucht VK und Vollkosten',
-                'kpi' => 'db',
+                'label' => 'Gewinn nach Vollkosten',
+                'value' => ($gew['moeglich'] ?? false) ? $geld($gew['gewinn_eur']) . ' · ' . number_format((float) $gew['gewinn_pct'], 1, ',', '.') . ' %' : 'offen',
+                'tone' => $gewTon,
+                'hint' => ($gew['moeglich'] ?? false) ? null : ($gew['grund'] ?? null),
+                'title' => $gew['text'] ?? 'Gewinn braucht VK und Vollkosten',
+                'kpi' => 'gewinn',
             ],
             [
                 'label' => 'Wareneinsatz',
                 'value' => $we !== null ? number_format((float) $we, 1, ',', '.') . ' %' : 'fehlt',
-                'tone' => $we === null ? 'crit' : $weTon,
+                'tone' => $we === null ? ($gewinnAmpel ? null : 'crit') : ($gewinnAmpel ? null : $weTon),
                 'hint' => in_array($weTon, ['warn', 'crit'], true) && $we !== null ? $weText : null,
-                'title' => $we !== null ? 'Ziel bis ' . number_format($weZiel, 1, ',', '.') . ' %, rot ab ' . number_format($weRot, 1, ',', '.') . ' % · ' . $weText : 'Wareneinsatz braucht VK und EK',
+                'title' => $we === null ? 'Wareneinsatz braucht VK und EK' : ($gewinnAmpel ? 'Kennzahl ohne eigene Wertung, die Ampel ist der Gewinn nach Vollkosten.'
+                    : 'Ziel bis ' . number_format($weZiel, 1, ',', '.') . ' %, rot ab ' . number_format($weRot, 1, ',', '.') . ' % · ' . $weText),
                 'kpi' => 'wareneinsatz',
             ],
         ];
@@ -137,6 +140,7 @@
         <div class="flex flex-col gap-3" data-vk-kpis>
             <x-fa::kpis :items="$kennzahlen" data-vk-brutto />
 
+            @if(! $gewinnAmpel){{-- bei Vollkosten-Teams wertet nur der Gewinn: kein Wareneinsatz-Balken mit Schwellen --}}
             <div data-wareneinsatz>
                 <div class="relative h-1.5 rounded-full bg-[var(--fa-neutral-soft)] overflow-hidden" role="presentation" title="Wareneinsatz: Ziel bis {{ number_format($weZiel, 1, ',', '.') }} %, rot ab {{ number_format($weRot, 1, ',', '.') }} %">
                     <div class="absolute inset-y-0 left-0 rounded-full {{ $weFuell }}" style="width: {{ $weBreite }}%"></div>
@@ -145,6 +149,7 @@
                     @endforeach
                 </div>
             </div>
+            @endif
 
             <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-[length:var(--fa-text-sm)]">
                 <div class="flex items-baseline justify-between gap-2 min-w-0">

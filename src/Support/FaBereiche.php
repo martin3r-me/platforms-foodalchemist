@@ -142,7 +142,7 @@ final class FaBereiche
         ['concept', 'concepter'], ['composer', 'concepter'], ['format', 'concepter'], ['paket', 'concepter'], ['baustein', 'concepter'],
         ['zielgruppen', 'concepter'], ['portfolio', 'concepter'], ['proportion', 'concepter'],
         // Rezepte (inkl. Gerichte, Kalkulation/VK)
-        ['recipe', 'rezepte'], ['verkaufsrezepte', 'rezepte'], ['vk_vollkosten', 'rezepte'], ['vk_aenderungen', 'rezepte'], ['dish', 'rezepte'], ['kalkulation', 'rezepte'],
+        ['recipe', 'rezepte'], ['verkaufsrezepte', 'rezepte'], ['vk_vollkosten', 'rezepte'], ['vk_aenderungen', 'rezepte'], ['vk_gewinn', 'rezepte'], ['dish', 'rezepte'], ['kalkulation', 'rezepte'],
         ['lab_notes', 'rezepte'], ['reife', 'rezepte'], ['surplus', 'rezepte'], ['quality_run', 'rezepte'], ['anreicherung_vorschlag', 'rezepte'],
         ['datenwerk', 'rezepte'], ['substitution', 'rezepte'], ['machbarkeit', 'rezepte'], ['freigabe', 'rezepte'],   // 1.1f „Alles mitfreigeben“
         // Wissen & Trendradar

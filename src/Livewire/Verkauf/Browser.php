@@ -67,15 +67,16 @@ class Browser extends Component
         'hauptgruppe' => ['Gruppe', ''],
         'ek' => ['EK', 'text-right'],
         'vk' => ['VK netto', 'text-right'],
-        'we' => ['Wareneinsatz', 'text-right'],  // die Entscheidungszahl am Gericht
+        'we' => ['Wareneinsatz', 'text-right'],
+        'gewinn' => ['Gewinn', 'text-right'],   // 20.12.2026: Gewinn nach Vollkosten — bei Vollkosten-Teams die eine Ampel
         'zutaten' => ['Komponenten', 'text-right'],
         'allergen' => ['Deklaration', ''],
         'status' => ['Status', ''],
     ];
 
     public const ANSICHTEN = [
-        'standard' => ['Standard', ['klasse', 'vk', 'we', 'status']],
-        'kalkulation' => ['Kalkulation', ['klasse', 'ek', 'vk', 'we', 'status']],
+        'standard' => ['Standard', ['klasse', 'vk', 'we', 'gewinn', 'status']],
+        'kalkulation' => ['Kalkulation', ['klasse', 'ek', 'vk', 'we', 'gewinn', 'status']],
         'pflege' => ['Datenpflege', ['klasse', 'hauptgruppe', 'zutaten', 'allergen', 'status']],
     ];
 
@@ -219,6 +220,11 @@ class Browser extends Component
             'rezepte' => $rezepte,
             'vkDisplay' => $verkauf->outletVkMap($team, collect($rezepte->items()), $outlet),
             'aktiverBetrieb' => $outlet?->name,
+            'gewinnGrenzen' => (function () use ($team) {
+                $ts = app(\Platform\FoodAlchemist\Services\TeamSettingsService::class);
+
+                return ['vollkosten' => $ts->vkMethode($team) === 'vollkosten', 'ziel' => $ts->zielDbPct($team), 'rot' => $ts->dbRotUnterPct($team)];
+            })(),
             'hauptgruppen' => $verkauf->dishMainGroups($team),
             'gesamtCount' => $verkauf->gesamtCount($team, $filters),
             'hgCounts' => $verkauf->hauptgruppenCounts($team, $filters),

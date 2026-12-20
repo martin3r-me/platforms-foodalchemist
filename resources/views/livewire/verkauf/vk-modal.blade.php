@@ -112,7 +112,9 @@
             $vkNetto = $cockpit['vk']['sales_net'] ?? null;
             $wePct = $cockpit['marge']['wareneinsatz_pct'] ?? null;
             $zielPct = $cockpit['ziel_pct'] ?? null;
-            $weTon = ['gruen' => 'ok', 'gelb' => 'warn', 'rot' => 'crit'][$cockpit['ampel'] ?? ''] ?? null;
+            // Eine Ampel: rechnet das Team nach Vollkosten, wertet nur der Gewinn — der Wareneinsatz bleibt Kennzahl ohne Farbe
+            $gewinnAmpel = ($cockpit['ampel_quelle'] ?? null) === 'gewinn';
+            $weTon = $gewinnAmpel ? null : (['gruen' => 'ok', 'gelb' => 'warn', 'rot' => 'crit'][$cockpit['ampel'] ?? ''] ?? null);
             $standardDar = $darreichungen->firstWhere('is_standard', true);
             $ekEinheit = $standardDar?->ek_portion;
             $nPreis = (int) ($rezept->ek_n_ingredients_priced ?? 0);
@@ -122,17 +124,17 @@
                 ['kpi' => 'vk-netto', 'label' => 'VK netto', 'value' => $euro($vkNetto) ?? 'Preis fehlt', 'primary' => $vkNetto !== null, 'tone' => $vkNetto === null ? 'crit' : null,
                  'title' => 'Katalogpreis der Standard-Darreichung'],
                 (function () use ($cockpit) {
-                    $db = $cockpit['db'] ?? null;
-                    $ton = ['gruen' => 'ok', 'gelb' => 'warn', 'rot' => 'crit'][$db['ampel'] ?? ''] ?? null;
-                    return ['kpi' => 'db', 'label' => 'DB auf Vollkosten',
-                        'value' => ($db['moeglich'] ?? false) ? number_format((float) $db['db_eur'], 2, ',', '.') . ' € · ' . number_format((float) $db['db_pct'], 1, ',', '.') . ' %' : 'offen',
-                        'tone' => ($db['moeglich'] ?? false) ? $ton : 'warn',
-                        'title' => $db['text'] ?? 'DB braucht VK und Vollkosten'];
+                    $g = $cockpit['gewinn'] ?? null;
+                    $ton = ['gruen' => 'ok', 'gelb' => 'warn', 'rot' => 'crit'][$g['ampel'] ?? ''] ?? null;
+                    return ['kpi' => 'gewinn', 'label' => 'Gewinn nach Vollkosten',
+                        'value' => ($g['moeglich'] ?? false) ? number_format((float) $g['gewinn_eur'], 2, ',', '.') . ' € · ' . number_format((float) $g['gewinn_pct'], 1, ',', '.') . ' %' : 'offen',
+                        'tone' => ($g['moeglich'] ?? false) ? $ton : 'warn',
+                        'title' => $g['text'] ?? 'Gewinn braucht VK und Vollkosten'];
                 })(),
                 ['kpi' => 'wareneinsatz', 'label' => 'Wareneinsatz', 'value' => $prozent($wePct) ?? ($vkNetto === null ? 'ohne VK' : 'fehlt'), 'tone' => $weTon,
-                 'title' => $zielPct !== null
+                 'title' => $gewinnAmpel ? 'Kennzahl ohne eigene Wertung, die Ampel ist der Gewinn nach Vollkosten.' : ($zielPct !== null
                     ? 'Ziel des Teams: ' . number_format((float) $zielPct, 1, ',', '.') . ' %. Grün bis zum Ziel, rot ab dem 1,5-Fachen (Einstellungen, Herstellkosten).'
-                    : 'Keine Ziel-Wareneinsatzquote hinterlegt, deshalb keine Ampel.'],
+                    : 'Keine Ziel-Wareneinsatzquote hinterlegt, deshalb keine Ampel.')],
                 $ekEinheit !== null
                     ? ['kpi' => 'ek', 'label' => 'EK je Einheit', 'value' => $euro($ekEinheit), 'title' => 'Wareneinsatz der Standard-Darreichung je Verkaufseinheit']
                     : ['kpi' => 'ek', 'label' => 'EK gesamt', 'value' => $euro($rezept->ek_total_eur) ?? 'Preis fehlt', 'tone' => $rezept->ek_total_eur === null ? 'crit' : null, 'title' => 'Wareneinsatz des ganzen Ansatzes'],

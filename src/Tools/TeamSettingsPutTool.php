@@ -94,8 +94,8 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
                         'season_margin_band_min_pct' => ['type' => 'number', 'description' => 'Margen-Zielband Untergrenze %.'],
                         'season_margin_band_max_pct' => ['type' => 'number', 'description' => 'Margen-Zielband Obergrenze %.'],
                         'max_vk_delta_pct' => ['type' => 'number', 'description' => 'Max. VK-Delta % ggü. freigegebenem Snapshot.'],
-                        'min_margin_pct' => ['type' => 'number', 'description' => 'Mindestmarge % — zugleich Rot-Grenze des DB auf Vollkosten am Gericht (leer = 0 %, rot erst bei Verlust).'],
-                        'ziel_db_pct' => ['type' => 'number', 'description' => 'Ziel-DB % auf Vollkosten am Gericht: grün ab hier, gelb bis zur Mindestmarge (leer = Marge).'],
+                        'min_margin_pct' => ['description' => 'Zahl oder null — „Gewinn rot unter“ % — Rot-Grenze des Gewinns nach Vollkosten am Gericht, gemessen am VK (leer = 0 %, rot erst bei Verlust).'],
+                        'ziel_db_pct' => ['description' => 'Zahl oder null — „Ziel-Gewinn“ % nach Vollkosten am Gericht, gemessen am VK: grün ab hier, gelb bis „Gewinn rot unter“ (null = aus der Marge: Marge ÷ (1 + Marge), bei 10 % also 9,1 %).'],
                         'default_batch_max_pieces' => ['type' => 'number', 'description' => 'Standard-Topf-Deckel je Koch-Vorgang (Stück).'],
                         'default_markup_class_id' => ['type' => 'integer', 'description' => 'ID der Standard-Aufschlagsklasse (team-scoped geprüft).'],
                 'gerichte_station_id' => ['description' => 'Ganzzahl oder null (null hebt auf) — Posten für Gerichte (Pass): Auftragszeilen von Gerichten ohne Rezept-Posten bekommen ihn. ID aus production_stations.GET, für das Team sichtbar und aktiv. 0, null oder leer löscht die Vorgabe. Ohne type im Schema, damit null den Core-Executor passiert (Spec 83 L2).'],
@@ -155,6 +155,8 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
         foreach ($settings as $key => $wert) {
             if (in_array($key, self::BOOL_KEYS, true)) {
                 $clean[$key] = (bool) $wert;
+            } elseif (in_array($key, ['ziel_db_pct', 'min_margin_pct'], true) && ($wert === null || $wert === '')) {
+                $clean[$key] = null;   // Gewinn-Ziel/-Grenze zurück auf den Standard (Ziel aus der Marge, rot unter 0 %)
             } elseif (in_array($key, self::NUM_KEYS, true)) {
                 if (! is_numeric($wert) || (float) $wert < 0) {
                     return ToolResult::error("Feld {$key} muss eine Zahl ≥ 0 sein.", 'VALIDATION_ERROR');

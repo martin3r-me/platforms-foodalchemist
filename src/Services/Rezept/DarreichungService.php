@@ -938,6 +938,11 @@ class DarreichungService
             'price_calculation_source' => $price['base_source'],
             'price_calculation_version' => $price['calculation_version'],
             'price_calculated_at' => now(),
+            // Gewinn nach Vollkosten (20.12.2026): Vollkosten je Verkaufseinheit für die Übersicht „Preise gegen Vollkosten“
+            'vollkosten_portion' => ($price['vollkosten']['moeglich'] ?? false)
+                ? round((float) $price['vollkosten']['hk2'] + (float) ($price['vollkosten']['einweg'] ?? 0), 4) : null,
+            'vollkosten_grund' => $price['vollkosten'] === null ? null
+                : (($price['vollkosten']['moeglich'] ?? false) ? null : mb_substr((string) ($price['vollkosten']['grund'] ?? 'Vollkosten nicht berechenbar'), 0, 500)),
             ...($price['override_expired'] ? [
                 'price_override_reason' => null,
                 'price_override_user_id' => null,

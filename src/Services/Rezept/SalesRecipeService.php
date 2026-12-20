@@ -937,14 +937,18 @@ class SalesRecipeService
         $zielPct = $team !== null ? app(\Platform\FoodAlchemist\Services\TeamSettingsService::class)->zielWareneinsatzPct($team) : null;
         $wePct = $marge['wareneinsatz_pct'] ?? null;
 
-        // DB auf Vollkosten (20.12.2026): Kennzahl am Gericht, Ampel gegen Ziel-DB und Mindestmarge aus den Einstellungen.
-        $db = null;
+        // Gewinn nach Vollkosten (20.12.2026): Kennzahl am Gericht, Ampel gegen Ziel-Gewinn und „Gewinn rot unter“ aus den Einstellungen.
+        // Rechnet das Team nach Vollkosten, ist sie DIE Ampel des Gerichts; der Wareneinsatz bleibt Kennzahl ohne eigene Wertung.
+        $gewinn = null;
+        $vollkostenTeam = false;
         if ($team !== null && $standard !== null) {
-            $voll = $catalog['vollkosten'] ?? $this->catalogPricing->catalogPrice($team, $standard, $outlet, null, 'vollkosten')['vollkosten'];
             $ts = app(\Platform\FoodAlchemist\Services\TeamSettingsService::class);
-            $db = \Platform\FoodAlchemist\Services\Preis\DbVollkosten::rechne($vk['sales_net'] !== null ? (float) $vk['sales_net'] : null, $voll,
+            $vollkostenTeam = $ts->vkMethode($team) === 'vollkosten';
+            $voll = $catalog['vollkosten'] ?? $this->catalogPricing->catalogPrice($team, $standard, $outlet, null, 'vollkosten')['vollkosten'];
+            $gewinn = \Platform\FoodAlchemist\Services\Preis\GewinnVollkosten::rechne($vk['sales_net'] !== null ? (float) $vk['sales_net'] : null, $voll,
                 $ts->zielDbPct($team), $ts->dbRotUnterPct($team));
         }
+        $weAmpel = $this->marge->weAmpel($wePct !== null ? (float) $wePct : null, (float) ($zielPct ?? 0));
 
         return [
             'verkauft_als' => $verkauftAls,
@@ -958,9 +962,12 @@ class SalesRecipeService
                 $mwst,
             ),
             'formel_fehlt' => $formelFehlt,
-            'db' => $db,
+            'gewinn' => $gewinn,
             'ziel_pct' => $zielPct,
-            'ampel' => $this->marge->weAmpel($wePct !== null ? (float) $wePct : null, (float) ($zielPct ?? 0)),
+            // Eine Ampel: bei Vollkosten-Teams die Gewinn-Ampel (offen = unbekannt), sonst wie bisher nach Wareneinsatz
+            'ampel' => $vollkostenTeam ? ($gewinn['ampel'] ?? 'unbekannt') : $weAmpel,
+            'ampel_quelle' => $vollkostenTeam ? 'gewinn' : 'wareneinsatz',
+            'we_ampel' => $weAmpel,
         ];
     }
 }

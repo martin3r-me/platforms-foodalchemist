@@ -735,15 +735,22 @@ class TeamSettingsService
         return ($this->rohWert($team, 'vk_methode') ?? 'basissatz') === 'vollkosten' ? 'vollkosten' : 'basissatz';
     }
 
-    /** Ziel-DB % auf Vollkosten (Ampel grün ab hier). Leer = Marge des Teams. */
+    /**
+     * Ziel-Gewinn % nach Vollkosten (Ampel grün ab hier), gemessen am VK. Leer = was die Marge am VK ergibt:
+     * Marge ÷ (1 + Marge), bei 10 % also 9,1 % — so stehen formelgerecht bepreiste Gerichte grün. Ein gepflegter Wert gewinnt.
+     */
     public function zielDbPct(Team $team): float
     {
         $v = $this->rohWert($team, 'ziel_db_pct');
+        if ($v !== null) {
+            return (float) $v;
+        }
+        $m = $this->margePct($team);
 
-        return $v !== null ? (float) $v : $this->margePct($team);
+        return round($m / (100 + $m) * 100, 1);
     }
 
-    /** Rot-Grenze des DB % (Mindestmarge). Leer = 0 %, also rot erst bei Verlust. */
+    /** „Gewinn rot unter“ % (Key min_margin_pct). Leer = 0 %, also rot erst bei Verlust. */
     public function dbRotUnterPct(Team $team): float
     {
         $v = $this->rohWert($team, 'min_margin_pct');
