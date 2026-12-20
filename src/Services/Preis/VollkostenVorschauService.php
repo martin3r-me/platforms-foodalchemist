@@ -39,7 +39,7 @@ class VollkostenVorschauService
             if (! ($p['vollkosten']['moeglich'] ?? false)) {
                 $z['rueckfall']++;
                 $g = (string) ($p['vollkosten']['grund'] ?? 'EK fehlt');
-                $g = str_starts_with($g, 'Zeiten fehlen') ? 'Zeiten fehlen' : $g;
+                $g = str_contains($g, 'Zeiten fehlen') ? 'Zeiten fehlen' : $g;
                 $rueckfallGruende[$g] = ($rueckfallGruende[$g] ?? 0) + 1;
             }
             $alt = $d->sales_net !== null ? (float) $d->sales_net : null;
@@ -58,11 +58,11 @@ class VollkostenVorschauService
             }
             $zeilen[] = [
                 'recipe_id' => (int) $d->recipe_id, 'gericht' => (string) $d->recipe?->name, 'darreichung_id' => (int) $d->id,
-                'form' => $d->bezeichnung(), 'standard' => (bool) $d->is_standard, 'klasse' => $d->markupClass?->code,
+                'form' => $d->bezeichnung(), 'standard' => (bool) $d->is_standard, 'klasse' => $this->klassenCode($p['class_id'] ?? null), 'klasse_quelle' => $p['class_source'] ?? null,
                 'alt' => $alt, 'neu' => $neu, 'differenz' => $diff, 'differenz_pct' => $alt ? round($diff / $alt * 100, 1) : null,
                 'vor_rundung' => $p['calculated_sales_net_unrounded'],
                 'weg' => ($p['vollkosten']['moeglich'] ?? false) ? 'vollkosten' : 'rueckfall_basissatz',
-                'formel' => ($p['vollkosten']['moeglich'] ?? false) ? VollkostenFormel::text($p['vollkosten'], $neu) : ($p['vollkosten']['grund'] ?? null),
+                'formel' => ($p['vollkosten']['moeglich'] ?? false) ? VollkostenFormel::text($p['vollkosten'], $neu) : 'Rückfall Basissatz, '.($p['vollkosten']['grund'] ?? 'Vollkosten nicht berechenbar'),
             ];
         }
         usort($zeilen, fn ($a, $b) => abs($b['differenz'] ?? 0) <=> abs($a['differenz'] ?? 0));
@@ -85,9 +85,13 @@ class VollkostenVorschauService
      *
      * @return array<string,mixed>
      */
-    public function aenderungen(Team $team, ?string $seit, ?string $bis, ?int $recipeId, int $limit = 200): array
+    public function aenderungen(Team $team, ?string $seit, ?string $bis, ?int $recipeId, int $limit = 200, bool $nurWirksam = true): array
     {
         $q = FoodAlchemistPriceChangeAudit::query()->where('team_id', $team->id)->where('entity_type', 'presentation')
+            // Standard nur wirksame Änderungen: bei festem Preis ändert sich oft nur der Rechenwert, der VK bleibt (Testbericht 20.12.2026).
+            ->when($nurWirksam, fn ($w) => $w->where(fn ($x) => $x->whereColumn('old_effective_net', '!=', 'new_effective_net')
+                ->orWhere(fn ($y) => $y->whereNull('old_effective_net')->whereNotNull('new_effective_net'))
+                ->orWhere(fn ($y) => $y->whereNotNull('old_effective_net')->whereNull('new_effective_net'))))
             ->when($seit, fn ($w) => $w->where('created_at', '>=', $seit))
             ->when($bis, fn ($w) => $w->where('created_at', '<=', $bis))
             ->orderByDesc('id');
@@ -108,9 +112,24 @@ class VollkostenVorschauService
                     'darreichung_id' => (int) $a->entity_id, 'form' => $d?->bezeichnung(),
                     'alt' => $a->old_effective_net !== null ? (float) $a->old_effective_net : null,
                     'neu' => $a->new_effective_net !== null ? (float) $a->new_effective_net : null,
+                    'rechenwert_alt' => $a->old_calculated_net !== null ? (float) $a->old_calculated_net : null,
+                    'rechenwert_neu' => $a->new_calculated_net !== null ? (float) $a->new_calculated_net : null,
                     'preis_modus' => $a->price_mode, 'quelle' => $a->source,
                 ];
             })->all(),
         ];
+    }
+
+    /** @var array<int, ?string> */
+    private array $klassenCodes = [];
+
+    /** Code der wirksamen Preisklasse (eigene oder Team-Standard), je Lauf gemerkt. */
+    private function klassenCode(?int $id): ?string
+    {
+        if ($id === null) {
+            return null;
+        }
+
+        return $this->klassenCodes[$id] ??= \Platform\FoodAlchemist\Models\FoodAlchemistMarkupClass::withTrashed()->whereKey($id)->value('code');
     }
 }
