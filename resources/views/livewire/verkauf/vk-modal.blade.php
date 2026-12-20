@@ -121,6 +121,14 @@
             $kennzahlen = [
                 ['kpi' => 'vk-netto', 'label' => 'VK netto', 'value' => $euro($vkNetto) ?? 'Preis fehlt', 'primary' => $vkNetto !== null, 'tone' => $vkNetto === null ? 'crit' : null,
                  'title' => 'Katalogpreis der Standard-Darreichung'],
+                (function () use ($cockpit) {
+                    $db = $cockpit['db'] ?? null;
+                    $ton = ['gruen' => 'ok', 'gelb' => 'warn', 'rot' => 'crit'][$db['ampel'] ?? ''] ?? null;
+                    return ['kpi' => 'db', 'label' => 'DB auf Vollkosten',
+                        'value' => ($db['moeglich'] ?? false) ? number_format((float) $db['db_eur'], 2, ',', '.') . ' € · ' . number_format((float) $db['db_pct'], 1, ',', '.') . ' %' : 'offen',
+                        'tone' => ($db['moeglich'] ?? false) ? $ton : 'warn',
+                        'title' => $db['text'] ?? 'DB braucht VK und Vollkosten'];
+                })(),
                 ['kpi' => 'wareneinsatz', 'label' => 'Wareneinsatz', 'value' => $prozent($wePct) ?? ($vkNetto === null ? 'ohne VK' : 'fehlt'), 'tone' => $weTon,
                  'title' => $zielPct !== null
                     ? 'Ziel des Teams: ' . number_format((float) $zielPct, 1, ',', '.') . ' %. Grün bis zum Ziel, rot ab dem 1,5-Fachen (Einstellungen, Herstellkosten).'

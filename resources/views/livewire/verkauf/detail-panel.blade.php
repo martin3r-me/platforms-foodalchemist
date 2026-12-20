@@ -8,9 +8,15 @@
 @php
     $cockpitDa = $rezept !== null && $cockpit !== null;
     $we = $cockpitDa ? ($cockpit['marge']['wareneinsatz_pct'] ?? null) : null;
-    [$weTon, $weText] = $we === null ? ['neutral', 'kein VK'] : ($we > 35 ? ['crit', 'zu hoch'] : ($we > 30 ? ['warn', 'knapp'] : ['ok', 'im Ziel']));
+    // Ziel-Wareneinsatz aus den Einstellungen (vorher fest 30/35 %): grün bis Ziel, rot ab dem 1,5-Fachen (wie im VK-Fenster).
+    $weZiel = $cockpitDa && ($cockpit['ziel_pct'] ?? null) !== null ? (float) $cockpit['ziel_pct'] : 30.0;
+    $weRot = $weZiel * 1.5;
+    [$weTon, $weText] = $we === null ? ['neutral', 'kein VK'] : ($we > $weRot ? ['crit', 'zu hoch'] : ($we > $weZiel ? ['warn', 'knapp'] : ['ok', 'im Ziel']));
+    $weSkala = max(50.0, $weRot * 1.2);
+    $db = $cockpitDa ? ($cockpit['db'] ?? null) : null;
+    $dbTon = ($db['moeglich'] ?? false) ? (['gruen' => 'ok', 'gelb' => 'warn', 'rot' => 'crit'][$db['ampel']] ?? null) : 'warn';
     $weFuell = ['neutral' => 'bg-[var(--fa-ink-3)]', 'ok' => 'bg-[var(--fa-ok)]', 'warn' => 'bg-[var(--fa-warn)]', 'crit' => 'bg-[var(--fa-crit)]'][$weTon];
-    $weBreite = $we === null ? 0 : round(max(0.0, min(100.0, (float) $we / 50 * 100)), 1);
+    $weBreite = $we === null ? 0 : round(max(0.0, min(100.0, (float) $we / $weSkala * 100)), 1);
     $vkQuelle = $cockpitDa ? (['manuell' => 'von Hand', 'class' => 'aus Klasse'][$cockpit['vk']['source'] ?? ''] ?? null) : null;
     $urteil = $kohaerenzStatus['cache'] ?? null;
     $heberJson = $urteil?->heber_json;
@@ -40,11 +46,19 @@
                 'kpi' => 'ek',
             ],
             [
+                'label' => 'DB auf Vollkosten',
+                'value' => ($db['moeglich'] ?? false) ? $geld($db['db_eur']) . ' · ' . number_format((float) $db['db_pct'], 1, ',', '.') . ' %' : 'offen',
+                'tone' => $dbTon,
+                'hint' => ($db['moeglich'] ?? false) ? null : ($db['grund'] ?? null),
+                'title' => $db['text'] ?? 'DB braucht VK und Vollkosten',
+                'kpi' => 'db',
+            ],
+            [
                 'label' => 'Wareneinsatz',
                 'value' => $we !== null ? number_format((float) $we, 1, ',', '.') . ' %' : 'fehlt',
                 'tone' => $we === null ? 'crit' : $weTon,
                 'hint' => in_array($weTon, ['warn', 'crit'], true) && $we !== null ? $weText : null,
-                'title' => $we !== null ? 'Ziel bis 30 %, knapp bis 35 % · ' . $weText : 'Wareneinsatz braucht VK und EK',
+                'title' => $we !== null ? 'Ziel bis ' . number_format($weZiel, 1, ',', '.') . ' %, rot ab ' . number_format($weRot, 1, ',', '.') . ' % · ' . $weText : 'Wareneinsatz braucht VK und EK',
                 'kpi' => 'wareneinsatz',
             ],
         ];
@@ -119,15 +133,15 @@
         {{-- Spec 65: Detailspalte — Änderungen erst nach „Bearbeiten" (gleiche Sperre wie der Editor), „Fertig" gibt frei --}}
         <fieldset @disabled(in_array($sperr['modus'] ?? 'aus', ['lesen', 'fremd'], true)) class="contents" data-fa-lesemodus="{{ in_array($sperr['modus'] ?? 'aus', ['lesen', 'fremd'], true) ? '1' : '0' }}">
 
-        {{-- 2 · Kennzahlen: VK brutto, EK, Wareneinsatz — darunter Balken mit Schwellen 30/35 % und VK-Herleitung --}}
+        {{-- 2 · Kennzahlen: VK brutto, EK, DB auf Vollkosten, Wareneinsatz — darunter Balken mit Schwellen aus den Einstellungen und VK-Herleitung --}}
         <div class="flex flex-col gap-3" data-vk-kpis>
             <x-fa::kpis :items="$kennzahlen" data-vk-brutto />
 
             <div data-wareneinsatz>
-                <div class="relative h-1.5 rounded-full bg-[var(--fa-neutral-soft)] overflow-hidden" role="presentation" title="Wareneinsatz: Ziel bis 30 %, knapp bis 35 %">
+                <div class="relative h-1.5 rounded-full bg-[var(--fa-neutral-soft)] overflow-hidden" role="presentation" title="Wareneinsatz: Ziel bis {{ number_format($weZiel, 1, ',', '.') }} %, rot ab {{ number_format($weRot, 1, ',', '.') }} %">
                     <div class="absolute inset-y-0 left-0 rounded-full {{ $weFuell }}" style="width: {{ $weBreite }}%"></div>
-                    @foreach([30, 35] as $schwelle)
-                        <div class="absolute inset-y-0 w-px bg-[var(--fa-line-strong)]" style="left: {{ $schwelle / 50 * 100 }}%"></div>
+                    @foreach([$weZiel, $weRot] as $schwelle)
+                        <div class="absolute inset-y-0 w-px bg-[var(--fa-line-strong)]" style="left: {{ round($schwelle / $weSkala * 100, 1) }}%"></div>
                     @endforeach
                 </div>
             </div>

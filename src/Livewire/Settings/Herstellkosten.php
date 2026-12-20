@@ -38,6 +38,11 @@ class Herstellkosten extends Component
     /** #379+: Ziel-Wareneinsatzquote (Food-Cost-%) — Controlling-Ziel. */
     public string $zielWe = '30';
 
+    /** DB auf Vollkosten am Gericht (20.12.2026): Ziel (grün ab) und Mindest-DB (rot darunter, = Mindestmarge). Nur Team-Ebene. */
+    public string $zielDb = '10';
+
+    public string $dbRot = '0';
+
     /** #379+: Lohnnebenkosten-Zuschlag % (AG-Anteil auf den Produktionslohn). */
     public string $lnk = '0';
 
@@ -87,6 +92,8 @@ class Herstellkosten extends Component
 
         $this->marge = $this->fmt($svc->margePct($team, $outlet));
         $this->zielWe = $this->fmt($svc->zielWareneinsatzPct($team, $outlet));
+        $this->zielDb = $this->fmt($svc->zielDbPct($team));
+        $this->dbRot = $this->fmt($svc->dbRotUnterPct($team));
         $this->lnk = $this->fmt($svc->lohnnebenkostenPct($team, $outlet));
         $this->laborSource = $svc->laborCostSource($team, $outlet);
 
@@ -257,6 +264,8 @@ class Herstellkosten extends Component
             'stundensatz_eur' => $stundensatz,
             'margin_pct' => $this->num($this->marge),
             'target_food_cost_pct' => $this->num($this->zielWe),
+            'ziel_db_pct' => $this->num($this->zielDb),
+            'min_margin_pct' => $this->num($this->dbRot),
             'labor_overhead_pct' => $this->num($this->lnk),
             'labor_cost_source' => in_array($this->laborSource, ['team_flat', 'station_roles'], true) ? $this->laborSource : 'team_flat',
             'calculation_schema' => $this->baueSchema(),
@@ -266,7 +275,7 @@ class Herstellkosten extends Component
                 'hk' => $this->num((string) $this->bezugsbasen['hk']),
             ],
         ]);
-        app(\Platform\FoodAlchemist\Services\PricingCascadeService::class)->recomputeTeam($this->team());
+        \Platform\FoodAlchemist\Jobs\PreiseTeamNeuJob::versenden((int) $this->team()->id);
         $this->meldung = 'Gespeichert. Kalkulation und Cockpits rechnen mit diesen Werten.';
         $this->dispatch('kosten-aktualisiert');   // #379+: Werkstatt-Cockpit live nachziehen
     }
@@ -305,7 +314,7 @@ class Herstellkosten extends Component
         ]);
         // Volle Kopie: beim ersten Mal die Team-Fixkosten als eigene übernehmen (idempotent — nur wenn keine eigenen da).
         $kopiert = app(FixkostenService::class)->uebernimmTeamFixkosten($this->team(), $outlet);
-        app(\Platform\FoodAlchemist\Services\PricingCascadeService::class)->recomputeTeam($this->team());
+        \Platform\FoodAlchemist\Jobs\PreiseTeamNeuJob::versenden((int) $this->team()->id);
         $this->ladeWerte();
         $this->meldung = '„' . $outlet->name . '“ gespeichert als eigenständige Kalkulation'
             . ($kopiert > 0 ? ", $kopiert Team-Fixkosten übernommen und jetzt eigenständig änderbar." : '.');
@@ -320,7 +329,7 @@ class Herstellkosten extends Component
             return;
         }
         $n = app(FixkostenService::class)->uebernimmTeamFixkosten($this->team(), $outlet);
-        app(\Platform\FoodAlchemist\Services\PricingCascadeService::class)->recomputeTeam($this->team());
+        \Platform\FoodAlchemist\Jobs\PreiseTeamNeuJob::versenden((int) $this->team()->id);
         $this->ladeFix();
         $this->meldung = $n > 0
             ? $n . ' Team-Fixkosten für „' . $outlet->name . '“ übernommen.'
@@ -341,7 +350,7 @@ class Herstellkosten extends Component
             'calculation_schema' => null, 'calculation_reference_bases' => null,
         ]);
         app(FixkostenService::class)->loescheAlleFuerOutlet($this->team(), $outlet);
-        app(\Platform\FoodAlchemist\Services\PricingCascadeService::class)->recomputeTeam($this->team());
+        \Platform\FoodAlchemist\Jobs\PreiseTeamNeuJob::versenden((int) $this->team()->id);
         $this->ladeWerte();
         $this->meldung = '„' . $outlet->name . '“ zurückgesetzt. Startpunkt sind wieder die Team-Werte.';
     }

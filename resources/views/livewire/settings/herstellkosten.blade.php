@@ -176,6 +176,20 @@
                     <span class="fa-t-muted">%</span>
                 </div>
             </x-fa::field>
+            @if(! $scopeOutletName)
+                <x-fa::field label="Ziel-DB auf Vollkosten" for="hk-ziel-db" hint="Deckungsbeitrag am Gericht (VK netto minus Vollkosten je Portion). Grün ab diesem Wert. Startwert = Marge.">
+                    <div class="flex items-center gap-1.5">
+                        <x-fa::input id="hk-ziel-db" wire:model="zielDb" placeholder="10" numeric class="w-24" />
+                        <span class="fa-t-muted">%</span>
+                    </div>
+                </x-fa::field>
+                <x-fa::field label="Mindest-DB" for="hk-db-rot" hint="Darunter steht der DB am Gericht rot, dazwischen gelb. 0 % heißt: rot erst bei Verlust.">
+                    <div class="flex items-center gap-1.5">
+                        <x-fa::input id="hk-db-rot" wire:model="dbRot" placeholder="0" numeric class="w-24" />
+                        <span class="fa-t-muted">%</span>
+                    </div>
+                </x-fa::field>
+            @endif
             <x-fa::field label="Lohnnebenkosten" for="hk-lnk" hint="Arbeitgeber- und Sozialabgaben auf den Produktionslohn. So rechnen die Selbstkosten mit dem echten Personalkostensatz.">
                 <div class="flex items-center gap-1.5">
                     <x-fa::input id="hk-lnk" wire:model="lnk" placeholder="0" numeric class="w-24" />

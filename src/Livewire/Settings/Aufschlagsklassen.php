@@ -12,7 +12,6 @@ use Platform\FoodAlchemist\Models\FoodAlchemistMarkupClass;
 use Platform\FoodAlchemist\Models\FoodAlchemistOutlet;
 use Platform\FoodAlchemist\Services\Preis\CatalogPricingService;
 use Platform\FoodAlchemist\Services\Einstellungen\AufschlagsklassenService;
-use Platform\FoodAlchemist\Services\PricingCascadeService;
 use Platform\FoodAlchemist\Services\TeamSettingsService;
 use Platform\FoodAlchemist\Support\TeamScope;
 
@@ -140,7 +139,7 @@ class Aufschlagsklassen extends Component
         }
 
         app(TeamSettingsService::class)->update($team, ['default_markup_class_id' => $ak->id]);
-        app(PricingCascadeService::class)->recomputeTeam($team);
+        \Platform\FoodAlchemist\Jobs\PreiseTeamNeuJob::versenden((int) $team->id);
         $this->fehler = null;
         $this->dispatch('recipe-gespeichert');
     }
