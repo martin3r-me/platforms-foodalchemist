@@ -327,7 +327,15 @@ class OrderCostingService
                 'vor_ort_minutes' => (float) ($time['vor_ort_minutes'] ?? 0),
                 'batch_limit' => $time['batch_limit'],
                 'batch_limit_source' => $time['batch_limit_source'],
-                'geraet' => isset($time['geraet']) ? ['variante' => $time['geraet']['variante'], 'ansatz_kg' => $time['geraet']['ansatz_kg'],
+                // Menge, die produziert wird (kg bzw. Stück) — production_batches ist die Zahl der Rezept-Ansätze, nicht die Menge
+                'menge' => round((float) ($time['quantity'] ?? 0), 3),
+                'menge_einheit' => ($time['quantity_basis'] ?? 'kg') === 'piece' ? 'Stück' : (($time['quantity_basis'] ?? 'kg') === 'portion' ? 'Portionen' : 'kg'),
+                // Testbefund 20.12.2026: ansatz_kg ist die KAPAZITÄT je Durchgang (wie produktionszeit.PREVIEW), menge_kg/fuellmenge_kg die echte Menge
+                'geraet' => isset($time['geraet']) ? ['variante' => $time['geraet']['variante'],
+                    'menge_kg' => round((float) ($time['quantity'] ?? 0), 3),
+                    'ansatz_kg' => $time['geraet']['ansatz_kg'],
+                    'kapazitaet_je_durchgang_kg' => $time['geraet']['ansatz_kg'],
+                    'fuellmenge_kg' => $time['geraet']['fuellmenge_kg'] ?? null,
                     'durchgaenge' => $time['geraet']['durchgaenge'], 'hinweise' => $time['geraet']['hinweise']] : null,
                 'minuten_je_art' => $time['minuten_je_art'] ?? null,
                 'bloecke' => $time['bloecke'] ?? null,
