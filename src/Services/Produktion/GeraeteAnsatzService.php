@@ -145,7 +145,7 @@ class GeraeteAnsatzService
      * @return array{durchgaenge:?int, behaelter:?string, behaelter_anzahl:?int, kg_je_behaelter:?float, einschuebe_je_behaelter:?float,
      *   einschuebe_belegt:?int, einschuebe_variante:int, ansatz_kg:?float, zweck:?string, hinweise:list<string>}
      */
-    public function kombiDurchgaenge(Team $team, FoodAlchemistRecipe $recipe, float $mengeKg, string $zweck, int $einschuebeVariante): array
+    public function kombiDurchgaenge(Team $team, FoodAlchemistRecipe $recipe, float $mengeKg, string $zweck, int $einschuebeVariante, float $maxFlaeche = 1.0): array
     {
         $leer = ['durchgaenge' => null, 'behaelter' => null, 'behaelter_anzahl' => null, 'kg_je_behaelter' => null,
             'einschuebe_je_behaelter' => null, 'einschuebe_belegt' => null, 'einschuebe_variante' => $einschuebeVariante,
@@ -163,9 +163,25 @@ class GeraeteAnsatzService
         if ($bedarf === null || $einschuebeVariante <= 0) {
             return ['hinweise' => [sprintf('Behälter fehlt: „%s" hat keinen Behälter zum Garen (oder Abfüllen) — Kombidämpfer nicht berechenbar.', $recipe->name)]] + $leer;
         }
-        $basis = $bedarf['varianten'][0];
+        // Testbefund 20.12.2026: der am Rezept hinterlegte Behälter bestimmt die Kapazität — nicht die Variante mit den wenigsten
+        // Behältern aus der Rangliste (die war oft GN 2/1). Passt er nicht ins Gerät (GN 2/1 im 1/1-Gerät), die beste Variante, die passt.
+        $passt = function (array $v) use ($team, $maxFlaeche): bool {
+            $c = $v['container_id'] !== null ? $this->behaelter->behaelter($team, (int) $v['container_id']) : null;
+
+            return $this->einschubMass($c)[0] <= $maxFlaeche + 1e-6;
+        };
+        $varianten = $bedarf['varianten'];
+        $referenz = collect($varianten)->first(fn ($v) => ($v['ist_referenz'] ?? false) === true);
+        $basis = $referenz !== null && $passt($referenz) ? $referenz : collect($varianten)->first($passt);
+        if ($basis === null) {
+            return ['hinweise' => [sprintf('Behälter passt nicht: „%s" — der Garbehälter ist größer als GN %s, das Gerät fasst ihn nicht.',
+                $recipe->name, $maxFlaeche >= 2 ? '2/1' : '1/1')]] + $leer;
+        }
         $c = $basis['container_id'] !== null ? $this->behaelter->behaelter($team, (int) $basis['container_id']) : null;
         [$flaeche, $hoehe, $formatHinweise] = $this->einschubMass($c);
+        if ($referenz !== null && $basis !== $referenz) {
+            $formatHinweise[] = sprintf('Garbehälter „%s" passt nicht ins Gerät — gerechnet mit „%s".', $referenz['behaelter'], $basis['behaelter']);
+        }
         $anzahl = (int) $basis['anzahl'];
         $belegt = (int) ceil($anzahl * $flaeche - 1e-9) * $hoehe;
         $durchgaenge = $mengeKg > 0 ? max(1, (int) ceil($belegt / $einschuebeVariante - 1e-9)) : 1;
@@ -247,7 +263,9 @@ class GeraeteAnsatzService
             // Den Füllgrad des Gerätetyps nicht zusätzlich: die Füllgrenze steckt schon im Nutzvolumen der Behälter.
             $ff = $this->fuellfaktor($recipe);
             $fuellfaktor = $ff['faktor'];
-            $k = $this->kombiDurchgaenge($team, $recipe, ($mengeKg > 0 ? $mengeKg : (float) ($recipe->yield_kg ?? 1)) * $fuellfaktor, 'garen', (int) ($v->einschuebe ?? 0));
+            // GN 2/1 passt nur in 2/1-Geräte (Variante „…-2/1“); 1/1-Geräte fassen höchstens GN 1/1
+            $maxFlaeche = preg_match('~-\s*2/1~', (string) $v->name) ? 2.0 : 1.0;
+            $k = $this->kombiDurchgaenge($team, $recipe, ($mengeKg > 0 ? $mengeKg : (float) ($recipe->yield_kg ?? 1)) * $fuellfaktor, 'garen', (int) ($v->einschuebe ?? 0), $maxFlaeche);
             if ($k['durchgaenge'] === null || $k['ansatz_kg'] === null) {
                 $hinweise = array_merge($hinweise, $k['hinweise']);
 

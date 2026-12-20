@@ -112,6 +112,47 @@ it('Kombidämpfer rechnet mit der Füllmenge: Füllfaktor 1,2 macht aus 100 kg E
     expect($this->svc->waehle($this->rootTeam, $r->fresh(), 100)['durchgaenge'])->toBe(1);
 });
 
+it('Kombidämpfer nimmt den hinterlegten Garbehälter (GN 1/1), nicht die GN-2/1-Variante mit weniger Behältern', function () {
+    $r = FoodAlchemistRecipe::create(['team_id' => $this->rootTeam->id, 'recipe_key' => 'kombi-reis', 'name' => 'Basmatireis',
+        'status' => 'draft', 'is_sales_recipe' => false, 'yield_kg' => 10, 'rohmasse_kg' => 10.75]);
+    $this->rezeptGeraete($r, ['Kombidämpfer' => []]);
+    $this->gnBehaelter($this->rootTeam, $r, 'garen', 5, 65);   // GN 1/1-65 à 5 kg
+    \Illuminate\Support\Facades\DB::table('foodalchemist_vocab_containers')->insert([   // GN 2/1-65 in derselben Familie
+        'uuid' => (string) \Illuminate\Support\Str::uuid7(), 'team_id' => $this->rootTeam->id, 'slug' => 'gn21-65-x', 'name' => 'GN 2/1-65',
+        'sort_order' => 1, 'familie' => 'GN', 'laenge_mm' => 650, 'breite_mm' => 530, 'tiefe_mm' => 65, 'volumen_l' => 17.6, 'nutzfaktor' => 0.85,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $e = $this->svc->waehle($this->rootTeam, $r, 100);
+    // 100 kg × 1,075 = 107,5 kg Füllmenge = 22 × GN 1/1 à 5 kg > 20 Einschübe → 2 Durchgänge
+    expect($e['variante'])->toBe('Kombidämpfer 20-1/1')
+        ->and($e['kapazitaet_info'])->toContain('GN 1/1-65')
+        ->and($e['durchgaenge'])->toBe(2)
+        ->and($e['ansatz_kg'])->toBe(round(100 / 1.075, 3));   // 20 × 5 kg ÷ 1,075
+});
+
+it('Kombidämpfer: ein GN-2/1-Garbehälter passt nicht ins 1/1-Gerät — dann die beste Variante, die passt, mit Hinweis', function () {
+    $r = FoodAlchemistRecipe::create(['team_id' => $this->rootTeam->id, 'recipe_key' => 'kombi-21', 'name' => 'Püree',
+        'status' => 'draft', 'is_sales_recipe' => false, 'yield_kg' => 10]);
+    $this->rezeptGeraete($r, ['Kombidämpfer' => []]);
+    $gn21 = \Illuminate\Support\Facades\DB::table('foodalchemist_vocab_containers')->insertGetId([
+        'uuid' => (string) \Illuminate\Support\Str::uuid7(), 'team_id' => $this->rootTeam->id, 'slug' => 'gn21-65-y', 'name' => 'GN 2/1-65',
+        'sort_order' => 1, 'familie' => 'GN', 'laenge_mm' => 650, 'breite_mm' => 530, 'tiefe_mm' => 65, 'volumen_l' => 17.6, 'nutzfaktor' => 0.85,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    \Illuminate\Support\Facades\DB::table('foodalchemist_vocab_containers')->insert([
+        'uuid' => (string) \Illuminate\Support\Str::uuid7(), 'team_id' => $this->rootTeam->id, 'slug' => 'gn11-65-y', 'name' => 'GN 1/1-65',
+        'sort_order' => 1, 'familie' => 'GN', 'laenge_mm' => 530, 'breite_mm' => 325, 'tiefe_mm' => 65, 'volumen_l' => 8.8, 'nutzfaktor' => 0.85,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    \Illuminate\Support\Facades\DB::table('foodalchemist_recipe_containers')->insert([
+        'uuid' => (string) \Illuminate\Support\Str::uuid7(), 'team_id' => $this->rootTeam->id, 'recipe_id' => $r->id, 'zweck' => 'garen',
+        'container_vocab_id' => $gn21, 'referenz_menge_kg' => 10, 'source' => 'manual', 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $k = $this->svc->kombiDurchgaenge($this->rootTeam, $r, 40, 'garen', 20, 1.0);
+    expect($k['behaelter'])->toBe('GN 1/1-65')
+        ->and(implode(' ', $k['hinweise']))->toContain('passt nicht ins Gerät');
+});
+
 it('nimmt beim Garen ohne Garbehälter den Abfüllbehälter', function () {
     $r = FoodAlchemistRecipe::create(['team_id' => $this->rootTeam->id, 'recipe_key' => 'kombi2', 'name' => 'Braten',
         'status' => 'draft', 'is_sales_recipe' => false, 'yield_kg' => 10]);
