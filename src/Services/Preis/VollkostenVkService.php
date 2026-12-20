@@ -59,7 +59,7 @@ class VollkostenVkService implements VollkostenQuelle
             return ['grund' => 'Lohn nicht berechenbar'] + $leer;
         }
         if (($lohn['ohne_zeit'] ?? []) !== []) {
-            return ['grund' => 'Zeiten fehlen: '.implode(', ', array_slice($lohn['ohne_zeit'], 0, 3)).(count($lohn['ohne_zeit']) > 3 ? ' …' : '')] + $leer;
+            return ['grund' => self::zeitenFehlen($lohn['ohne_zeit'], (string) $recipe->name, $d->bezeichnung())] + $leer;
         }
         $teile = $lohn['teile_je_portion'] ?? [];
         $kueche = array_sum(array_intersect_key($teile, array_flip(self::KUECHE)));
@@ -117,5 +117,26 @@ class VollkostenVkService implements VollkostenQuelle
         }
 
         return round($summe * (float) ($d->unit_count ?: 1), 4);
+    }
+
+    /**
+     * Rückfall-Grund, der sagt, WELCHE Zeiten fehlen (Testbericht 20.12.2026): das Gericht selbst ohne Zeit heißt, dieser Darreichung
+     * fehlen Anrichten, Abfüllen und Regenerieren (dasselbe Gericht kann in einer anderen Form rechnen); sonst Basisrezepte ohne Schrittzeiten.
+     *
+     * @param  list<string>  $ohneZeit
+     */
+    public static function zeitenFehlen(array $ohneZeit, string $gericht, string $form): string
+    {
+        $teile = [];
+        if (in_array($gericht, $ohneZeit, true)) {
+            $teile[] = 'Darreichung „'.$form.'“ ohne Anrichte-, Abfüll- oder Regenerierzeit';
+        }
+        $basis = array_values(array_filter($ohneZeit, fn ($n) => $n !== $gericht));
+        if ($basis !== []) {
+            $teile[] = (count($basis) === 1 ? 'Basisrezept ' : 'Basisrezepte ').implode(', ', array_slice($basis, 0, 3)).(count($basis) > 3 ? ' …' : '')
+                .' ohne Schrittzeiten';
+        }
+
+        return 'Zeiten fehlen: '.implode('; ', $teile);
     }
 }

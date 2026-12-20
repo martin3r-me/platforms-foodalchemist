@@ -84,7 +84,7 @@ it('Rückfall: Basisrezept ohne Zeiten → Basissatz-Weg mit Hinweis', function 
 
     expect($p['base_source'])->not->toBe('vollkosten')
         ->and($p['calculated_sales_net'])->toBe($basis['calculated_sales_net'])
-        ->and(implode(' ', $p['warnings']))->toContain('Rückfall Basissatz, Zeiten fehlen: Sauce: Tomate');
+        ->and(implode(' ', $p['warnings']))->toContain('Rückfall Basissatz, Zeiten fehlen: Basisrezept Sauce: Tomate ohne Schrittzeiten');
 });
 
 it('kalkulation.GET und Cockpit: gleicher Wert vor der Rundung (Standard-Darreichung)', function () {
@@ -108,4 +108,37 @@ it('Vorschau ist nur lesend und zählt die Änderung', function () {
         ->and($v['alle'][0]['alt'])->toBe(2.90)
         ->and($v['alle'][0]['weg'])->toBe('vollkosten')
         ->and((float) $std->fresh()->sales_net)->toBe(2.90);
+});
+
+it('Rückfall-Grund nennt, welche Zeiten fehlen: Darreichung oder Basisrezept', function () {
+    expect(\Platform\FoodAlchemist\Services\Preis\VollkostenVkService::zeitenFehlen(['[HG] Sellerie'], '[HG] Sellerie', 'Station'))
+        ->toBe('Zeiten fehlen: Darreichung „Station“ ohne Anrichte-, Abfüll- oder Regenerierzeit')
+        ->and(\Platform\FoodAlchemist\Services\Preis\VollkostenVkService::zeitenFehlen(['[HG] X', 'Sauce', 'Fond'], '[HG] X', 'Buffet'))
+        ->toBe('Zeiten fehlen: Darreichung „Buffet“ ohne Anrichte-, Abfüll- oder Regenerierzeit; Basisrezepte Sauce, Fond ohne Schrittzeiten');
+});
+
+it('Vorschau: Rückfall-Formel mit Präfix, Klasse aus Team-Standard sichtbar', function () {
+    ($this->umschalten)('vollkosten');
+    $this->lohn['ohne_zeit'] = ['Sauce: Tomate'];
+    $std = app(\Platform\FoodAlchemist\Services\Rezept\DarreichungService::class)->ensureStandard($this->team, (int) $this->gericht->id, 'test');
+    $std->forceFill(['ek_portion' => 0.96, 'price_mode' => 'auto', 'markup_class_id' => null])->save();
+    $v = app(VollkostenVorschauService::class)->vorschau($this->team, [(int) $this->gericht->id]);
+    $z = $v['alle'][0];
+
+    expect($z['weg'])->toBe('rueckfall_basissatz')
+        ->and($z['formel'])->toStartWith('Rückfall Basissatz, Zeiten fehlen: Basisrezept Sauce: Tomate')
+        ->and($v['rueckfall_gruende'])->toHaveKey('Zeiten fehlen');
+    expect($z['klasse'])->toBe('STD')->and($z['klasse_quelle'])->not->toBeNull();
+});
+
+it('Preisprotokoll zeigt standardmäßig nur wirksame VK-Änderungen', function () {
+    $std = app(\Platform\FoodAlchemist\Services\Rezept\DarreichungService::class)->ensureStandard($this->team, (int) $this->gericht->id, 'test');
+    $basis = ['team_id' => $this->team->id, 'entity_type' => 'presentation', 'entity_id' => $std->id, 'price_mode' => 'fixed', 'source' => 'test'];
+    \Platform\FoodAlchemist\Models\FoodAlchemistPriceChangeAudit::create($basis + ['old_calculated_net' => 4.1, 'new_calculated_net' => 3.9, 'old_effective_net' => 4.5, 'new_effective_net' => 4.5]);
+    \Platform\FoodAlchemist\Models\FoodAlchemistPriceChangeAudit::create($basis + ['price_mode' => 'auto', 'old_calculated_net' => 4.9, 'new_calculated_net' => 3.9, 'old_effective_net' => 4.9, 'new_effective_net' => 3.9]);
+    $svc = app(VollkostenVorschauService::class);
+
+    expect($svc->aenderungen($this->team, null, null, null)['anzahl'])->toBe(1)
+        ->and($svc->aenderungen($this->team, null, null, null)['zeilen'][0]['neu'])->toBe(3.9)
+        ->and($svc->aenderungen($this->team, null, null, null, 200, false)['anzahl'])->toBe(2);
 });

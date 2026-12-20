@@ -19,7 +19,7 @@ class VkAenderungenGetTool extends FoodAlchemistTool implements ToolContract, To
     public function getDescription(): string
     {
         return 'Nur lesend: Preisänderungs-Protokoll der Darreichungen (Gerichte), neueste zuerst — je Neuberechnung mit geändertem VK eine Zeile '
-            . 'mit Zeit, Gericht, Form, VK alt → neu (netto), Preismodus und Quelle. Filter: seit/bis (Datum oder Datum Uhrzeit), recipe_id, limit (Standard 200).';
+            . 'mit Zeit, Gericht, Form, VK alt → neu (netto), Preismodus und Quelle. Filter: seit/bis (Datum oder Datum Uhrzeit), recipe_id, limit (Standard 200), alle (Standard false: nur wirksame VK-Änderungen; true zeigt auch Einträge, bei denen nur der Rechenwert eines festen Preises wechselte).';
     }
 
     public function getSchema(): array
@@ -29,6 +29,7 @@ class VkAenderungenGetTool extends FoodAlchemistTool implements ToolContract, To
             'bis' => ['type' => 'string', 'description' => 'Bis'],
             'recipe_id' => ['type' => 'integer', 'description' => 'Nur dieses Gericht'],
             'limit' => ['type' => 'integer', 'description' => 'Höchstens (Standard 200, max 2000)'],
+            'alle' => ['type' => 'boolean', 'description' => 'Auch Einträge ohne wirksame VK-Änderung (Standard false)'],
         ]];
     }
 
@@ -40,7 +41,8 @@ class VkAenderungenGetTool extends FoodAlchemistTool implements ToolContract, To
         }
 
         return ToolResult::success(app(VollkostenVorschauService::class)->aenderungen($team, $arguments['seit'] ?? null, $arguments['bis'] ?? null,
-            isset($arguments['recipe_id']) ? (int) $arguments['recipe_id'] : null, (int) ($arguments['limit'] ?? 200)) + ['team_id' => $team->id]);
+            isset($arguments['recipe_id']) ? (int) $arguments['recipe_id'] : null, (int) ($arguments['limit'] ?? 200),
+            ! filter_var($arguments['alle'] ?? false, FILTER_VALIDATE_BOOLEAN)) + ['team_id' => $team->id]);
     }
 
     public function getMetadata(): array
