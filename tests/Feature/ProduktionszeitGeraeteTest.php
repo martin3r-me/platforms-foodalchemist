@@ -466,3 +466,12 @@ it('19.12.2026 F체llfaktor: das Ger채t fasst die Rohmasse, nicht den Ertrag (Br�
     $w = $svc->waehle($this->rootTeam, $r->fresh(), 10);
     expect($w['fuellfaktor'])->toBe(1.0)->and(implode(' ', $w['hinweise']))->toContain('F체llmenge unsicher');
 });
+
+it('Vorschau = Kalkulation: gleiche Menge ergibt in calculateForBatches (Konzept/Auftrag) und PREVIEW dieselben Durchg채nge und Minuten', function (float $ansaetze) {
+    $kalk = $this->pts->calculateForBatches($this->rootTeam, $this->gulasch, $ansaetze);   // Gulasch: 1 Ansatz = 10 kg
+    $prev = ($this->preview)(['recipe_id' => $this->gulasch->id, 'menge_kg' => $kalk['quantity']])->data;
+    expect($prev['menge_kg'])->toEqual($kalk['quantity'])
+        ->and($prev['durchgaenge'])->toBe($kalk['operations'])
+        ->and($prev['ansatz_kg'])->toEqual($kalk['geraet']['ansatz_kg'])
+        ->and((float) $prev['lohnzeit_min'])->toEqual($kalk['active_person_minutes']);
+})->with(['1 Ansatz' => 1.0, '12 Ans채tze' => 12.0, '29 Ans채tze (Kipper knapp voll)' => 29.0, '29,1 Ans채tze (knapp 체ber Kipper)' => 29.1, '60 Ans채tze' => 60.0]);
