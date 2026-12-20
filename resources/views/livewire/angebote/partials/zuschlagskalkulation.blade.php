@@ -107,6 +107,7 @@
                 </x-fa::table>
             </div>
         @endif
+        @include('foodalchemist::livewire.concepter.partials.gerichte-preisklassen', ['sim' => $sim])
 
         {{-- Zeitaufschlüsselung je Rezept (aktive Produktionszeit) --}}
         @if(count($sim['time_breakdown'] ?? []))

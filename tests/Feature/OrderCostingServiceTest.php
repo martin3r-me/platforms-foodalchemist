@@ -114,7 +114,7 @@ it('kalkuliert Vor-Ort-Arbeit mit dem Team-Satz als eigenen Serviceblock ohne K�
         ->and(collect($r['cost_breakdown'])->firstWhere('key', 'fek_service')['amount'])->toBe(60.0);
 });
 
-it('Preisklasse am Konzept: ohne service_inkludiert steht der Service als eigene Zeile, nicht in HK2 und Zielpreis; mit RES wie bisher × Klassenfaktor', function () {
+it('Preisklasse je Gericht: ohne service_inkludiert Service separat, mit RES am Gericht wie bisher × Klassenfaktor', function () {
     app(TeamSettingsService::class)->update($this->rootTeam, ['labor_overhead_pct' => 20]);
     $dar = $this->recipe->standardPresentation()->firstOrFail();
     app(DarreichungService::class)->aktualisieren($this->rootTeam, $dar->id, ['arbeitszeiten' => [
@@ -126,12 +126,15 @@ it('Preisklasse am Konzept: ohne service_inkludiert steht der Service als eigene
     $std = $mk('STD', 100, false);
     $res = $mk('RES', 110, true);
     $svc = app(OrderCostingService::class);
-    $heute = $svc->costConcept($this->rootTeam, $this->concept->refresh(), 100);   // keine Klasse → wie bisher
+    $heute = $svc->costConcept($this->rootTeam, $this->concept->refresh(), 100);   // keine Klasse → Service im Preis, Faktor 100
 
-    // Team-Standard STD greift ohne Konzept-Klasse
+    // Gericht ohne Klasse → Team-Standard STD
     app(TeamSettingsService::class)->update($this->rootTeam, ['default_markup_class_id' => $std->id]);
     $s = $svc->costConcept($this->rootTeam, $this->concept->refresh(), 100, null, 4);
-    expect($s['preisklasse']['code'])->toBe('STD')->and($s['preisklasse']['quelle'])->toBe('team_standard')
+    expect($s['gerichte'])->toHaveCount(1)
+        ->and($s['gerichte'][0]['klasse']['code'])->toBe('STD')->and($s['gerichte'][0]['klasse']['quelle'])->toBe('team_standard')
+        ->and($s['gerichte'][0]['portionen'])->toBe(100)
+        ->and($s['gerichte'][0]['anteil_pct'])->toBe(100.0)
         ->and($s['service_im_preis'])->toBeFalse()
         ->and($s['fek'])->toBe(0.0)
         ->and($s['service_separat']['eur'])->toBe(60.0)
@@ -140,23 +143,78 @@ it('Preisklasse am Konzept: ohne service_inkludiert steht der Service als eigene
         ->and($s['service_separat']['personen'])->toBe(1)
         ->and(round($heute['hk2'] - $s['hk2'], 2))->toBe($s['service_separat']['vollkosten_eur'])
         ->and($s['target_price'])->toBe(round($s['hk2'] * 1.15, 2))
+        ->and($s['summe_gericht_vk'])->toBe($s['gerichte'][0]['vk_eur'])
         ->and(collect($s['cost_breakdown'])->firstWhere('key', 'fek_service'))->toBeNull()
         ->and(collect($s['cost_breakdown'])->firstWhere('key', 'service_separat')['stage'])->toBe('separat');
 
-    // Konzept-Klasse RES: Service im Preis wie heute, Zielpreis × 110 %
-    app(ConceptService::class)->update($this->rootTeam, $this->concept->id, ['markup_class_id' => $res->id]);
+    // Klasse am Gericht (Darreichung) RES: Service im Preis wie heute, Zielpreis × 110 %
+    $dar->forceFill(['markup_class_id' => $res->id])->save();
     $r = $svc->costConcept($this->rootTeam, $this->concept->refresh(), 100);
-    expect($r['preisklasse']['quelle'])->toBe('konzept')->and($r['service_im_preis'])->toBeTrue()
+    expect($r['gerichte'][0]['klasse']['quelle'])->toBe('darreichung')->and($r['service_im_preis'])->toBeTrue()
         ->and($r['service_separat'])->toBeNull()
         ->and($r['hk2'])->toBe($heute['hk2'])->and($r['fek'])->toBe($heute['fek'])
         ->and($r['target_price'])->toBe(round($heute['hk2'] * 1.15 * 1.10, 2));
 });
 
-it('Konzept-Preisklasse: nur aktive Speisen-Klassen, leer = Team-Standard', function () {
-    expect(fn () => app(ConceptService::class)->update($this->rootTeam, $this->concept->id, ['markup_class_id' => 999999]))
-        ->toThrow(\RuntimeException::class, 'keine aktive Speisen-Preisklasse');
-    app(ConceptService::class)->update($this->rootTeam, $this->concept->id, ['markup_class_id' => '']);
-    expect($this->concept->refresh()->markup_class_id)->toBeNull();
+it('Preisklasse je Gericht gemischt: PRE hebt nur den Anteil seines Gerichts, RES nimmt nur seinen Service in den Preis', function () {
+    app(TeamSettingsService::class)->update($this->rootTeam, ['labor_overhead_pct' => 20]);
+    $mk = fn (string $code, float $faktor, bool $service) => \Platform\FoodAlchemist\Models\FoodAlchemistMarkupClass::create([
+        'team_id' => $this->rootTeam->id, 'code' => $code, 'label' => $code, 'class_factor_pct' => $faktor, 'service_inkludiert' => $service,
+        'raw_markup_pct' => 300, 'vat_rate' => 7, 'formula_type' => 'aufschlag', 'rounding_mode' => 'next_090', 'rounding_decimals' => 2]);
+    $std = $mk('STD', 100, false);
+    $pre = $mk('PRE', 115, false);
+    $res = $mk('RES', 100, true);
+    app(TeamSettingsService::class)->update($this->rootTeam, ['default_markup_class_id' => $std->id]);
+
+    // zweites Gericht wie das erste
+    $zwei = $this->recipe->replicate(['ek_per_kg_eur', 'uuid'])->fill(['recipe_key' => 'order-cost-v2-b', 'name' => 'Kartoffelgericht B']);
+    $zwei->save();
+    foreach ($this->recipe->ingredients as $z) {
+        $zwei->ingredients()->create(\Illuminate\Support\Arr::except($z->getAttributes(), ['id', 'recipe_id', 'uuid', 'created_at', 'updated_at']));
+    }
+    app(RecipeRecomputeService::class)->recomputePipeline($zwei->id);
+    $dar1 = $this->recipe->standardPresentation()->firstOrFail();
+    $dar2 = $dar1->replicate(['uuid']);
+    $dar2->recipe_id = $zwei->id;
+    $dar2->save();
+    app(DarreichungService::class)->recomputePreise($dar2);
+    foreach ([$dar1, $dar2] as $d) {
+        app(DarreichungService::class)->aktualisieren($this->rootTeam, $d->id, ['arbeitszeiten' => [
+            ['use_case' => 'anrichten_teller', 'basis' => 'portion', 'ort' => 'vor_ort', 'wert' => 30],
+        ]]);
+    }
+    $concepts = app(ConceptService::class);
+    $slot = $concepts->fillSlot($this->rootTeam, $concepts->addSlot($this->rootTeam, $this->concept->id, ['role' => 'Beilage'])->id, ['recipe_id' => $zwei->id]);
+    $slot->update(['quantity' => 1, 'unit_vocab_id' => $this->concept->slots()->first()->unit_vocab_id]);
+    $svc = app(OrderCostingService::class);
+
+    $basis = $svc->costConcept($this->rootTeam, $this->concept->refresh(), 100);
+    $g = fn ($r, $id) => collect($r['gerichte'])->firstWhere('recipe_id', $id);
+    expect($basis['gerichte'])->toHaveCount(2)
+        ->and($basis['service_separat']['eur'])->toBe(120.0)
+        ->and(round($g($basis, $this->recipe->id)['zielpreis'] + $g($basis, $zwei->id)['zielpreis'], 2))->toEqualWithDelta($basis['target_price'], 0.02);
+
+    // Gericht B auf PRE: nur sein Anteil × 1,15
+    $dar2->forceFill(['markup_class_id' => $pre->id])->save();
+    $p = $svc->costConcept($this->rootTeam, $this->concept->refresh(), 100);
+    expect($g($p, $this->recipe->id)['zielpreis'])->toBe($g($basis, $this->recipe->id)['zielpreis'])
+        ->and($g($p, $zwei->id)['zielpreis'])->toEqualWithDelta(round($g($basis, $zwei->id)['zielpreis'] * 1.15, 2), 0.02)
+        ->and($p['hk2'])->toBe($basis['hk2']);
+
+    // Gericht B auf RES: nur sein Service wandert in den Preis, der von A bleibt separat
+    $dar2->forceFill(['markup_class_id' => $res->id])->save();
+    $r = $svc->costConcept($this->rootTeam, $this->concept->refresh(), 100);
+    expect($r['service_separat']['eur'])->toBe(60.0)
+        ->and($r['service_teilweise_im_preis'])->toBeTrue()
+        ->and(collect($r['cost_breakdown'])->firstWhere('key', 'fek_service')['amount'])->toBe(60.0)
+        ->and(round($r['hk2'] - $basis['hk2'], 2))->toEqualWithDelta($basis['service_separat']['vollkosten_eur'] - $r['service_separat']['vollkosten_eur'], 0.01)
+        ->and($g($r, $this->recipe->id)['service_im_preis'])->toBeFalse()
+        ->and($g($r, $zwei->id)['service_im_preis'])->toBeTrue();
+});
+
+it('Konzept hat keine eigene Preisklasse mehr: markup_class_id wird nicht geschrieben', function () {
+    app(ConceptService::class)->update($this->rootTeam, $this->concept->id, ['markup_class_id' => 999999, 'name' => 'Menü neu']);
+    expect($this->concept->refresh()->markup_class_id)->toBeNull()->and($this->concept->name)->toBe('Menü neu');
 });
 
 it('schätzt fehlende Ausgabeplatten über den Team-Standard und sagt es (vorher: unvollständig)', function () {
