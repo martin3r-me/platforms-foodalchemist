@@ -114,7 +114,7 @@ class DarreichungsZeitService
                 'portion' => $portionen,
                 'auftragszeile' => $portionen > 0 ? 1.0 : 0.0,
                 'einheit', 'stueck' => $dar->unit_count !== null && $dar->unit_count > 0 ? $portionen * $dar->unit_count : null,
-                'behaelter' => $this->platten($team, $gericht, $dar, $portionen),
+                'behaelter' => $this->platten($team, $gericht, $dar, $portionen) ?? $this->plattenStandard($team, $portionen, $warnungen),
                 'kg' => ($gramm = app(DarreichungService::class)->grammJeEinheit($dar, $gericht)) !== null && $dar->unit_count > 0
                     ? $portionen * $gramm * $dar->unit_count / 1000 : null,
             };
@@ -131,6 +131,18 @@ class DarreichungsZeitService
         }
         return ['minuten' => $kueche, 'vor_ort_minuten' => $vorOrt, 'posten' => $posten,
             'vollstaendig' => $vollstaendig, 'warnungen' => array_values(array_unique($warnungen))];
+    }
+
+    /** Ohne Ausgabe-Behälter am Gericht: Platten = Portionen ÷ Team-Standard „Portionen je Platte“ (aufgerundet), mit Hinweis. */
+    private function plattenStandard(Team $team, float $portionen, array &$warnungen): ?float
+    {
+        if ($portionen <= 0) {
+            return null;
+        }
+        $je = app(\Platform\FoodAlchemist\Services\TeamSettingsService::class)->portionenJePlatte($team);
+        $warnungen[] = "Ausgabeplatten geschätzt: keine Ausgabe-Behälter am Gericht, Team-Standard {$je} Portionen je Platte.";
+
+        return (float) ceil($portionen / $je);
     }
 
     private function platten(Team $team, FoodAlchemistRecipe $gericht, FoodAlchemistRecipeDarreichung $dar, float $portionen): ?float

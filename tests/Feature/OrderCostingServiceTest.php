@@ -114,15 +114,15 @@ it('kalkuliert Vor-Ort-Arbeit mit dem Team-Satz als eigenen Serviceblock ohne K�
         ->and(collect($r['cost_breakdown'])->firstWhere('key', 'fek_service')['amount'])->toBe(60.0);
 });
 
-it('markiert eine teilweise berechnete Zeit trotz positiver Minuten als unvollst채ndig', function () {
+it('sch채tzt fehlende Ausgabeplatten 체ber den Team-Standard und sagt es (vorher: unvollst채ndig)', function () {
     $dar = $this->recipe->standardPresentation()->firstOrFail();
     app(DarreichungService::class)->aktualisieren($this->rootTeam, $dar->id, ['arbeitszeiten' => [
         ['use_case' => 'anrichten_teller', 'basis' => 'portion', 'ort' => 'vor_ort', 'wert' => 30],
         ['use_case' => 'portionieren_platte', 'basis' => 'behaelter', 'ort' => 'kueche', 'wert' => 2],
     ]]);
     $r = app(OrderCostingService::class)->costConcept($this->rootTeam, $this->concept->refresh(), 100);
-    expect($r['active_person_minutes'])->toBeGreaterThan(0)->and($r['complete'])->toBeFalse()
-        ->and(implode(' ', $r['warnings']))->toContain('Menge');
+    expect($r['active_person_minutes'])->toBeGreaterThan(0)->and($r['complete'])->toBeTrue()
+        ->and(implode(' ', $r['warnings']))->toContain('Portionen je Platte');
 });
 
 it('h채lt den Katalogpreis pax-unabh채ngig und skaliert den realen Auftrags-HK2', function () {

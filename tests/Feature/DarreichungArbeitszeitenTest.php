@@ -54,14 +54,40 @@ it('unterscheidet bewusst leere Zeitliste von unbearbeitetem Bestand', function 
         ->and($nachher['active_person_minutes'])->toBe(0.0);
 });
 
-it('zeigt fehlende Ausgabeplatten als unvollständige Berechnung', function () {
+it('schätzt fehlende Ausgabeplatten über den Team-Standard Portionen je Platte, mit Hinweis', function () {
     app(DarreichungService::class)->aktualisieren($this->rootTeam, $this->dar->id, ['arbeitszeiten' => [
         ['use_case' => 'portionieren_platte', 'basis' => 'behaelter', 'ort' => 'kueche', 'wert' => 2],
     ]]);
     $r = ($this->rechne)();
-    expect($r['bloecke']['anrichten']['formen'][0]['vollstaendig'])->toBeFalse()
-        ->and($r['bloecke']['anrichten']['formen'][0]['posten'][0]['minuten'])->toBeNull()
-        ->and($r['warnings'])->not->toBeEmpty();
+    $posten = $r['bloecke']['anrichten']['formen'][0]['posten'][0];
+    expect($r['bloecke']['anrichten']['formen'][0]['vollstaendig'])->toBeTrue()
+        ->and($posten['menge'])->toBe(5.0)                           // 100 Portionen ÷ 20 je Platte
+        ->and($posten['minuten'])->toBe(10.0)
+        ->and(implode(' ', $r['warnings']))->toContain('Team-Standard 20 Portionen je Platte');
+
+    \Platform\FoodAlchemist\Models\FoodAlchemistTeamSetting::updateOrCreate(['team_id' => $this->rootTeam->id], ['portionen_je_platte' => 50]);
+    expect(($this->rechne)()['bloecke']['anrichten']['formen'][0]['posten'][0]['menge'])->toBe(2.0);
+});
+
+it('Gerichts-Lohn sieht neue Darreichungszeiten sofort (Cache folgt der Darreichung)', function () {
+    $aufrufe = 0;
+    $mock = Mockery::mock(\Platform\FoodAlchemist\Services\Bestellung\OrderCostingService::class);
+    $mock->shouldReceive('lohnFuerGericht')->andReturnUsing(function () use (&$aufrufe) {
+        $aufrufe++;
+
+        return ['portionen' => 100, 'eur_je_portion' => (float) $aufrufe, 'minuten_je_portion' => 0.0, 'teile_je_portion' => [], 'warnungen' => [], 'ohne_zeit' => []];
+    });
+    app()->instance(\Platform\FoodAlchemist\Services\Bestellung\OrderCostingService::class, $mock);
+    $kalk = app(\Platform\FoodAlchemist\Services\Preis\KalkulationService::class);
+
+    $eins = $kalk->gerichtLohn($this->rootTeam, $this->gericht->fresh(), null, $this->dar->id);
+    $nochmal = $kalk->gerichtLohn($this->rootTeam, $this->gericht->fresh(), null, $this->dar->id);
+    $this->travel(2)->seconds();
+    app(DarreichungService::class)->aktualisieren($this->rootTeam, $this->dar->id, ['arbeitszeiten' => $this->zeiten]);
+    $danach = $kalk->gerichtLohn($this->rootTeam, $this->gericht->fresh(), null, $this->dar->id);
+
+    expect($eins['eur_je_portion'])->toBe(1.0)->and($nochmal['eur_je_portion'])->toBe(1.0)   // gecacht
+        ->and($danach['eur_je_portion'])->toBeGreaterThan(1.0);                                // neue Zeiten ⇒ neu gerechnet
 });
 
 it('verweigert ungültige Werte sowie Änderungen an geerbten und fremden Darreichungen', function () {

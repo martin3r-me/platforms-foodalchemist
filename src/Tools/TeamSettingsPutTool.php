@@ -37,7 +37,7 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
     ];
 
     /** Ganzzahlige Skalare (≥ 0). */
-    private const INT_KEYS = ['trend_dataforseo_connection_id'];
+    private const INT_KEYS = ['trend_dataforseo_connection_id', 'portionen_je_platte'];
 
     /** Enum-Felder → erlaubte Werte. */
     private const ENUM_KEYS = [
@@ -89,6 +89,7 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
                         'labor_cost_source' => ['type' => 'string', 'description' => 'Lohnquelle: team_flat|station_roles.'],
                         'vk_methode' => ['type' => 'string', 'description' => 'VK-Vorschlag: basissatz (MEK × Basissatz × Klasse) | vollkosten (HK2 × (1 + Marge) × Klasse, Einweg-Gefäß separat). Umschalten rechnet alle Auto-Preise neu — vorher vk_vollkosten.VORSCHAU lesen und freigeben lassen.'],
                         'verpackung_zuschlag_pct' => ['type' => 'number', 'description' => 'Zuschlag % auf Einweg-Gefäß und Zubehör im Vollkosten-VK (Standard 10).'],
+                        'portionen_je_platte' => ['type' => 'integer', 'description' => 'Portionen je Ausgabeplatte/Behälter, wenn am Gericht keine Ausgabe-Behälter hinterlegt sind (Standard 20). Für Darreichungszeiten je Platte.'],
                         'price_alarm_threshold_pct' => ['type' => 'number', 'description' => 'Preis-Alarm-Schwelle (relative LA-Preisänderung %).'],
                         'season_margin_band_min_pct' => ['type' => 'number', 'description' => 'Margen-Zielband Untergrenze %.'],
                         'season_margin_band_max_pct' => ['type' => 'number', 'description' => 'Margen-Zielband Obergrenze %.'],
@@ -233,7 +234,7 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
         // Kalkulationswerte geändert → Preise der Darreichungen, Konzepte und Auto-Angebote nachziehen wie beim Speichern in der App
         // (Herstellkosten-Einstellungen). Nach der Antwort, damit der MCP-Aufruf nicht auf die Team-Kaskade wartet.
         $kalk = ['calculation_schema', 'calculation_reference_bases', 'stundensatz_eur', 'margin_pct', 'hk2_surcharge_pct', 'labor_overhead_pct',
-            'target_food_cost_pct', 'labor_cost_source', 'vk_methode', 'verpackung_zuschlag_pct'];
+            'target_food_cost_pct', 'labor_cost_source', 'vk_methode', 'verpackung_zuschlag_pct', 'portionen_je_platte'];
         $preiseNeu = array_intersect(array_keys($clean), $kalk) !== [];
         if ($preiseNeu) {
             $teamId = (int) $team->id;
