@@ -729,6 +729,22 @@ class TeamSettingsService
     }
 
     /** #379+: Ziel-Wareneinsatzquote (Food-Cost-%) — Controlling-Ziel + Break-even-Treiber. */
+    /** VK-Vorschlag: basissatz (MEK × Basissatz × Klasse, bisher) oder vollkosten (HK2 × (1 + Marge) × Klasse, 20.12.2026). */
+    public function vkMethode(Team $team): string
+    {
+        return ($this->rohWert($team, 'vk_methode') ?? 'basissatz') === 'vollkosten' ? 'vollkosten' : 'basissatz';
+    }
+
+    public const VERPACKUNG_ZUSCHLAG_DEFAULT = 10.0;
+
+    /** Zuschlag auf Einweg-Gefäß und Zubehör im Vollkosten-VK (laufen nicht durch Marge und Klassenfaktor). */
+    public function verpackungZuschlagPct(Team $team): float
+    {
+        $v = $this->rohWert($team, 'verpackung_zuschlag_pct');
+
+        return $v !== null && (float) $v >= 0 ? (float) $v : self::VERPACKUNG_ZUSCHLAG_DEFAULT;
+    }
+
     public function zielWareneinsatzPct(Team $team, ?FoodAlchemistOutlet $outlet = null): float
     {
         $v = $this->skalar($team, 'target_food_cost_pct', $outlet);

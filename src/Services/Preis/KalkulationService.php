@@ -162,6 +162,20 @@ class KalkulationService
             $vk = app(\Platform\FoodAlchemist\Services\Rezept\TeamVkService::class)->fuer($recipe, $team, $outlet)['vk'];
         }
 
+        // VK-Vorschlag auf Vollkosten (20.12.2026): dieselbe Zahl wie das Preis-Cockpit vor der Rundung — gerechnet an der
+        // Standard-Darreichung (EK der Darreichung, Einweg separat, Klassenfaktor). Basissatz-Teams: wie bisher HK2 × (1 + Marge).
+        $vkVorschlag = $r['vk_vorschlag'];
+        $vkVollkosten = null;
+        if ($recipe->is_sales_recipe && $this->settings->vkMethode($team) === 'vollkosten'
+            && ($std = app(\Platform\FoodAlchemist\Services\Rezept\DarreichungResolver::class)->standardFuer($recipe)) !== null) {
+            $cat = app(CatalogPricingService::class)->catalogPrice($team, $std, $outlet);
+            if ($cat['vollkosten']['moeglich'] ?? false) {
+                $vkVorschlag = round((float) $cat['calculated_sales_net_unrounded'], 2);
+                $vkVollkosten = ['darreichung_id' => (int) $std->id, 'vor_rundung' => $cat['calculated_sales_net_unrounded'],
+                    'gerundet' => $cat['calculated_sales_net'], 'formel' => VollkostenFormel::text($cat['vollkosten'], $cat['calculated_sales_net'])];
+            }
+        }
+
         return [
             'hk1_total' => round($hk1Total, 4),
             'hk2_total' => round($hk2Pp * $anzahl, 4),
@@ -176,7 +190,8 @@ class KalkulationService
             'wareneinsatz_pct' => $ekVoll ? MargeService::wareneinsatzPct($hk1Pp, $vk) : null,
             'bloecke' => $r['bloecke'],
             'marge_pct' => $r['marge_pct'],
-            'vk_vorschlag' => $r['vk_vorschlag'],
+            'vk_vorschlag' => $vkVorschlag,
+            'vk_vollkosten' => $vkVollkosten,
             'ek_vollstaendig' => $ekVoll,
             'vk_vorschlag_vorlaeufig' => ! $ekVoll,   // aus einer EK-Teilsumme gerechnet — nie als VK übernehmen
             'lohn' => $lohn,
@@ -193,16 +208,16 @@ class KalkulationService
      *
      * @return array{portionen:int, eur_je_portion:float, minuten_je_portion:float, teile_je_portion:array<string,float>, warnungen:list<string>}|null
      */
-    public function gerichtLohn(Team $team, FoodAlchemistRecipe $gericht, ?FoodAlchemistOutlet $outlet = null): ?array
+    public function gerichtLohn(Team $team, FoodAlchemistRecipe $gericht, ?FoodAlchemistOutlet $outlet = null, ?int $presentationId = null): ?array
     {
         if (! $gericht->is_sales_recipe || ! $gericht->exists) {
             return null;
         }
-        $key = sprintf('fa:gericht-lohn:%d:%d:%d:%s', $team->id, $gericht->id, $outlet?->id ?? 0, optional($gericht->updated_at)->timestamp ?? 0);
+        $key = sprintf('fa:gericht-lohn:v2:%d:%d:%d:%d:%s', $team->id, $gericht->id, $outlet?->id ?? 0, $presentationId ?? 0, optional($gericht->updated_at)->timestamp ?? 0);
 
         try {
             return \Illuminate\Support\Facades\Cache::remember($key, 600, fn () => app(\Platform\FoodAlchemist\Services\Bestellung\OrderCostingService::class)
-                ->lohnFuerGericht($team, $gericht, self::LOHN_BEZUG_PORTIONEN, $outlet));
+                ->lohnFuerGericht($team, $gericht, self::LOHN_BEZUG_PORTIONEN, $outlet, $presentationId));
         } catch (\Throwable $e) {
             report($e);
 

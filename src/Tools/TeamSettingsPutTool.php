@@ -33,7 +33,7 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
         'target_food_cost_pct', 'stundensatz_eur', 'margin_pct', 'hk2_surcharge_pct', 'labor_overhead_pct',
         'price_alarm_threshold_pct', 'season_margin_band_min_pct', 'season_margin_band_max_pct',
         'max_vk_delta_pct', 'min_margin_pct', 'default_batch_max_pieces',
-        'trend_dataforseo_budget_usd',
+        'trend_dataforseo_budget_usd', 'verpackung_zuschlag_pct',
     ];
 
     /** Ganzzahlige Skalare (≥ 0). */
@@ -42,6 +42,7 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
     /** Enum-Felder → erlaubte Werte. */
     private const ENUM_KEYS = [
         'labor_cost_source' => ['team_flat', 'station_roles'],
+        'vk_methode' => ['basissatz', 'vollkosten'],
         'purchase_journal_trigger' => ['sent', 'delivered'],
         'voice_agent_mode' => TeamSettingsService::VOICE_AGENT_MODES,
         'voice_tts_stimme' => TeamSettingsService::VOICE_TTS_STIMMEN,
@@ -86,6 +87,8 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
                         'hk2_surcharge_pct' => ['type' => 'number', 'description' => 'Material-Gemeinkosten % auf den Wareneinsatz — wirkt NUR als Wert des Blocks „Material-Gemeinkosten“ (gemeinkosten) im Standard-Schema, also solange das Team kein eigenes calculation_schema hat. Mit eigenem Schema ändert er weder kalkulation.GET noch concepts.KALKULATION noch den VK-Vorschlag; dann den Block im Schema ändern.'],
                         'labor_overhead_pct' => ['type' => 'number', 'description' => 'Lohnnebenkosten-Zuschlag % auf den Produktionslohn.'],
                         'labor_cost_source' => ['type' => 'string', 'description' => 'Lohnquelle: team_flat|station_roles.'],
+                        'vk_methode' => ['type' => 'string', 'description' => 'VK-Vorschlag: basissatz (MEK × Basissatz × Klasse) | vollkosten (HK2 × (1 + Marge) × Klasse, Einweg-Gefäß separat). Umschalten rechnet alle Auto-Preise neu — vorher vk_vollkosten.VORSCHAU lesen und freigeben lassen.'],
+                        'verpackung_zuschlag_pct' => ['type' => 'number', 'description' => 'Zuschlag % auf Einweg-Gefäß und Zubehör im Vollkosten-VK (Standard 10).'],
                         'price_alarm_threshold_pct' => ['type' => 'number', 'description' => 'Preis-Alarm-Schwelle (relative LA-Preisänderung %).'],
                         'season_margin_band_min_pct' => ['type' => 'number', 'description' => 'Margen-Zielband Untergrenze %.'],
                         'season_margin_band_max_pct' => ['type' => 'number', 'description' => 'Margen-Zielband Obergrenze %.'],
@@ -230,7 +233,7 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
         // Kalkulationswerte geändert → Preise der Darreichungen, Konzepte und Auto-Angebote nachziehen wie beim Speichern in der App
         // (Herstellkosten-Einstellungen). Nach der Antwort, damit der MCP-Aufruf nicht auf die Team-Kaskade wartet.
         $kalk = ['calculation_schema', 'calculation_reference_bases', 'stundensatz_eur', 'margin_pct', 'hk2_surcharge_pct', 'labor_overhead_pct',
-            'target_food_cost_pct', 'labor_cost_source'];
+            'target_food_cost_pct', 'labor_cost_source', 'vk_methode', 'verpackung_zuschlag_pct'];
         $preiseNeu = array_intersect(array_keys($clean), $kalk) !== [];
         if ($preiseNeu) {
             $teamId = (int) $team->id;

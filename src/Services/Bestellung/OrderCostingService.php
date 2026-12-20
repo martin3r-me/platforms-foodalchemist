@@ -275,6 +275,7 @@ class OrderCostingService
         $stationLoad = [];
         $warnings = [];
         $recipesWithoutActiveTime = [];
+        $ohneZeitIds = [];
         $timeBreakdown = [];
 
         foreach ($sheet['rezepte'] as $line) {
@@ -310,6 +311,7 @@ class OrderCostingService
             $bewusstGepflegt = $formen->isNotEmpty() && $formen->every(fn ($f) => ($f['einheit'] ?? null) === 'arbeitsschritte' && ($f['vollstaendig'] ?? false));
             if ($minutes <= 0.0 && $service['minuten'] <= 0.0 && ! $bewusstGepflegt) {
                 $recipesWithoutActiveTime[] = (string) $recipe->name;
+                $ohneZeitIds[] = (int) $recipe->id;
             }
             $timeBreakdown[] = [
                 'recipe_id' => (int) $recipe->id,
@@ -398,7 +400,7 @@ class OrderCostingService
 
 
         return compact('activeMinutes', 'serviceMinutes', 'timeQuantitiesComplete', 'fek', 'fekTeile', 'direct', 'stationLoad',
-            'recipesWithoutActiveTime', 'timeBreakdown', 'warnings');
+            'recipesWithoutActiveTime', 'ohneZeitIds', 'timeBreakdown', 'warnings');
     }
 
     /**
@@ -406,12 +408,16 @@ class OrderCostingService
      * Herstellkosten, VK bleibt). Dieselbe Rechnung wie im Konzept: Basisrezepte mit Gerät/Durchgängen, Abfüllen (z. B.
      * Schraubgläser), Regenerieren, Anrichten, Service vor Ort; Stundensätze je Posten, Lohnnebenkosten inklusive.
      *
-     * @return array{portionen:int, eur_je_portion:float, minuten_je_portion:float, teile_je_portion:array<string,float>, warnungen:list<string>}
+     * `$presentationId`: Lohn für diese Darreichung (Abfüllen, Anrichten je Form), sonst die Standard-Darreichung. `ohne_zeit` = Rezepte
+     * im Gericht ohne jede Arbeitszeit, ohne Zukaufware (VK-Vorschlag auf Vollkosten fällt dann auf den Basissatz zurück).
+     *
+     * @return array{portionen:int, eur_je_portion:float, minuten_je_portion:float, teile_je_portion:array<string,float>, warnungen:list<string>, ohne_zeit:list<string>}
      */
-    public function lohnFuerGericht(Team $team, FoodAlchemistRecipe $gericht, int $portionen, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null): array
+    public function lohnFuerGericht(Team $team, FoodAlchemistRecipe $gericht, int $portionen, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null, ?int $presentationId = null): array
     {
         $portionen = max(1, $portionen);
-        $sheet = $this->planning->produktionsblatt($team, ['recipe_id' => $gericht->id, 'portions' => $portionen, 'ohne_optionale' => true]);
+        $sheet = $this->planning->produktionsblatt($team, array_filter(['recipe_id' => $gericht->id, 'portions' => $portionen, 'ohne_optionale' => true,
+            'presentation_id' => $presentationId], fn ($v) => $v !== null));
         $z = $this->lohnAusBlatt($team, $sheet, $outlet);
         $lnk = 1 + $this->settings->lohnnebenkostenPct($team, $outlet) / 100;
 
@@ -421,6 +427,9 @@ class OrderCostingService
             'minuten_je_portion' => round(($z['activeMinutes'] + $z['serviceMinutes']) / $portionen, 3),
             'teile_je_portion' => array_map(fn ($v) => round($v * $lnk / $portionen, 4), array_filter($z['fekTeile'], fn ($v) => $v > 0)),
             'warnungen' => array_values(array_unique(array_merge($sheet['warnungen'] ?? [], $z['warnings']))),
+            'ohne_zeit' => FoodAlchemistRecipe::whereIn('id', $z['ohneZeitIds'])->get()
+                ->reject(fn ($r) => app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->istZukauf($r))
+                ->pluck('name')->map(fn ($n) => (string) $n)->values()->all(),
         ];
     }
 }

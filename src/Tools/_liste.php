@@ -730,6 +730,8 @@ return [
     \Platform\FoodAlchemist\Tools\VerkaufsrezepteReviseTool::class,
     \Platform\FoodAlchemist\Tools\VerkaufsrezepteSearchTool::class,
     \Platform\FoodAlchemist\Tools\VerkaufsrezepteStatusTool::class,
+    \Platform\FoodAlchemist\Tools\VkAenderungenGetTool::class,
+    \Platform\FoodAlchemist\Tools\VkVollkostenVorschauTool::class,
     \Platform\FoodAlchemist\Tools\VocabDishMaingroupsPostTool::class,
     \Platform\FoodAlchemist\Tools\VocabDishMaingroupsPutTool::class,
     \Platform\FoodAlchemist\Tools\VocabDishMaingroupsReorderTool::class,

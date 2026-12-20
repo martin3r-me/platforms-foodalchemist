@@ -905,9 +905,13 @@ class SalesRecipeService
                     'sales_net' => $catalog['calculated_sales_net'],
                     'sales_gross' => $catalog['calculated_sales_net'] * (1 + $catalog['vat_rate'] / 100),
                     'vat_rate' => $catalog['vat_rate'],
-                    'formel' => sprintf('MEK × Basissatz %.3f × Klassenfaktor %.1f%%',
-                        $catalog['base_factor'], $catalog['class_factor_pct']),
+                    'formel' => ($catalog['vollkosten']['moeglich'] ?? false)
+                        ? \Platform\FoodAlchemist\Services\Preis\VollkostenFormel::text($catalog['vollkosten'], $catalog['calculated_sales_net'])
+                        : (($catalog['vollkosten'] ?? null) !== null ? 'Rückfall Basissatz, '.$catalog['vollkosten']['grund'].': ' : '')
+                            .sprintf('MEK × Basissatz %.3f × Klassenfaktor %.1f%%', $catalog['base_factor'], $catalog['class_factor_pct']),
                     'source' => $catalog['base_source'],
+                    'vor_rundung' => $catalog['calculated_sales_net_unrounded'],
+                    'vollkosten' => $catalog['vollkosten'],
                 ] : null,
                 // Preisklassen neu (19.12.2026): welche Klasse, welcher Faktor, Service inkludiert, und woher (am Gericht oder Team-Standard)
                 'preisklasse' => (function () use ($catalog) {

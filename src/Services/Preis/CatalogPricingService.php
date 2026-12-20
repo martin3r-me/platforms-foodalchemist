@@ -7,10 +7,14 @@ use Platform\FoodAlchemist\Models\FoodAlchemistMarkupClass;
 use Platform\FoodAlchemist\Models\FoodAlchemistOutlet;
 use Platform\FoodAlchemist\Models\FoodAlchemistRecipeDarreichung;
 
-/** Mengenunabhängige Preisfindung für eine Darreichung. Produktionszeiten sind hier verboten. */
+/**
+ * Mengenunabhängige Preisfindung für eine Darreichung. Zwei Wege je Team ({@see TeamSettingsService::vkMethode}):
+ * basissatz = MEK × Basissatz × Klassenfaktor (bisher, ohne Produktionszeiten) · vollkosten (20.12.2026) = HK2 der Darreichung
+ * bei der festen Bezugsmenge (100 Portionen) × (1 + Marge) × Klassenfaktor, Einweg separat ({@see VollkostenQuelle}).
+ */
 class CatalogPricingService
 {
-    public const VERSION = 'catalog-v2.3';
+    public const VERSION = 'catalog-v2.4';
 
     public const ROUNDING_MODES = ['kaufmaennisch', 'auf', 'ab', 'next_050', 'next_090'];
 
@@ -100,7 +104,7 @@ class CatalogPricingService
     }
 
     /** @return array<string,mixed> */
-    public function catalogPrice(Team $team, FoodAlchemistRecipeDarreichung $presentation, ?FoodAlchemistOutlet $outlet = null, ?array $preBase = null): array
+    public function catalogPrice(Team $team, FoodAlchemistRecipeDarreichung $presentation, ?FoodAlchemistOutlet $outlet = null, ?array $preBase = null, ?string $methode = null): array
     {
         $presentation->loadMissing('markupClass');
         $base = $preBase ?? $this->enterpriseBaseRate($team, $outlet);
@@ -117,6 +121,21 @@ class CatalogPricingService
         $decimals = $klasse['rounding']['decimals'];
         $mode = $klasse['rounding']['mode'];
         $calculated = $klasse['calculated'];
+        $baseSource = $base['source'];
+
+        // VK-Vorschlag auf Vollkosten (20.12.2026): nur wenn das Team umgeschaltet hat (oder die Vorschau es verlangt)
+        $methode ??= $this->settings->vkMethode($team);
+        $vollkosten = null;
+        if ($methode === 'vollkosten' && $mek !== null && $mek > 0) {
+            $vollkosten = app(VollkostenQuelle::class)->fuer($team, $presentation, $class, $classFactor, $outlet);
+            if ($vollkosten['moeglich']) {
+                $unrounded = $vollkosten['unrounded'];
+                $calculated = $this->rundePreis($unrounded, $decimals, $mode);
+                $baseSource = 'vollkosten';
+            } else {
+                $warnings[] = 'Rückfall Basissatz, '.$vollkosten['grund'].'.';
+            }
+        }
 
         $expired = $presentation->price_override_expires_at !== null
             && $presentation->price_override_expires_at->isPast();
@@ -132,8 +151,10 @@ class CatalogPricingService
         return [
             'mek' => $mek,
             'base_factor' => $base['factor'],
-            'base_source' => $base['source'],
+            'base_source' => $baseSource,
             'base_components' => $base['components'],
+            'vk_methode' => $methode,
+            'vollkosten' => $vollkosten,
             'class_id' => $class?->id,
             'class_source' => $classSource ?? 'neutral',
             'class_factor_pct' => $classFactor,
@@ -198,7 +219,7 @@ class CatalogPricingService
             'class_source' => $classSource,
             'class_factor_pct' => $classFactor,
             'unrounded' => $unrounded,
-            'calculated' => $unrounded !== null ? $this->roundPrice($unrounded, $decimals, $mode) : null,
+            'calculated' => $unrounded !== null ? $this->rundePreis($unrounded, $decimals, $mode) : null,
             'rounding' => ['decimals' => $decimals, 'mode' => $mode],
             'warnings' => $warnings,
         ];
@@ -225,7 +246,7 @@ class CatalogPricingService
         return $preis['sales_net'] !== null ? (float) $preis['sales_net'] : null;
     }
 
-    private function roundPrice(float $value, int $decimals, string $mode): float
+    public function rundePreis(float $value, int $decimals, string $mode): float
     {
         $factor = 10 ** max(0, min(4, $decimals));
 
