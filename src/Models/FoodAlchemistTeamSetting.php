@@ -52,6 +52,7 @@ class FoodAlchemistTeamSetting extends Model
         'calculation_schema' => 'array',
         'stundensatz_eur' => 'decimal:2',
         'margin_pct' => 'decimal:2',
+        'verpackung_zuschlag_pct' => 'decimal:2',
         // #379+: Ziel-Wareneinsatzquote (Food-Cost-%) — Controlling-Ziel + Break-even-Treiber
         'target_food_cost_pct' => 'decimal:2',
         // #379+: Lohnnebenkosten-Zuschlag % (AG-/Sozialabgaben auf den Produktionslohn)
