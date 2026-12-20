@@ -242,16 +242,25 @@ class GeraeteAnsatzService
         $dichte = null;
         $fuellfaktor = 1.0;
         if ($art === GeraeteKatalogService::ART_EINSCHUEBE) {
-            $k = $this->kombiDurchgaenge($team, $recipe, $mengeKg > 0 ? $mengeKg : (float) ($recipe->yield_kg ?? 1), 'garen', (int) ($v->einschuebe ?? 0));
+            // Testbefund 20.12.2026: auch im Kombidämpfer liegt die FÜLLMENGE (Rohmasse vor Garverlust) in den Behältern, nicht der Ertrag —
+            // Behälter und Einschübe aus Menge × Füllfaktor, die Kapazität zurück in Ertrags-kg (÷ Füllfaktor), wie bei Kipper und iVario.
+            // Den Füllgrad des Gerätetyps nicht zusätzlich: die Füllgrenze steckt schon im Nutzvolumen der Behälter.
+            $ff = $this->fuellfaktor($recipe);
+            $fuellfaktor = $ff['faktor'];
+            $k = $this->kombiDurchgaenge($team, $recipe, ($mengeKg > 0 ? $mengeKg : (float) ($recipe->yield_kg ?? 1)) * $fuellfaktor, 'garen', (int) ($v->einschuebe ?? 0));
             if ($k['durchgaenge'] === null || $k['ansatz_kg'] === null) {
                 $hinweise = array_merge($hinweise, $k['hinweise']);
 
                 return null;
             }
-            $ansatz = (float) $k['ansatz_kg'];
+            $ansatz = (float) $k['ansatz_kg'] / $fuellfaktor;
             $durchgaengeFest = $mengeKg > 0 ? $k['durchgaenge'] : null;
             $eigene = $k['hinweise'];
-            $info = sprintf('%d Einschübe · %d × %s', (int) $v->einschuebe, $k['behaelter_anzahl'], $k['behaelter']);
+            if ($ff['unsicher']) {
+                $eigene[] = sprintf('Füllmenge unsicher: „%s" hat Zutaten ohne Gewicht — gerechnet mit Füllfaktor 1 (Füllmenge = Ertrag).', $recipe->name);
+            }
+            $info = sprintf('%d Einschübe · %d × %s', (int) $v->einschuebe, $k['behaelter_anzahl'], $k['behaelter'])
+                .($fuellfaktor > 1.0 ? ' ÷ '.rtrim(rtrim(number_format($fuellfaktor, 2, ',', ''), '0'), ',').' Füllfaktor' : '');
         } else {
             $volumen = (float) ($v->volumen_l ?? 0);
             if ($volumen <= 0) {

@@ -94,6 +94,24 @@ it('rechnet den Kombidämpfer über GN-Behälter und Einschübe', function () {
         ->and($e['variante'])->toBe('Kombidämpfer 20-1/1')->and($e['durchgaenge'])->toBe(2);
 });
 
+it('Kombidämpfer rechnet mit der Füllmenge: Füllfaktor 1,2 macht aus 100 kg Ertrag 120 kg in den Behältern → 2 Durchgänge', function () {
+    $r = FoodAlchemistRecipe::create(['team_id' => $this->rootTeam->id, 'recipe_key' => 'kombi-ff', 'name' => 'Reis',
+        'status' => 'draft', 'is_sales_recipe' => false, 'yield_kg' => 10, 'rohmasse_kg' => 12]);
+    $this->rezeptGeraete($r, ['Kombidämpfer' => []]);
+    $this->gnBehaelter($this->rootTeam, $r, 'garen', 10, 100);   // 10 kg je Behälter, 100 mm = 2 Einschübe → 10 Behälter je Durchgang
+    $e = $this->svc->waehle($this->rootTeam, $r, 100);
+    expect($e['variante'])->toBe('Kombidämpfer 20-1/1')
+        ->and($e['fuellfaktor'])->toBe(1.2)
+        ->and($e['ansatz_kg'])->toBe(83.333)          // 100 kg Behälter-Kapazität ÷ 1,2
+        ->and($e['durchgaenge'])->toBe(2)            // 120 kg Füllmenge = 12 Behälter = 24 Einschübe > 20
+        ->and($e['fuellmenge_kg'])->toBe(60.0);      // je Durchgang 50 kg Ertrag × 1,2
+
+    // ohne Füllfaktor (Rohmasse = Ertrag) bleibt es ein Durchgang
+    $r->forceFill(['rohmasse_kg' => 10])->save();
+    $this->svc->vergiss();
+    expect($this->svc->waehle($this->rootTeam, $r->fresh(), 100)['durchgaenge'])->toBe(1);
+});
+
 it('nimmt beim Garen ohne Garbehälter den Abfüllbehälter', function () {
     $r = FoodAlchemistRecipe::create(['team_id' => $this->rootTeam->id, 'recipe_key' => 'kombi2', 'name' => 'Braten',
         'status' => 'draft', 'is_sales_recipe' => false, 'yield_kg' => 10]);
