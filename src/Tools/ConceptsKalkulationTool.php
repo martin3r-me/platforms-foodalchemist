@@ -28,6 +28,9 @@ class ConceptsKalkulationTool extends FoodAlchemistTool implements ToolContract,
         return 'Rechnet ein sichtbares Concept für eine Gästezahl durch (read-only, wie die Auftragsvorschau im Concepter-Tab Kalkulation): '
             . 'Produktionsblatt-Explosion für pax Personen, Wareneinsatz (MEK), Lohn (FEK, getrennt nach Produktion/Regenerieren/Anrichten), '
             . 'Zuschläge bis HK2 (Vollkosten), Katalogpreis je Person/gesamt, Postenlast, Zeitaufschlüsselung und Warnungen. '
+            . 'Preisklasse: die des Konzepts (concepts.PUT markup_class_id), sonst Team-Standard. Klasse ohne service_inkludiert → Service-Lohn '
+            . 'und Gemeinkosten darauf NICHT in HK2/Zielpreis, sondern in service_separat (Minuten, Personenstunden, Personen, Euro); '
+            . 'Zielpreis = HK2 × (1 + Marge) × Klassenfaktor wie im VK-Vorschlag. '
             . 'Gerechnet wird im aktiven Betrieb (outlets.SET_ACTIVE), sonst gegen die Team-Baseline. Ändert nichts.';
     }
 
@@ -38,6 +41,7 @@ class ConceptsKalkulationTool extends FoodAlchemistTool implements ToolContract,
             'properties' => [
                 'concept_id' => ['type' => 'integer', 'description' => 'Concept-Id (sichtbar, auch Master/Abo).'],
                 'pax' => ['type' => 'integer', 'description' => 'Gästezahl (ab 1).'],
+                'service_einsatz_std' => ['type' => 'number', 'description' => 'Optional: Einsatzdauer einer Servicekraft in Stunden — dann nennt „Service separat“ die Zahl der Personen (Personenstunden ÷ Einsatzdauer).'],
             ],
             'required' => ['concept_id', 'pax'],
         ];
@@ -60,7 +64,9 @@ class ConceptsKalkulationTool extends FoodAlchemistTool implements ToolContract,
         $outlet = app(ActiveOutletContext::class)->current($team, $context->user?->id !== null ? (int) $context->user->id : null);
 
         try {
-            $kalkulation = app(OrderCostingService::class)->costConcept($team, $concept, (int) $pax, $outlet);
+            $einsatz = $arguments['service_einsatz_std'] ?? null;
+            $kalkulation = app(OrderCostingService::class)->costConcept($team, $concept, (int) $pax, $outlet,
+                is_numeric($einsatz) && (float) $einsatz > 0 ? (float) $einsatz : null);
         } catch (\RuntimeException $e) {
             return ToolResult::error($e->getMessage(), 'VALIDATION_ERROR');
         }

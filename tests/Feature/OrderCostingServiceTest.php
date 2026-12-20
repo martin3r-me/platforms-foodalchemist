@@ -114,6 +114,51 @@ it('kalkuliert Vor-Ort-Arbeit mit dem Team-Satz als eigenen Serviceblock ohne K�
         ->and(collect($r['cost_breakdown'])->firstWhere('key', 'fek_service')['amount'])->toBe(60.0);
 });
 
+it('Preisklasse am Konzept: ohne service_inkludiert steht der Service als eigene Zeile, nicht in HK2 und Zielpreis; mit RES wie bisher × Klassenfaktor', function () {
+    app(TeamSettingsService::class)->update($this->rootTeam, ['labor_overhead_pct' => 20]);
+    $dar = $this->recipe->standardPresentation()->firstOrFail();
+    app(DarreichungService::class)->aktualisieren($this->rootTeam, $dar->id, ['arbeitszeiten' => [
+        ['use_case' => 'anrichten_teller', 'basis' => 'portion', 'ort' => 'vor_ort', 'wert' => 30],
+    ]]);
+    $mk = fn (string $code, float $faktor, bool $service) => \Platform\FoodAlchemist\Models\FoodAlchemistMarkupClass::create([
+        'team_id' => $this->rootTeam->id, 'code' => $code, 'label' => $code, 'class_factor_pct' => $faktor, 'service_inkludiert' => $service,
+        'raw_markup_pct' => 300, 'vat_rate' => 7, 'formula_type' => 'aufschlag', 'rounding_mode' => 'next_090', 'rounding_decimals' => 2]);
+    $std = $mk('STD', 100, false);
+    $res = $mk('RES', 110, true);
+    $svc = app(OrderCostingService::class);
+    $heute = $svc->costConcept($this->rootTeam, $this->concept->refresh(), 100);   // keine Klasse → wie bisher
+
+    // Team-Standard STD greift ohne Konzept-Klasse
+    app(TeamSettingsService::class)->update($this->rootTeam, ['default_markup_class_id' => $std->id]);
+    $s = $svc->costConcept($this->rootTeam, $this->concept->refresh(), 100, null, 4);
+    expect($s['preisklasse']['code'])->toBe('STD')->and($s['preisklasse']['quelle'])->toBe('team_standard')
+        ->and($s['service_im_preis'])->toBeFalse()
+        ->and($s['fek'])->toBe(0.0)
+        ->and($s['service_separat']['eur'])->toBe(60.0)
+        ->and($s['service_separat']['minuten'])->toBe(50.0)
+        ->and($s['service_separat']['personenstunden'])->toBe(0.83)
+        ->and($s['service_separat']['personen'])->toBe(1)
+        ->and(round($heute['hk2'] - $s['hk2'], 2))->toBe($s['service_separat']['vollkosten_eur'])
+        ->and($s['target_price'])->toBe(round($s['hk2'] * 1.15, 2))
+        ->and(collect($s['cost_breakdown'])->firstWhere('key', 'fek_service'))->toBeNull()
+        ->and(collect($s['cost_breakdown'])->firstWhere('key', 'service_separat')['stage'])->toBe('separat');
+
+    // Konzept-Klasse RES: Service im Preis wie heute, Zielpreis × 110 %
+    app(ConceptService::class)->update($this->rootTeam, $this->concept->id, ['markup_class_id' => $res->id]);
+    $r = $svc->costConcept($this->rootTeam, $this->concept->refresh(), 100);
+    expect($r['preisklasse']['quelle'])->toBe('konzept')->and($r['service_im_preis'])->toBeTrue()
+        ->and($r['service_separat'])->toBeNull()
+        ->and($r['hk2'])->toBe($heute['hk2'])->and($r['fek'])->toBe($heute['fek'])
+        ->and($r['target_price'])->toBe(round($heute['hk2'] * 1.15 * 1.10, 2));
+});
+
+it('Konzept-Preisklasse: nur aktive Speisen-Klassen, leer = Team-Standard', function () {
+    expect(fn () => app(ConceptService::class)->update($this->rootTeam, $this->concept->id, ['markup_class_id' => 999999]))
+        ->toThrow(\RuntimeException::class, 'keine aktive Speisen-Preisklasse');
+    app(ConceptService::class)->update($this->rootTeam, $this->concept->id, ['markup_class_id' => '']);
+    expect($this->concept->refresh()->markup_class_id)->toBeNull();
+});
+
 it('schätzt fehlende Ausgabeplatten über den Team-Standard und sagt es (vorher: unvollständig)', function () {
     $dar = $this->recipe->standardPresentation()->firstOrFail();
     app(DarreichungService::class)->aktualisieren($this->rootTeam, $dar->id, ['arbeitszeiten' => [

@@ -82,7 +82,7 @@ class OrderCostingService
     }
 
     /** @return array<string,mixed> */
-    public function costConcept(Team $team, FoodAlchemistConcept $concept, int $pax, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null): array
+    public function costConcept(Team $team, FoodAlchemistConcept $concept, int $pax, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null, ?float $serviceEinsatzStd = null): array
     {
         $pax = max(0, $pax);
         $sheet = $this->planning->produktionsblatt($team, ['concept_id' => $concept->id, 'persons' => max(1, $pax), 'ohne_optionale' => true]);
@@ -126,9 +126,35 @@ class OrderCostingService
         $fek *= $lnk;
         $fekTeile = array_map(fn ($v) => $v * $lnk, $fekTeile);
         $schema = array_values(array_filter($this->fixkosten->aufgeloestesSchema($team, $outlet), fn ($b) => $b['active']));
+
+        // Preisklasse (20.12.2026): Konzept-Klasse, sonst Team-Standard. Ohne service_inkludiert steht der Service-Lohn NICHT in den
+        // Speisen-Vollkosten und nicht im Zielpreis, sondern als eigene Zeile „Service separat“ (Grundlage der Service-Position im Angebot).
+        $klasse = $this->preisklasse($team, $concept);
+        $serviceImPreis = $klasse === null || (bool) $klasse['service_inkludiert'];
+        $serviceLohn = (float) ($fekTeile['service'] ?? 0);
+        $serviceSeparat = null;
+        if (! $serviceImPreis) {
+            $fek -= $serviceLohn;
+            $gkFek = array_sum(array_map(fn ($b) => $b['type'] === 'pct_fek' ? (float) $b['value'] / 100 : 0.0, $schema));
+            $gkHk = array_sum(array_map(fn ($b) => $b['type'] === 'pct_hk' ? (float) $b['value'] / 100 : 0.0, $schema));
+            $mitFgk = $serviceLohn * (1 + $gkFek);
+            $voll = $mitFgk * (1 + $gkHk);
+            $stunden = $serviceMinutes / 60;
+            $serviceSeparat = [
+                'minuten' => round($serviceMinutes, 1),
+                'personenstunden' => round($stunden, 2),
+                'personen' => $serviceEinsatzStd !== null && $serviceEinsatzStd > 0 ? (int) ceil($stunden / $serviceEinsatzStd - 1e-9) : null,
+                'einsatz_std' => $serviceEinsatzStd,
+                'eur' => round($serviceLohn, 2),
+                'gemeinkosten_eur' => round($voll - $serviceLohn, 2),
+                'vollkosten_eur' => round($voll, 2),
+                'hinweis' => sprintf('Service nicht im Speisenpreis (Preisklasse %s): als eigene Service-Position anbieten.', $klasse['label'])
+                    .($serviceEinsatzStd === null && $serviceMinutes > 0 ? ' Personen = Personenstunden ÷ Einsatzdauer (service_einsatz_std angeben).' : ''),
+            ];
+        }
         $costBreakdown = [
             ['key' => 'mek', 'label' => 'Wareneinsatz (MEK)', 'amount' => $mek, 'stage' => 'cost'],
-            ['key' => 'fek', 'label' => 'Lohn Küche und Service (FEK)', 'amount' => $fek, 'stage' => 'cost'],
+            ['key' => 'fek', 'label' => $serviceImPreis ? 'Lohn Küche und Service (FEK)' : 'Lohn Küche (FEK)', 'amount' => $fek, 'stage' => 'cost'],
         ];
         // „davon"-Zeilen (stage detail, NICHT aufsummieren): Lohn je Block, Summe = FEK
         foreach (['produktion' => 'davon Produktion (Basisrezepte)', 'abfuellen' => 'davon Abfüllen (Küche, Gericht)',
@@ -137,7 +163,7 @@ class OrderCostingService
                 $costBreakdown[] = ['key' => 'fek_'.$k, 'label' => $label, 'amount' => $fekTeile[$k], 'stage' => 'detail', 'parent' => 'fek'];
             }
         }
-        if (($fekTeile['service'] ?? 0) > 0) {
+        if ($serviceImPreis && ($fekTeile['service'] ?? 0) > 0) {
             $costBreakdown[] = ['key' => 'fek_service', 'label' => 'davon Service vor Ort', 'amount' => $fekTeile['service'], 'stage' => 'detail', 'parent' => 'fek'];
         }
         if ($direct > 0.0) {
@@ -180,7 +206,13 @@ class OrderCostingService
         }
         $hk2 = $hk + $hkSurcharges;
         $costBreakdown[] = ['key' => 'hk2', 'label' => 'HK2 (Vollkosten)', 'amount' => $hk2, 'stage' => 'total'];
-        $target = $hk2 * (1 + $this->settings->margePct($team, $outlet) / 100);
+        if ($serviceSeparat !== null && $serviceLohn > 0) {
+            // stage „separat“: NICHT in HK2 — eigene Position im Angebot
+            $costBreakdown[] = ['key' => 'service_separat', 'label' => 'Service separat (eigene Position)', 'amount' => $serviceLohn, 'stage' => 'separat'];
+        }
+        // Wie im VK-Vorschlag: Vollkosten × (1 + Marge) × Klassenfaktor
+        $klassenFaktor = $klasse !== null ? (float) $klasse['class_factor_pct'] : 100.0;
+        $target = $hk2 * (1 + $this->settings->margePct($team, $outlet) / 100) * $klassenFaktor / 100;
         // Konzept ohne Gesamtpreis (18.12.2026): es gibt keinen Verkaufspreis je Person — die Summe aller Positionen bleibt
         // als Rechengröße stehen, wird aber ausdrücklich als solche gewarnt; kalkuliert wird je Paket.
         $einzelpreise = (bool) ($catalogCockpit['einzelpreise'] ?? false);
@@ -236,6 +268,9 @@ class OrderCostingService
             'kitchen_person_minutes' => round($activeMinutes, 2),
             'service_person_minutes' => round($serviceMinutes, 2),
             'service_labor_cost' => round($fekTeile['service'] ?? 0, 4),
+            'preisklasse' => $klasse === null ? null : $klasse + ['quelle' => $concept->markup_class_id !== null ? 'konzept' : 'team_standard'],
+            'service_im_preis' => $serviceImPreis,
+            'service_separat' => $serviceSeparat,
             'cost_breakdown' => array_map(function (array $row) {
                 $row['amount'] = round((float) $row['amount'], 4);
 
@@ -250,6 +285,26 @@ class OrderCostingService
             'warnings' => array_values(array_unique($warnings)),
             'complete' => $mekComplete && ! $catalogMekMismatch && $timeComplete && $pax > 0,
         ];
+    }
+
+    /**
+     * Preisklasse des Konzepts (markup_class_id), sonst Team-Standard; NULL, wenn keine aktive Klasse (dann wie bisher: Service im Preis, Faktor 100).
+     *
+     * @return array{id:int, code:?string, label:string, class_factor_pct:float, service_inkludiert:bool}|null
+     */
+    private function preisklasse(Team $team, FoodAlchemistConcept $concept): ?array
+    {
+        $ids = array_values(array_filter([$concept->markup_class_id !== null ? (int) $concept->markup_class_id : null,
+            $this->settings->defaultMarkupClassId($team)]));
+        foreach ($ids as $id) {
+            $k = \Platform\FoodAlchemist\Models\FoodAlchemistMarkupClass::visibleToTeam($team)->whereKey($id)->where('is_inactive', false)->first();
+            if ($k !== null) {
+                return ['id' => (int) $k->id, 'code' => $k->code, 'label' => (string) ($k->label ?? $k->code),
+                    'class_factor_pct' => (float) ($k->class_factor_pct ?? 100), 'service_inkludiert' => (bool) $k->service_inkludiert];
+            }
+        }
+
+        return null;
     }
 
     /**

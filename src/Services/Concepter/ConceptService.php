@@ -164,12 +164,13 @@ class ConceptService
         'price_mode', 'price_per_person_manual', 'price_display',
         'price_override_reason', 'price_override_expires_at',
         'serving_form_id', 'event_type_id', // Facetten (Umbau-Spec Phase 4)
+        'markup_class_id',   // Preisklasse (20.12.2026): Service im Preis ja/nein + Klassenfaktor in der Konzept-Kalkulation
     ];
 
     /** Felder, die leer („" / 0) als NULL gespeichert werden (FK/optional). */
     private const FELDER_NULLBAR = [
         'category_id', 'writing_style_id', 'target_price_per_person', 'price_per_person_manual',
-        'serving_form_id', 'event_type_id',
+        'serving_form_id', 'event_type_id', 'markup_class_id',
     ];
 
     /**
@@ -202,6 +203,14 @@ class ConceptService
             if (array_key_exists($feld, $update)) {
                 $update[$feld] = \Platform\FoodAlchemist\Support\TeamScope::referenz($modelClass, $update[$feld], $team, $feld);
             }
+        }
+        if (array_key_exists('markup_class_id', $update) && $update['markup_class_id'] !== null) {
+            $kid = (int) $update['markup_class_id'];
+            if (! \Platform\FoodAlchemist\Models\FoodAlchemistMarkupClass::visibleToTeam($team)->bereich('speisen')
+                ->whereKey($kid)->where('is_inactive', false)->exists()) {
+                throw new \RuntimeException("markup_class_id {$kid}: keine aktive Speisen-Preisklasse dieses Teams.");
+            }
+            $update['markup_class_id'] = $kid;
         }
         if (array_key_exists('class', $update)) {
             $update['class'] = $this->norm($update['class']);
