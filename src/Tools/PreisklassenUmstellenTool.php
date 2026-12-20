@@ -7,7 +7,6 @@ use Platform\Core\Contracts\ToolContract;
 use Platform\Core\Contracts\ToolMetadataContract;
 use Platform\Core\Contracts\ToolResult;
 use Platform\FoodAlchemist\Services\Einstellungen\PreisklassenUmstellungService;
-use Platform\FoodAlchemist\Services\PricingCascadeService;
 
 /** Preisklassen neu (19.12.2026): neue Klassen anlegen, alte umhängen und löschen. Ohne anwenden nur Probelauf (Zählung). */
 class PreisklassenUmstellenTool extends FoodAlchemistTool implements ToolContract, ToolMetadataContract
@@ -61,7 +60,7 @@ class PreisklassenUmstellenTool extends FoodAlchemistTool implements ToolContrac
         }
         if ($anwenden) {
             $teamId = $team->id;
-            dispatch(fn () => app(PricingCascadeService::class)->recomputeTeam(\Platform\Core\Models\Team::findOrFail($teamId)))->afterResponse();
+            \Platform\FoodAlchemist\Jobs\PreiseTeamNeuJob::versenden((int) $teamId);
             $bericht['preise_werden_neu_gerechnet'] = true;
         }
 
