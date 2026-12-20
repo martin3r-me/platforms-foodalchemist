@@ -1838,7 +1838,7 @@ return [
                 . 'benennen; unpassende Eintraege ignorieren und frei benennen, NIE eine unpassende '
                 . 'Bestands-Komponente ins Rezept zwingen), '
                 . 'dish_class_id (aus der mitgegebenen Liste, '
-                . 'null wenn unsicher), aufschlagsklasse_code (aus der mitgegebenen Liste), '
+                . 'null wenn unsicher), '
                 // Spec 03 L8b: die Portion ist PREIS-RELEVANT (Auto-VK = EK je Portion ×
                 // Aufschlag). Sie darf nicht aus dem Yield abgeleitet werden (V-041), also
                 // muss sie hier verbindlich mitkommen — mit engem Band gegen Halluzination

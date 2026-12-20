@@ -47,7 +47,7 @@ it('vkModus: VK angelegt, Basisrezept-Komponente resolved, Klasse/AK aus Vorschl
     expect($r->is_sales_recipe)->toBeTrue()
         ->and($r->dish_class_id)->toBe($this->class->id)
         ->and($r->dish_class_source)->toBe('ki')
-        ->and($r->fresh()->vk_klasse?->id)->toBe($this->alc->id)       // Spec 85 D-1: an der Standard-Darreichung
+        ->and($r->fresh()->vk_klasse?->id)->toBeNull()                // 19.12.2026: KI-Code ignoriert, Team-Standard gilt
         ->and($res['statistik']['bestand_sub'])->toBe(1)              // Basisrezept ZUERST gefunden
         ->and($r->ingredients()->first()->referenced_recipe_id)->toBe($this->basis->id)
         ->and((float) $r->ek_total_eur)->toBeGreaterThan(0);          // Recompute lief

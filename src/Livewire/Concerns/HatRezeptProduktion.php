@@ -24,7 +24,7 @@ trait HatRezeptProduktion
 
     /** Felder, die nur mitgehen, wenn sie im Formular geändert wurden. */
     private const PRODUKTION_FELDER = ['work_time_min', 'setup_time_min', 'variable_work_time_min', 'variable_work_time_basis',
-        'standzeit_min', 'batch_max_kg', 'batch_max_pieces', 'equipment_ids', 'geraete_pivot', 'standard_geraet'];
+        'standzeit_min', 'batch_max_kg', 'batch_max_pieces', 'ansatz_min_kg', 'equipment_ids', 'geraete_pivot', 'standard_geraet'];
 
     protected function produktionLaden(FoodAlchemistRecipe $r): void
     {

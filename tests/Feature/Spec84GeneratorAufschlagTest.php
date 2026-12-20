@@ -51,32 +51,20 @@ beforeEach(function () {
     $this->gen = fn (Team $team) => app(RecipeGeneratorService::class)->generiere($team, 'Test', [], null, true, null, $this->vorbereitet)['recipe'];
 });
 
-it('Prompt: nur sichtbare Aufschlagsklassen, fremde Labels nie — bei gleichem Code steht das eigene Label', function () {
+it('19.12.2026: der Generator fragt keine Aufschlagsklasse mehr ab — weder eigene noch fremde Labels im Prompt', function () {
     ($this->gen)($this->rootTeam);
 
-    expect($this->prompt)->toBe(['ALC' => 'A la Carte eigen'])
-        ->and(json_encode($this->prompt))->not->toContain('BHG');
+    expect($this->prompt)->toBeNull();
 });
 
-it('Code-Auflösung: gleicher Code → eigene Klasse, nie die fremde (auch wenn die fremde die kleinere id hat)', function () {
-    $r = ($this->gen)($this->rootTeam);
-
-    expect((int) $r->fresh()->vk_klasse?->id)->toBe((int) $this->eigenAlc->id);   // Spec 85 D-1: an der Standard-Darreichung
-});
-
-it('Code-Auflösung: Code nur beim fremden Team → keine Klasse am Gericht statt der fremden', function () {
-    $this->code = 'BKT';
-    $r = ($this->gen)($this->rootTeam);
-
-    $klasseId = $r->fresh()->vk_klasse?->id;
-    expect($klasseId)->not->toBe($this->fremdNur->id)->and($klasseId)->toBeNull();
-});
-
-it('Kette bleibt: Unter-Team ohne eigene Klasse erbt die des Oberteams (nicht die fremde)', function () {
-    $r = ($this->gen)($this->childA);
-
-    expect((int) $r->fresh()->vk_klasse?->id)->toBe((int) $this->eigenAlc->id)
-        ->and($this->prompt)->toBe(['ALC' => 'A la Carte eigen']);
+it('19.12.2026: ein KI-Code wird ignoriert — keine Klasse am Gericht, es gilt der Team-Standard (nie die fremde)', function () {
+    foreach (['ALC', 'BKT'] as $code) {
+        $this->code = $code;
+        $klasseId = ($this->gen)($this->rootTeam)->fresh()->vk_klasse?->id;
+        expect($klasseId)->toBeNull();
+    }
+    $this->code = 'ALC';
+    expect(($this->gen)($this->childA)->fresh()->vk_klasse?->id)->toBeNull();
 });
 
 // ── Default über die Speisen-Klasse (Master-Vokabular → Master-Aufschlagsklasse) ─────────────────────────────
