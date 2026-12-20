@@ -33,7 +33,7 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
         'target_food_cost_pct', 'stundensatz_eur', 'margin_pct', 'hk2_surcharge_pct', 'labor_overhead_pct',
         'price_alarm_threshold_pct', 'season_margin_band_min_pct', 'season_margin_band_max_pct',
         'max_vk_delta_pct', 'min_margin_pct', 'default_batch_max_pieces',
-        'trend_dataforseo_budget_usd', 'verpackung_zuschlag_pct',
+        'trend_dataforseo_budget_usd', 'verpackung_zuschlag_pct', 'ziel_db_pct',
     ];
 
     /** Ganzzahlige Skalare (≥ 0). */
@@ -94,7 +94,8 @@ class TeamSettingsPutTool extends FoodAlchemistTool implements ToolContract, Too
                         'season_margin_band_min_pct' => ['type' => 'number', 'description' => 'Margen-Zielband Untergrenze %.'],
                         'season_margin_band_max_pct' => ['type' => 'number', 'description' => 'Margen-Zielband Obergrenze %.'],
                         'max_vk_delta_pct' => ['type' => 'number', 'description' => 'Max. VK-Delta % ggü. freigegebenem Snapshot.'],
-                        'min_margin_pct' => ['type' => 'number', 'description' => 'Mindestmarge %.'],
+                        'min_margin_pct' => ['type' => 'number', 'description' => 'Mindestmarge % — zugleich Rot-Grenze des DB auf Vollkosten am Gericht (leer = 0 %, rot erst bei Verlust).'],
+                        'ziel_db_pct' => ['type' => 'number', 'description' => 'Ziel-DB % auf Vollkosten am Gericht: grün ab hier, gelb bis zur Mindestmarge (leer = Marge).'],
                         'default_batch_max_pieces' => ['type' => 'number', 'description' => 'Standard-Topf-Deckel je Koch-Vorgang (Stück).'],
                         'default_markup_class_id' => ['type' => 'integer', 'description' => 'ID der Standard-Aufschlagsklasse (team-scoped geprüft).'],
                 'gerichte_station_id' => ['description' => 'Ganzzahl oder null (null hebt auf) — Posten für Gerichte (Pass): Auftragszeilen von Gerichten ohne Rezept-Posten bekommen ihn. ID aus production_stations.GET, für das Team sichtbar und aktiv. 0, null oder leer löscht die Vorgabe. Ohne type im Schema, damit null den Core-Executor passiert (Spec 83 L2).'],

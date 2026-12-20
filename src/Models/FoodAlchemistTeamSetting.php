@@ -64,6 +64,7 @@ class FoodAlchemistTeamSetting extends Model
         'season_margin_band_max_pct' => 'decimal:2',
         'max_vk_delta_pct' => 'decimal:2',
         'min_margin_pct' => 'decimal:2',
+        'ziel_db_pct' => 'decimal:2',
         // M-K6: Bezugsbasen für die Fixkosten-Ableitung (mek/fek/hk, monatlich)
         'calculation_reference_bases' => 'array',
         // Phase 5: pro-Typ-Farben (GP / Basisrezept / Gericht), teamweit

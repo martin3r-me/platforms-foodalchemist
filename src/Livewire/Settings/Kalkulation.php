@@ -84,7 +84,7 @@ class Kalkulation extends Component
 
             return;
         }
-        app(\Platform\FoodAlchemist\Services\PricingCascadeService::class)->recomputeTeam($team);
+        \Platform\FoodAlchemist\Jobs\PreiseTeamNeuJob::versenden((int) $team->id);
         $this->meldung = 'Gespeichert — Preise neu gerechnet.';
         $this->bearbeitenBeenden();   // Spec 65: Speichern gibt den Bereich frei, Ansicht bleibt im Lesemodus
     }

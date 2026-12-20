@@ -735,6 +735,22 @@ class TeamSettingsService
         return ($this->rohWert($team, 'vk_methode') ?? 'basissatz') === 'vollkosten' ? 'vollkosten' : 'basissatz';
     }
 
+    /** Ziel-DB % auf Vollkosten (Ampel grün ab hier). Leer = Marge des Teams. */
+    public function zielDbPct(Team $team): float
+    {
+        $v = $this->rohWert($team, 'ziel_db_pct');
+
+        return $v !== null ? (float) $v : $this->margePct($team);
+    }
+
+    /** Rot-Grenze des DB % (Mindestmarge). Leer = 0 %, also rot erst bei Verlust. */
+    public function dbRotUnterPct(Team $team): float
+    {
+        $v = $this->rohWert($team, 'min_margin_pct');
+
+        return $v !== null ? (float) $v : 0.0;
+    }
+
     public const PORTIONEN_JE_PLATTE_DEFAULT = 20;
 
     /** Portionen je Ausgabeplatte/Behälter, wenn am Gericht keine Ausgabe-Behälter hinterlegt sind (Standard 20). */

@@ -937,6 +937,15 @@ class SalesRecipeService
         $zielPct = $team !== null ? app(\Platform\FoodAlchemist\Services\TeamSettingsService::class)->zielWareneinsatzPct($team) : null;
         $wePct = $marge['wareneinsatz_pct'] ?? null;
 
+        // DB auf Vollkosten (20.12.2026): Kennzahl am Gericht, Ampel gegen Ziel-DB und Mindestmarge aus den Einstellungen.
+        $db = null;
+        if ($team !== null && $standard !== null) {
+            $voll = $catalog['vollkosten'] ?? $this->catalogPricing->catalogPrice($team, $standard, $outlet, null, 'vollkosten')['vollkosten'];
+            $ts = app(\Platform\FoodAlchemist\Services\TeamSettingsService::class);
+            $db = \Platform\FoodAlchemist\Services\Preis\DbVollkosten::rechne($vk['sales_net'] !== null ? (float) $vk['sales_net'] : null, $voll,
+                $ts->zielDbPct($team), $ts->dbRotUnterPct($team));
+        }
+
         return [
             'verkauft_als' => $verkauftAls,
             'vk' => $vk,
@@ -949,6 +958,7 @@ class SalesRecipeService
                 $mwst,
             ),
             'formel_fehlt' => $formelFehlt,
+            'db' => $db,
             'ziel_pct' => $zielPct,
             'ampel' => $this->marge->weAmpel($wePct !== null ? (float) $wePct : null, (float) ($zielPct ?? 0)),
         ];
