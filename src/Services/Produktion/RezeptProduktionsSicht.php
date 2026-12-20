@@ -27,13 +27,13 @@ class RezeptProduktionsSicht
 
     /**
      * @return array{aktiv:bool, kueche:list<array{variante:string, ansatz_kg:float, info:string}>, summen:?array, zeiten_quelle:?string,
-     *   abweichung:list<string>, vorschau:list<array<string,mixed>>, standard_lohn:?array, satz:float, hinweise:list<string>}
+     *   abweichung:list<string>, vorschau:list<array<string,mixed>>, standard_lohn:?array, satz:float, hinweise:list<string>, mindestmenge:?array}
      */
     public function fuer(Team $team, FoodAlchemistRecipe $r, ?float $eigeneKg = null): array
     {
         if ($r->is_sales_recipe || $r->istStueckErtrag()) {
             return ['aktiv' => false, 'kueche' => [], 'summen' => null, 'zeiten_quelle' => null, 'abweichung' => [], 'vorschau' => [],
-                'standard_lohn' => null, 'satz' => 0.0, 'hinweise' => []];
+                'standard_lohn' => null, 'satz' => 0.0, 'hinweise' => [], 'mindestmenge' => null];
         }
         $lr = app(LohnRollenService::class);
         $grund = $lr->grundsatz($team, $r);   // wie Vorschau und Kalkulation: Posten-Besetzung, sonst Team-Satz
@@ -69,8 +69,12 @@ class RezeptProduktionsSicht
             ];
         }
 
+        $mm = app(MindestmengeService::class);
+        $mm->vergiss();   // nach Speichern im selben Request frisch lesen
+
         return [
             'aktiv' => true,
+            'mindestmenge' => $mm->fuer($team, $r),
             'kueche' => $wahl['quelle'] === 'geraet'
                 ? collect($wahl['kandidaten'])->sortBy('ansatz_kg')->map(fn ($k) => ['variante' => $k['variante'], 'ansatz_kg' => round($k['ansatz_kg'], 1), 'info' => $k['info']])->values()->all()
                 : [],

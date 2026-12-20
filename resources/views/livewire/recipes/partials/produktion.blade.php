@@ -127,8 +127,29 @@
             <x-fa::field label="Höchstmenge je Durchgang (Stück)" for="rezept-topf-stueck" hint="Für Stückrezepte, leer = 200">
                 <x-fa::input id="rezept-topf-stueck" inputmode="decimal" wire:model="form.batch_max_pieces" numeric placeholder="200" data-recipe-topf-stueck />
             </x-fa::field>
+            @php
+                $mm = $p['mindestmenge'] ?? null;
+                $mmPlatzhalter = $mm !== null && $mm['kg'] !== null && ($mm['quelle'] ?? null) !== 'manuell'
+                    ? $zahl($mm['kg'], 3) . ' (' . (['gebinde' => 'Gebinde', 'technik' => 'Technik', 'ki' => 'KI'][$mm['quelle']] ?? $mm['quelle']) . ')'
+                    : 'fehlt';
+            @endphp
+            <x-fa::field label="Mindestmenge (kg Ertrag)" for="rezept-mindestmenge" hint="Kleinste sinnvolle Produktion. 0 = beliebig teilbar. Leer = Automatik (Zukauf: Gebinde).">
+                <x-fa::input id="rezept-mindestmenge" inputmode="decimal" wire:model="form.ansatz_min_kg" numeric :placeholder="$mmPlatzhalter" data-recipe-mindestmenge />
+            </x-fa::field>
         </div>
         <p class="{{ $hinweis }}">Die Zeiten pflegst du am besten an den Schritten (Art, min fest, min/kg). Ein Wert hier gilt als Vorgabe von Hand.</p>
+        @if(($p['mindestmenge'] ?? null) !== null)
+            @php $mm = $p['mindestmenge']; @endphp
+            <p class="{{ $hinweis }}" data-recipe-mindestmenge-info>
+                Produziert wird nach Bedarf, mindestens die Mindestmenge.
+                @if($mm['volle_gebinde'] ?? false)
+                    Zukauf: immer volle Gebinde zu {{ $zahl($mm['kg'], 3) }} kg{{ !empty($mm['gebinde']['artikel']) ? ' (' . $mm['gebinde']['artikel'] . ')' : '' }}.
+                @elseif($mm['kg'] !== null)
+                    Wirksam: {{ $zahl($mm['kg'], 3) }} kg, Quelle {{ $mm['quelle'] }}.
+                @endif
+                @if(!empty($mm['hinweis'])) {{ $mm['hinweis'] }} @endif
+            </p>
+        @endif
     </div>
 
     {{-- ── 3. Vorschau und Lohn ────────────────────────────────── --}}

@@ -166,11 +166,8 @@ class RecipeGeneratorService
                 // Weg-B-Befund 1 (2026-10-12): dieselbe Liste wie recipe_klasse.POST — der frühere
                 // INNER JOIN verwarf die vier flachen Diät-Klassen ohne Hauptgruppe (Modell A).
                 $kontext['speisen_klassen'] = \Platform\FoodAlchemist\Services\GpStamm\SpeisenKlassenService::taxonomie($team);
-                // Spec 84 (18.10.): nur die für das Team sichtbaren Aufschlagsklassen — vorher gingen die Klassen ALLER Teams
-                // (auch die BHG-Margen des Masters) in den Prompt. Bei gleichem Code gewinnt die eigene Klasse (letzte Zuweisung zählt).
-                $kontext['aufschlagsklassen'] = \Platform\FoodAlchemist\Models\FoodAlchemistMarkupClass::visibleToTeam($team)->bereich('speisen')
-                    ->where('is_inactive', false)->orderByRaw('team_id = ? asc', [$team->id])->orderBy('code')
-                    ->get(['code', 'label'])->pluck('label', 'code')->sortKeys()->all();
+                // 19.12.2026: die Preisklasse fragt der Generator nicht mehr ab — ohne Klasse am Gericht gilt der Team-Standard
+                // (Kaskade Darreichung → Team). Eine bewusste Abweichung (Premium, Kostendeckend) setzt der Mensch.
             }
             // Sub-Rezept-Erkennung an die Rezept-Taxonomie binden (statt hartcodierter Prompt-Wortliste):
             // die real konfigurierten Basisrezept-Hauptgruppen mitgeben, damit die KI »sub_rezept:true«
@@ -285,11 +282,6 @@ class RecipeGeneratorService
                     $hg = \Platform\FoodAlchemist\Models\FoodAlchemistDishMainGroup::visibleToTeam($team)
                         ->where('code', trim($m[1]))->where('is_inactive', false)->first();
                 }
-                $ak = isset($kiRezept['aufschlagsklasse_code'])
-                    // Spec 84 (18.10.): Code nur unter den sichtbaren Klassen auflösen, eigene vor geerbter — nie die Klasse eines fremden Teams
-                    ? \Platform\FoodAlchemist\Models\FoodAlchemistMarkupClass::visibleToTeam($team)->bereich('speisen')->where('code', $kiRezept['aufschlagsklasse_code'])
-                        ->where('is_inactive', false)->orderByRaw('team_id = ? desc', [$team->id])->orderBy('id')->first()
-                    : null;
                 $recipe->update(array_filter([
                     'dish_class_id' => $klasse?->id,
                     'dish_class_source' => $klasse !== null ? 'ki' : null,
@@ -298,10 +290,9 @@ class RecipeGeneratorService
                 // L8b: die Portion AUS DEM VORSCHLAG (`portionG()` nur plausibel). Plan 98 B: nicht mehr als Grammatur am Kopf (der
                 // spiegelt die Standard-Darreichung), sondern Ziel, auf das aufEinePortion die Zutaten bringt.
                 $kiPortionG = $this->portionG($kiRezept['portion_g'] ?? null);
-                // Spec 85 D-1: Klasse an der Standard-Darreichung (entsteht hier wie bei createLeer; Vorbelegung Klasse → HG → Team)
-                $standard = $recipe->is_sales_recipe ? app(DarreichungService::class)->ensureStandard($team, (int) $recipe->id, 'generator') : null;
-                if ($ak !== null && $standard !== null && (int) $standard->markup_class_id !== (int) $ak->id) {
-                    app(DarreichungService::class)->aktualisieren($team, (int) $standard->id, ['markup_class_id' => $ak->id]);
+                // Spec 85 D-1: die Standard-Darreichung entsteht hier wie bei createLeer (Klasse aus der Vorbelegung, sonst Team-Standard)
+                if ($recipe->is_sales_recipe) {
+                    app(DarreichungService::class)->ensureStandard($team, (int) $recipe->id, 'generator');
                 }
             }
 

@@ -86,7 +86,7 @@ class RecipeModal extends Component
         // Stufe 3 — Auto-Produktionsplaner
         'default_station_id' => null, 'max_vorlauf_tage' => null, 'setup_time_min' => null,
         'variable_work_time_min' => null, 'variable_work_time_basis' => 'kg',
-        'batch_max_kg' => null, 'batch_max_pieces' => null, 'standzeit_min' => null,
+        'batch_max_kg' => null, 'batch_max_pieces' => null, 'ansatz_min_kg' => null, 'standzeit_min' => null,
         // Spec 70 — Lagerart + Haltbarkeit (Etikett, Einlagerung)
         'storage_type' => '', 'shelf_life_chilled_days' => null, 'shelf_life_frozen_days' => null, 'shelf_life_dry_days' => null, 'storage_types' => [],
     ];
@@ -201,6 +201,8 @@ class RecipeModal extends Component
                     'standzeit_min' => $r->standzeit_min,
                     'batch_max_kg' => $r->batch_max_kg,
                     'batch_max_pieces' => $r->batch_max_pieces,
+                    // nur ein von Hand gesetzter Wert steht im Feld; Gebinde/KI zeigt der Hinweis darunter
+                    'ansatz_min_kg' => $r->ansatz_min_quelle === 'manuell' ? $r->ansatz_min_kg : null,
                     'temperature' => $r->temperature ?? '',
                     'function' => $r->function ?? '',
                     'status' => $r->status->value,
@@ -299,6 +301,7 @@ class RecipeModal extends Component
                 'standzeit_min' => $ganz($this->form['standzeit_min'] ?? null),
                 'batch_max_kg' => ($b = trim(str_replace(',', '.', (string) ($this->form['batch_max_kg'] ?? '')))) !== '' ? (float) $b : null,
                 'batch_max_pieces' => ($bp = trim(str_replace(',', '.', (string) ($this->form['batch_max_pieces'] ?? '')))) !== '' ? (float) $bp : null,
+                'ansatz_min_kg' => ($am = trim(str_replace(',', '.', (string) ($this->form['ansatz_min_kg'] ?? '')))) !== '' && is_numeric($am) ? max(0.0, (float) $am) : null,
             ];
             // Der Typ (Basis/Gericht) ist kein Editor-Feld: RecipeService::update ignoriert ihn,
             // und eine Anlage aus diesem Editor ist immer ein Basisrezept.

@@ -319,6 +319,9 @@ class RecipeService
             'storage_types' => array_key_exists('storage_types', $in) ? self::lagerarten($in['storage_types']) : $recipe->storage_types,
             'batch_max_kg' => array_key_exists('batch_max_kg', $in) ? $in['batch_max_kg'] : $recipe->batch_max_kg,
             'batch_max_pieces' => array_key_exists('batch_max_pieces', $in) ? $in['batch_max_pieces'] : $recipe->batch_max_pieces,
+            // Mindestmenge (19.12.2026): im Editor gesetzt = Quelle manuell; geleert = Automatik (Gebinde bzw. KI) wieder frei
+            'ansatz_min_kg' => array_key_exists('ansatz_min_kg', $in) ? $in['ansatz_min_kg'] : $recipe->ansatz_min_kg,
+            'ansatz_min_quelle' => array_key_exists('ansatz_min_kg', $in) ? ($in['ansatz_min_kg'] !== null ? 'manuell' : null) : $recipe->ansatz_min_quelle,
             'default_station_id' => array_key_exists('default_station_id', $in)
                 ? TeamScope::referenz(\Platform\FoodAlchemist\Models\FoodAlchemistProductionStation::class, $in['default_station_id'], $team, 'Posten')
                 : $recipe->default_station_id,
