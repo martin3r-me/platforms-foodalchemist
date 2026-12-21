@@ -131,3 +131,30 @@ it('zutaten und Teil-Update zugleich wird abgelehnt', function () {
         'zutaten' => [['name' => 'Salz', 'quantity' => 1, 'unit' => 'g']]]);
     expect($res->success)->toBeFalse()->and($res->errorCode)->toBe('VALIDATION_ERROR');
 });
+
+it('hinzufuegen ohne gefundene Zuordnung wird mit ZUORDNUNG_FEHLT abgelehnt — mit offen_halten gespeichert', function () {
+    $vorher = ($this->schnappschuss)();
+    $res = ($this->put)(['recipe_id' => $this->r->id, 'hinzufuegen' => [['name' => 'Xyzzy-Phantasiezutat', 'quantity' => 50, 'unit' => 'g']]]);
+    expect($res->success)->toBeFalse()
+        ->and($res->errorCode)->toBe('ZUORDNUNG_FEHLT')
+        ->and($res->error)->toContain('Xyzzy-Phantasiezutat')
+        ->and(($this->schnappschuss)())->toBe($vorher);
+
+    $res = ($this->put)(['recipe_id' => $this->r->id, 'dry_run' => true, 'hinzufuegen' => [['name' => 'Xyzzy-Phantasiezutat', 'quantity' => 50, 'unit' => 'g']]]);
+    expect($res->errorCode)->toBe('ZUORDNUNG_FEHLT');
+
+    $res = ($this->put)(['recipe_id' => $this->r->id, 'hinzufuegen' => [
+        ['name' => 'Karotten', 'gp_id' => $this->makeGp($this->rootTeam, 'Karotten: frisch')->id, 'quantity' => 10, 'unit' => 'g'],
+        ['name' => 'Xyzzy-Phantasiezutat', 'quantity' => 50, 'unit' => 'g', 'offen_halten' => true],
+    ]]);
+    expect($res->success)->toBeTrue($res->error ?? '')
+        ->and($this->r->ingredients()->count())->toBe(5);
+});
+
+it('eine bestehende offene Zeile stört hinzufuegen nicht', function () {
+    // Lorbeer ist offen (ohne GP); eine neue, zugeordnete Zeile wird trotzdem gespeichert
+    $res = ($this->put)(['recipe_id' => $this->r->id, 'hinzufuegen' => [
+        ['name' => 'Karotten', 'gp_id' => $this->makeGp($this->rootTeam, 'Karotten: frisch')->id, 'quantity' => 10, 'unit' => 'g'],
+    ]]);
+    expect($res->success)->toBeTrue($res->error ?? '');
+});

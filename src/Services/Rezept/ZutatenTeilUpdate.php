@@ -72,12 +72,13 @@ final class ZutatenTeilUpdate
      *
      * @return array{gespeichert: bool, geloescht: list<array>, vorher: array, nachher: array, recipe: FoodAlchemistRecipe}
      */
-    public function ausfuehren(Team $team, FoodAlchemistRecipe $recipe, array $zeilen, bool $dryRun, bool $loeschenErlaubt): array
+    public function ausfuehren(Team $team, FoodAlchemistRecipe $recipe, array $zeilen, bool $dryRun, bool $loeschenErlaubt, array $offenErlaubt = []): array
     {
         $vorher = $this->stand($recipe->fresh());
         DB::beginTransaction();
         try {
             $neu = $this->rezepte->syncIngredients($team, $recipe->id, $zeilen, preserveMissing: true, nachlauf: false);
+            $this->pruefeZuordnung($neu, $offenErlaubt);
             $nachher = $this->stand($neu);
             $ids = array_column($nachher['zeilen'], 'id');
             $geloescht = array_values(array_filter($vorher['zeilen'], static fn ($z) => ! in_array($z['id'], $ids, true)));
@@ -93,6 +94,32 @@ final class ZutatenTeilUpdate
         }
 
         return ['gespeichert' => $speichern, 'geloescht' => $geloescht, 'vorher' => $vorher, 'nachher' => $nachher, 'recipe' => $recipe];
+    }
+
+    /**
+     * Prüflauf Dominique 22.12.2026: „Sahne“ nur mit Namen hinzugefügt, keine Zuordnung gefunden → die Zeile blieb still offen und alle
+     * 14 Allergene wurden „unbekannt“. Neue Zeilen aus hinzufuegen (angehängt, also die letzten N in Positionsreihenfolge) müssen darum
+     * ein Grundprodukt oder Basisrezept tragen, außer offen_halten = true.
+     *
+     * @param  list<bool>  $offenErlaubt  je hinzufuegen-Zeile in Reihenfolge: offen_halten
+     */
+    private function pruefeZuordnung(FoodAlchemistRecipe $recipe, array $offenErlaubt): void
+    {
+        if ($offenErlaubt === []) {
+            return;
+        }
+        $neu = $recipe->ingredients()->orderBy('position')->orderBy('id')->get()->slice(-count($offenErlaubt))->values();
+        $offen = [];
+        foreach ($neu as $i => $z) {
+            if ($z->gp_id === null && $z->referenced_recipe_id === null && ! ($offenErlaubt[$i] ?? false)) {
+                $offen[] = '„'.($z->display_name ?: $z->raw_text).'“';
+            }
+        }
+        if ($offen !== []) {
+            throw new ZutatenTeilUpdateFehler('Keine Zuordnung gefunden für '.implode(', ', $offen).': die Zeile wäre offen und machte '
+                .'Allergene und EK unvollständig. Nichts gespeichert. gp_id oder referenced_recipe_id mitgeben (foodalchemist.gps.MATCH) '
+                .'oder bewusst offen_halten = true setzen.', 'ZUORDNUNG_FEHLT');
+        }
     }
 
     /** Vergleich alt → neu für die Antwort: Kennzahlen, Allergene und je Zeile, was sich geändert hat. */
