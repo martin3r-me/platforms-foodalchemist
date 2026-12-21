@@ -136,11 +136,15 @@ abstract class NectaLaufBasis
             return 0;
         }
         // Jod aus der Zutatenliste: nur am Artikel, nicht im Necta-Stand (Ableitung, kein Necta-Feld)
+        // Mengen-Korrektur aus der Bezeichnung (EDI: Menge / Stückzahl), ebenfalls nicht im Necta-Stand
+        $korrektur = \Platform\FoodAlchemist\Models\FoodAlchemistSupplierItem::mengenKorrektur($zeile['designation'] ?? null, $zeile['qty'] ?? null,
+            $zeile['qty_ordering_per_packaging'] ?? null, $zeile['unit_code'] ?? null);
+        // Preisbasis „je Stück“ (21.12.2026): erkannt aus Bezeichnung + Menge; die Preise des Artikels rechnet detailAnlegen um
+        $preisbasis = \Platform\FoodAlchemist\Services\Preis\PreisbasisService::erkannteSpalten($zeile['designation'] ?? null,
+            $korrektur['qty_korrigiert'] ?? $zeile['qty'] ?? null, $zeile['unit_code'] ?? null);
         $faId = $this->einfuegen('foodalchemist_supplier_items', $zeile + ['supplier_id' => $l['fa_id'], 'team_id' => null,
             'stamm_class' => StammPaket::PAKET, 'iodized_abgeleitet' => JodAusZutaten::wert($zeile['ingredients_supplier'] ?? null)]
-            // Mengen-Korrektur aus der Bezeichnung (EDI: Menge / Stückzahl), ebenfalls nicht im Necta-Stand
-            + \Platform\FoodAlchemist\Models\FoodAlchemistSupplierItem::mengenKorrektur($zeile['designation'] ?? null, $zeile['qty'] ?? null,
-                $zeile['qty_ordering_per_packaging'] ?? null, $zeile['unit_code'] ?? null));
+            + $korrektur + $preisbasis);
         $this->stand('supplier_item', (int) $zeile['legacy_id'], $zeile);
 
         return $faId;
@@ -232,7 +236,11 @@ abstract class NectaLaufBasis
         if ($this->probe) {
             return;
         }
-        $this->einfuegen($tabelle, $zeile + ['supplier_item_id' => $faArtikelId, 'team_id' => $team]);
+        // Preisbasis „je Stück“: gespeichert wird der Preis je Bestelleinheit, der Necta-Stand behält den gelieferten Wert
+        $gespeichert = $art === 'preise'
+            ? \Platform\FoodAlchemist\Services\Preis\PreisbasisService::umrechnen($zeile, app(\Platform\FoodAlchemist\Services\Preis\PreisbasisService::class)->faktorFuer($faArtikelId))
+            : $zeile;
+        $this->einfuegen($tabelle, $gespeichert + ['supplier_item_id' => $faArtikelId, 'team_id' => $team]);
         $this->stand($objekt, (int) $zeile['legacy_id'], $zeile);
     }
 

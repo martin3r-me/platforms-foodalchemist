@@ -92,7 +92,7 @@ class NectaLieferstatusService
             // Stand vor der Begrenzung festhalten, wie der Abgleich vor jedem Update
             DB::table('foodalchemist_price_history')->insert(['uuid' => (string) UuidV7::generate(), 'price_id' => $p->id, 'legacy_id' => $p->legacy_id,
                 'supplier_item_id' => $p->supplier_item_id, 'team_id' => $p->team_id, 'status' => $p->status, 'price' => $p->price,
-                'price_partial' => $p->price_partial, 'valid_to' => $p->valid_to, 'status_valid_from' => $p->status_valid_from,
+                'price_partial' => $p->price_partial, 'price_geliefert' => $p->price_geliefert ?? null, 'valid_to' => $p->valid_to, 'status_valid_from' => $p->status_valid_from,
                 'is_blocked' => $p->is_blocked, 'change_date' => $p->change_date, 'quelle' => 'necta_eingestellt', 'lauf_id' => $laufId,
                 'abgeloest_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
             DB::table('foodalchemist_prices')->where('id', $p->id)->update(['valid_to' => $seit, 'updated_at' => now()]);
