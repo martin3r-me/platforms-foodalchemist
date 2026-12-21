@@ -26,8 +26,9 @@ beforeEach(function () {
     FoodAlchemistVocabEinheit::firstOrCreate(['team_id' => $this->rootTeam->id, 'slug' => 'g'],
         ['display_de' => 'Gramm', 'dimension' => 'mass', 'default_in_g' => 1]);
     $this->ctx = new ToolContext($this->user, $this->rootTeam);
+    // loeschen_bestaetigt: diese Tests prüfen die Zuordnung im Voll-Sync, weggelassene Zeilen dürfen fallen (Löschschutz → ZutatenTeilUpdateTest).
     $this->put = fn (int $recipeId, array $zutaten) => app(ToolRegistry::class)
-        ->get('foodalchemist.recipe_ingredients.PUT')->execute(['recipe_id' => $recipeId, 'zutaten' => $zutaten], $this->ctx);
+        ->get('foodalchemist.recipe_ingredients.PUT')->execute(['recipe_id' => $recipeId, 'zutaten' => $zutaten, 'loeschen_bestaetigt' => true], $this->ctx);
 });
 
 it('PUT ohne id: Zeilen mit gleichem Ziel bleiben dieselben Zeilen — Rolle, Darreichungs-Delta und Id überleben', function () {

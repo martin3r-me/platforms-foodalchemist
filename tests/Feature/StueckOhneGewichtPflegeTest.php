@@ -112,7 +112,7 @@ it('MCP im Lockstep: recipes.GET und recipe_ingredients.PUT melden zutaten_ohne_
 
     $put = app(RecipeIngredientsPutTool::class)->execute(['recipe_id' => $this->basis->id, 'zutaten' => [
         ['id' => $this->eiZeile->id, 'name' => 'Ei', 'gp_id' => $this->ei->id, 'quantity' => 2, 'unit' => 'stk'],
-    ]], $this->ctx);
+    ], 'loeschen_bestaetigt' => true], $this->ctx);
     expect($put->success)->toBeTrue()
         ->and($put->data['zutaten_ohne_gewicht'][0]['menge'] ?? null)->toBe(2.0);
 
