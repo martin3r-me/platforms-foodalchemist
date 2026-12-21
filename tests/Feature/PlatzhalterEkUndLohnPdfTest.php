@@ -84,3 +84,18 @@ it('Basisrezept-PDF mit Preisen: Block Produktion & Lohn für die Zielmenge wie 
     expect($ohne['produktionLohn'])->toBeNull()
         ->and(view('foodalchemist::dokumente.report', $ohne + ['istPdf' => true])->render())->not->toContain('data-produktion-lohn');
 });
+
+it('Einmal-Job rechnet Rezepte mit Platzhalter neu (Altstand: Wasser als Lücke gezählt)', function () {
+    $wasser = $this->makeGp($this->rootTeam, 'Leitungswasser (neutral)');
+    $wasser->update(['is_platzhalter' => true, 'requires_la' => false]);
+    $svc = app(RecipeService::class);
+    $rezept = $svc->create($this->rootTeam, ['name' => 'Fond: Test']);
+    $svc->syncIngredients($this->rootTeam, $rezept->id, [
+        ['id' => null, 'gp_id' => $wasser->id, 'raw_text' => '2000 g', 'quantity' => '2000', 'unit_vocab_id' => $this->g->id],
+    ]);
+    \Illuminate\Support\Facades\DB::table('foodalchemist_recipes')->where('id', $rezept->id)->update(['ek_n_ingredients_priced' => 0]);
+
+    (new \Platform\FoodAlchemist\Jobs\RecomputePlatzhalterRezepteJob)->handle(
+        app(\Platform\FoodAlchemist\Services\Rezept\RecipeRecomputeService::class), app(\Platform\FoodAlchemist\Services\Rezept\KostenCacheService::class));
+    expect($rezept->fresh()->ek_n_ingredients_priced)->toBe(1);
+});
