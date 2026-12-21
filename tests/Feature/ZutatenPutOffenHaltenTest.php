@@ -51,7 +51,7 @@ it('eine bestehende Zeile lässt sich zurück auf offen setzen', function () {
 it('eine NEUE Zeile ohne Zuordnung wird weiter geerdet — mit offen_halten nicht', function () {
     $andere = $this->makeRecipe($this->rootTeam, 'Butterbrot', ['status' => 'draft']);
     $put = fn (array $zutaten) => app(ToolRegistry::class)->get('foodalchemist.recipe_ingredients.PUT')
-        ->execute(['recipe_id' => $andere->id, 'zutaten' => $zutaten], new ToolContext($this->user, $this->rootTeam));
+        ->execute(['recipe_id' => $andere->id, 'zutaten' => $zutaten, 'loeschen_bestaetigt' => true], new ToolContext($this->user, $this->rootTeam));
 
     $put([['name' => 'Butter', 'quantity' => 50, 'unit' => 'g']]);
     expect($andere->ingredients()->first()?->gp_id)->toBe($this->butter->id);   // Gegenprobe: neue Zeile wird wie bisher geerdet

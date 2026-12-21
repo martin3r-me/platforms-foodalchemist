@@ -1093,7 +1093,7 @@ class RecipeService
      *
      * @param array<int, array> $zeilen
      */
-    public function syncIngredients(Team $team, int $recipeId, array $zeilen, bool $preserveMissing = false): FoodAlchemistRecipe
+    public function syncIngredients(Team $team, int $recipeId, array $zeilen, bool $preserveMissing = false, bool $nachlauf = true): FoodAlchemistRecipe
     {
         $recipe = FoodAlchemistRecipe::visibleToTeam($team)->findOrFail($recipeId);
         if ((int) $recipe->team_id !== (int) $team->id) {
@@ -1357,14 +1357,22 @@ class RecipeService
         app(RecipeRecomputeService::class)->recomputeNachSpeichern($recipe->id);   // 2.1b: Eltern per Queue
 
         $recipe = $recipe->refresh();
+        if ($nachlauf) {
+            $this->zutatenNachlauf($team, $recipe);
+        }
+
+        return $recipe;
+    }
+
+    /** Nachlauf einer Zutaten-Änderung (Embedding, Sensorik) — beim Probelauf in zurückgerollter Transaktion erst nach dem Commit. */
+    public function zutatenNachlauf(Team $team, FoodAlchemistRecipe $recipe): void
+    {
         // A4: Recall-Index nachziehen — die Top-Zutaten-Namen sind Teil des Rezept-Embed-Texts
         // ({@see PoolEmbeddingService::recipeEmbedText}); eine Zutaten-Änderung driftet ihn sonst
         // still (der Rezept-Observer feuert nur auf Rezept-Felder, nicht auf die Zutaten-Zeilen).
         // Idempotent via source_hash (nur echter Text-Change embeddet neu), async, no-op ohne Provider.
         app(PoolEmbeddingService::class)->queueRecipe($recipe);
         \Platform\FoodAlchemist\Support\SensorikNachholen::ausloesen($team, (int) $recipe->id);
-
-        return $recipe;
     }
 
     /**
