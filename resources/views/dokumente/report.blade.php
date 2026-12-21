@@ -243,7 +243,7 @@
                 · Ansatz {{ number_format((float) ($hochrechnung['ansatz_kg'] ?? 0), 3, ',', '.') }} kg
                 · Faktor ×{{ number_format((float) $hochrechnung['faktor'], 3, ',', '.') }}<br>
                 Mengen, Ausbeute und Einkaufswerte sind hochgerechnet. <strong>Arbeitszeiten nicht</strong> —
-                die sind nicht linear (Rüstzeit einmalig, Batch-Grenzen, Standzeit); dafür den Produktionsplaner nutzen.
+                die sind nicht linear (Rüstzeit einmalig, Batch-Grenzen, Standzeit); @if(array_key_exists('lohn_eur', $produktionLohn ?? []))Zeit und Lohn für die Zielmenge stehen im Block „Produktion &amp; Lohn“.@else dafür den Produktionsplaner nutzen.@endif
             </div>
         @endif
     </header>
@@ -460,6 +460,9 @@
         @endforelse
     @elseif($recipe)
         @include('foodalchemist::dokumente.partials.report-recipe-node', ['node' => $recipe, 'optionen' => $opt, 'istDokumentKopf' => true])
+        @if($produktionLohn ?? null)
+            @include('foodalchemist::dokumente.partials.report-produktion-lohn', ['produktionLohn' => $produktionLohn])
+        @endif
     @elseif($foodbook ?? null)
         {{-- #5a: Technischer Foodbook-Report — Kapitel × Positionen, jede über den GETEILTEN Concept-/
              Rezept-Körper (Filter LITERAL dieselben wie Concept/Format). Die Produktions-Kaskade lebt HIER. --}}

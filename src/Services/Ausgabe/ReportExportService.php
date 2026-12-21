@@ -155,6 +155,42 @@ class ReportExportService
             'recipe' => $baum,
             'concept' => null,
             'hochrechnung' => $hoch,
+            'produktionLohn' => $this->produktionLohn($team, $recipe, $optionen, $hoch),
+        ];
+    }
+
+    /**
+     * Block „Produktion & Lohn für Zielmenge" im Basisrezept-PDF (Dominique 21.12.2026, #2865): nur mit Preisen, nur Basisrezept.
+     * Werte wie produktionszeit.PREVIEW für die Zielmenge (ohne Ziel: Ausbeute des Ansatzes). Die Katalog-Kalkulation bleibt ohne
+     * Lohn — sonst zählt er im Gericht doppelt; dieser Block ist eine Auskunft für die Produktion, keine Kalkulationszeile.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function produktionLohn(Team $team, FoodAlchemistRecipe $recipe, array $optionen, array $hoch): ?array
+    {
+        if ($recipe->is_sales_recipe || ! ($optionen['preise'] ?? false) || ! ($optionen['ek'] ?? true)) {
+            return null;
+        }
+        $menge = ($hoch['aktiv'] ?? false) ? (float) $hoch['ziel_kg']
+            : (float) ($recipe->yield_kg_manual ?? $recipe->yield_kg ?? 0);
+        if ($menge <= 0) {
+            return ['menge_kg' => null, 'hinweis' => 'Keine Ausbeute hinterlegt — Produktionszeit und Lohn nicht berechenbar.'];
+        }
+        try {
+            $l = app(\Platform\FoodAlchemist\Services\Produktion\ProduktionLohnVorschau::class)->menge($team, $recipe, $menge);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ['menge_kg' => round($menge, 3), 'hinweis' => 'Produktionszeit konnte nicht berechnet werden.'];
+        }
+        $kosten = app(\Platform\FoodAlchemist\Services\Rezept\KostenCacheService::class)->fuer($recipe, $team);
+        $ekKg = $kosten['ek_per_kg'];
+        $hk2Pct = app(\Platform\FoodAlchemist\Services\TeamSettingsService::class)->hk2Zuschlag($team);
+        $hk2Kg = $ekKg !== null ? round($ekKg * (1 + $hk2Pct / 100), 2) : null;
+
+        return ['menge_kg' => round($menge, 3), 'ziel' => (bool) ($hoch['aktiv'] ?? false)] + $l + [
+            'ek_per_kg' => $ekKg, 'ek_vollstaendig' => $kosten['vollstaendig'], 'hk2_pct' => $hk2Pct, 'hk2_per_kg' => $hk2Kg,
+            'vollkosten_per_kg' => $hk2Kg !== null && $l['lohn_je_kg_eur'] !== null ? round($hk2Kg + $l['lohn_je_kg_eur'], 2) : null,
         ];
     }
 
