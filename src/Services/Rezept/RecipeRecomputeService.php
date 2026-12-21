@@ -658,13 +658,15 @@ class RecipeRecomputeService implements \Platform\FoodAlchemist\Services\Rezept\
 
         foreach ($this->aggregationsZutaten($zutaten) as $z) {
             $nKosten++;
-            [$kosten, $priced, $basis, $letzter] = $this->zutatKosten($z) + [3 => false];
+            [$kosten, $priced, $basis, $letzter, $platzhalter] = $this->zutatKosten($z) + [3 => false, 4 => false];
             if ($priced) {
                 $nPriced++;
                 $nLetzter += $letzter ? 1 : 0;
                 // Nur bepreiste Zeilen wiegen in der Basis — eine Lücke trägt keinen Cent
                 // zum EK bei und darf die Aussage über die bepreiste Hälfte nicht verwässern.
-                $basen[] = $basis ?? EkPriceBasis::Unknown;
+                if (! $platzhalter) {
+                    $basen[] = $basis ?? EkPriceBasis::Unknown;
+                }
             }
             $ekTotal += $kosten;
         }
@@ -736,14 +738,16 @@ class RecipeRecomputeService implements \Platform\FoodAlchemist\Services\Rezept\
             $grund = null;
             foreach ($zutaten as $z) {
                 $nTotal++;
-                [$kosten, $priced, $basis, $letzter] = $this->zutatKosten($z) + [3 => false];
+                [$kosten, $priced, $basis, $letzter, $platzhalter] = $this->zutatKosten($z) + [3 => false, 4 => false];
                 $masse = $this->mengeAvg($z) * $this->grammFaktor($z);
                 $masseTotal += $masse;
                 $name = (string) ($z->display_name ?: $z->raw_text ?: ($z->gp?->name ?? $z->referencedRecipe?->name ?? '?'));
                 if ($priced) {
                     $nPriced++;
                     $nLetzter += $letzter ? 1 : 0;
-                    $basen[] = $basis ?? EkPriceBasis::Unknown;
+                    if (! $platzhalter) {
+                        $basen[] = $basis ?? EkPriceBasis::Unknown;
+                    }
                     $summe += $kosten;
                 }
                 $sub = $z->referenced_recipe_id !== null ? $memo[(int) $z->referenced_recipe_id] : null;
@@ -861,7 +865,19 @@ class RecipeRecomputeService implements \Platform\FoodAlchemist\Services\Rezept\
      * stammen). Die zwei Alt-Aufrufer, die nur `[$kosten, $priced]` auspacken, bleiben
      * gültig — PHP-Destructuring ignoriert überzählige Elemente.
      */
+    /** Platzhalter-GP (is_platzhalter/requires_la=false, z. B. Wasser) ohne Preis = 0 €, bepreist, ohne Basis (5. Element; #2865, 21.12.2026). */
     private function zutatKosten(FoodAlchemistRecipeIngredient $z): array
+    {
+        $r = $this->zutatKostenKaskade($z);
+        if (! $r[1] && $z->referenced_recipe_id === null && $z->gp !== null
+            && ($z->gp->is_platzhalter || $z->gp->requires_la === false)) {
+            return [0.0, true, null, false, true];
+        }
+
+        return $r;
+    }
+
+    private function zutatKostenKaskade(FoodAlchemistRecipeIngredient $z): array
     {
         $mengeAvg = $this->mengeAvg($z);
         $mengeG = $mengeAvg * $this->grammFaktor($z);
