@@ -71,9 +71,11 @@ class FoodAlchemistSupplierItem extends Model
                 foreach (self::mengenKorrektur($item->designation, $item->qty, $item->qty_ordering_per_packaging, $item->unit_code) as $k => $v) {
                     $item->{$k} = $v;
                 }
-                // Preisbasis „je Stück“ (21.12.2026) aus Bezeichnung + Menge neu erkennen; eine Entscheidung von Hand bleibt
+            }
+            // Preisbasis „je Stück“ (21.12.2026) aus Bezeichnung, Menge und Bestelleinheit neu erkennen; eine Entscheidung von Hand bleibt
+            if (! $item->exists || $item->isDirty(['designation', 'qty', 'qty_ordering_per_packaging', 'unit_code', 'ordering_unit'])) {
                 foreach (\Platform\FoodAlchemist\Services\Preis\PreisbasisService::erkannteSpalten($item->designation, self::mengeVon($item),
-                    $item->unit_code, $item->preisbasis_quelle) as $k => $v) {
+                    $item->unit_code, $item->ordering_unit, $item->preisbasis_quelle) as $k => $v) {
                     $item->{$k} = $v;
                 }
             }

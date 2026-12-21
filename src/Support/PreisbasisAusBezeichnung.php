@@ -7,7 +7,9 @@ namespace Platform\FoodAlchemist\Support;
  * Bezeichnung („Kartoffelwaffel, ST (85 GR)“ = ein Stück zu 85 g) und liefert den Preis für genau dieses Stück. Necta führt die
  * Menge aber für den Karton (401984: 48 Stk). Ohne Kennzeichen hielt der Food Alchemist 1,17 € für den Kartonpreis (0,024 €/Stk).
  *
- * Regel: Bezeichnung endet auf „, ST (<Gewicht>)“ UND die Menge beschreibt mehr als ein Stück:
+ * Regel: Bestelleinheit ist ST (Delta verkauft das Stück), die Bezeichnung endet auf „, ST (<Gewicht>)“ UND die Menge
+ * beschreibt mehr als ein Stück (live 21.12.: Bestelleinheit KG = Preis je kg, z. B. „Markenbutter, ST (250 GR)“ 1 kg zu
+ * 7,92 €; PK/KT = Preis je Packung — beide nie umrechnen):
  *  - Einheit Stk: Menge ≥ 2 → Stück je Bestelleinheit = Menge.
  *  - Einheit kg/l: Menge / Stückgewicht ≥ 2 und ganzzahlig (± 0,02 plus Necta-Rundung der Menge) → Stück je Bestelleinheit = gerundeter Quotient.
  * Sonst keine Aussage (Preis gilt je Bestelleinheit). „Törtchen, ST (90 GR)“ mit 0,09 kg ist genau ein Stück: passt schon.
@@ -29,8 +31,11 @@ final class PreisbasisAusBezeichnung
     }
 
     /** Stück je Bestelleinheit, wenn der gelieferte Preis je Stück gilt; sonst null. */
-    public static function stueckJeBestelleinheit(?string $bezeichnung, mixed $qty, ?string $einheit): ?float
+    public static function stueckJeBestelleinheit(?string $bezeichnung, mixed $qty, ?string $einheit, ?string $bestelleinheit): ?float
     {
+        if (mb_strtoupper(trim((string) $bestelleinheit)) !== 'ST') {
+            return null;
+        }
         $angabe = self::stueckAngabe($bezeichnung);
         if ($angabe === null || $qty === null || $qty === '' || (float) $qty <= 0) {
             return null;

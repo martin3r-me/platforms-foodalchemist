@@ -141,7 +141,7 @@ abstract class NectaLaufBasis
             $zeile['qty_ordering_per_packaging'] ?? null, $zeile['unit_code'] ?? null);
         // Preisbasis „je Stück“ (21.12.2026): erkannt aus Bezeichnung + Menge; die Preise des Artikels rechnet detailAnlegen um
         $preisbasis = \Platform\FoodAlchemist\Services\Preis\PreisbasisService::erkannteSpalten($zeile['designation'] ?? null,
-            $korrektur['qty_korrigiert'] ?? $zeile['qty'] ?? null, $zeile['unit_code'] ?? null);
+            $korrektur['qty_korrigiert'] ?? $zeile['qty'] ?? null, $zeile['unit_code'] ?? null, $zeile['ordering_unit'] ?? null);
         $faId = $this->einfuegen('foodalchemist_supplier_items', $zeile + ['supplier_id' => $l['fa_id'], 'team_id' => null,
             'stamm_class' => StammPaket::PAKET, 'iodized_abgeleitet' => JodAusZutaten::wert($zeile['ingredients_supplier'] ?? null)]
             + $korrektur + $preisbasis);
