@@ -512,9 +512,12 @@ class NectaAbgleichService extends NectaLaufBasis
                 $w = fn (string $f) => array_key_exists($f, $uebernehmen) ? $uebernehmen[$f] : ($fa->{$f} ?? null);
                 $uebernehmen += \Platform\FoodAlchemist\Models\FoodAlchemistSupplierItem::mengenKorrektur($w('designation'), $w('qty'),
                     $w('qty_ordering_per_packaging'), $w('unit_code'));
+            }
+            if ($objekt === 'supplier_item' && array_intersect(['designation', 'qty', 'qty_ordering_per_packaging', 'unit_code', 'ordering_unit'], array_keys($uebernehmen)) !== []) {
                 // Preisbasis „je Stück“ neu erkennen (eine Entscheidung von Hand bleibt); geändert → Necta-Preise neu rechnen
-                $preisbasis = PreisbasisService::erkannteSpalten($w('designation'), $uebernehmen['qty_korrigiert'] ?? $w('qty'), $w('unit_code'),
-                    $fa->preisbasis_quelle ?? null);
+                $w = fn (string $f) => array_key_exists($f, $uebernehmen) ? $uebernehmen[$f] : ($fa->{$f} ?? null);
+                $preisbasis = PreisbasisService::erkannteSpalten($w('designation'), $w('qty_korrigiert') ?? $w('qty'), $w('unit_code'),
+                    $w('ordering_unit'), $fa->preisbasis_quelle ?? null);
                 $preisbasisNeu = $preisbasis !== [] && (($preisbasis['preisbasis'] ?? null) !== ($fa->preisbasis ?? null)
                     || (float) ($preisbasis['stueck_je_bestelleinheit'] ?? 0) !== (float) ($fa->stueck_je_bestelleinheit ?? 0));
                 $uebernehmen += $preisbasis;

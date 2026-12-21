@@ -34,14 +34,20 @@ beforeEach(function () {
         'created_at' => now(), 'updated_at' => now()]);
 });
 
-it('Regel: „, ST (85 GR)“ mit Karton-Menge ist ein Stückpreis, ein einzelnes Stück nicht', function () {
-    expect(PreisbasisAusBezeichnung::stueckJeBestelleinheit('Kartoffelwaffel, ST (85 GR)', 48, 'Stk'))->toBe(48.0)
-        ->and(PreisbasisAusBezeichnung::stueckJeBestelleinheit('Kartoffelwaffel, ST (85 GR)', 4.08, 'kg'))->toBe(48.0)
-        ->and(PreisbasisAusBezeichnung::stueckJeBestelleinheit('Absolute chocolate Törtchen, ST (90 GR)', 0.09, 'kg'))->toBeNull()
-        ->and(PreisbasisAusBezeichnung::stueckJeBestelleinheit('Acryl-Ständer, ST (295 GR)', 1, 'Stk'))->toBeNull()
-        ->and(PreisbasisAusBezeichnung::stueckJeBestelleinheit('Roquefort, ST (2,5 KG)', 1, 'kg'))->toBeNull()
-        ->and(PreisbasisAusBezeichnung::stueckJeBestelleinheit('TK TdP Kartoffelwaffel 48x85g', 48, 'Stk'))->toBeNull()
-        ->and(PreisbasisAusBezeichnung::stueckJeBestelleinheit('Kartoffelwaffel, ST (85 GR)', 4.5, 'kg'))->toBeNull();   // kein Vielfaches
+it('Regel: nur Bestelleinheit ST mit „, ST (85 GR)“ und Karton-Menge ist ein Stückpreis', function () {
+    $r = fn (string $bez, ?float $qty, ?string $einheit, ?string $be = 'ST') => PreisbasisAusBezeichnung::stueckJeBestelleinheit($bez, $qty, $einheit, $be);
+    expect($r('Kartoffelwaffel, ST (85 GR)', 48, 'Stk'))->toBe(48.0)
+        ->and($r('Kartoffelwaffel, ST (85 GR)', 4.08, 'kg'))->toBe(48.0)
+        ->and($r('Edelstahlgabel 103 mm, ST (2 GR)', 100, 'Stk'))->toBe(100.0)
+        ->and($r('Absolute chocolate Törtchen, ST (90 GR)', 0.09, 'kg'))->toBeNull()        // genau ein Stück
+        ->and($r('Acryl-Ständer, ST (295 GR)', 1, 'Stk'))->toBeNull()
+        ->and($r('TK TdP Kartoffelwaffel 48x85g', 48, 'Stk'))->toBeNull()                  // kein Delta-Muster
+        ->and($r('Kartoffelwaffel, ST (85 GR)', 4.5, 'kg'))->toBeNull()                    // kein Vielfaches
+        // live 21.12.: Bestelleinheit KG = Preis je kg, PK/KT = Preis je Packung → nie umrechnen
+        ->and($r('Deutsche Markenbutter, ST (250 GR)', 1, 'kg', 'KG'))->toBeNull()
+        ->and($r('Salami Salamella Napoli Picante, ST (500 GR)', 1, 'kg', 'KG'))->toBeNull()
+        ->and($r('Gänseleber-Pralinen-Erdbeer, ST (20 GR)', 10, 'Stk', 'PK'))->toBeNull()
+        ->and($r('Kartoffelwaffel, ST (85 GR)', 48, 'Stk', null))->toBeNull();
 });
 
 it('Modell erkennt beim Anlegen; Entscheidung von Hand bleibt bei späteren Änderungen stehen', function () {

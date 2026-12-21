@@ -28,12 +28,12 @@ class PreisbasisService
      *
      * @return array{preisbasis?: ?string, preisbasis_quelle?: ?string, stueck_je_bestelleinheit?: ?float}
      */
-    public static function erkannteSpalten(?string $bezeichnung, mixed $qty, ?string $einheit, ?string $quelle = null): array
+    public static function erkannteSpalten(?string $bezeichnung, mixed $qty, ?string $einheit, ?string $bestelleinheit, ?string $quelle = null): array
     {
         if ($quelle === 'manuell') {
             return [];
         }
-        $n = PreisbasisAusBezeichnung::stueckJeBestelleinheit($bezeichnung, $qty, $einheit);
+        $n = PreisbasisAusBezeichnung::stueckJeBestelleinheit($bezeichnung, $qty, $einheit, $bestelleinheit);
 
         return $n === null
             ? ['preisbasis' => null, 'preisbasis_quelle' => null, 'stueck_je_bestelleinheit' => null]
@@ -120,7 +120,7 @@ class PreisbasisService
             throw new \InvalidArgumentException('preisbasis muss stueck oder bestelleinheit sein.');
         }
         if ($basis === self::STUECK) {
-            $stueck ??= PreisbasisAusBezeichnung::stueckJeBestelleinheit($item->designation, FoodAlchemistSupplierItem::mengeVon($item), $item->unit_code)
+            $stueck ??= PreisbasisAusBezeichnung::stueckJeBestelleinheit($item->designation, FoodAlchemistSupplierItem::mengeVon($item), $item->unit_code, $item->ordering_unit)
                 ?? ($item->unit_code === 'Stk' ? FoodAlchemistSupplierItem::mengeVon($item) : null);
             if ($stueck === null || $stueck <= 0) {
                 throw new \InvalidArgumentException('Stück je Bestelleinheit fehlt (stueck_je_bestelleinheit angeben).');
@@ -154,7 +154,7 @@ class PreisbasisService
                 ->whereIn('st.gp_id', $teil->all())->whereNull('i.deleted_at')->where('i.is_discontinued', false)
                 ->where(fn ($w) => $w->whereNull('i.lieferstatus')->orWhere('i.lieferstatus', '!=', 'eingestellt'))
                 ->select(['i.id', 'i.designation', 'i.supplier_id', 's.name as supplier', 'i.qty', 'i.qty_korrigiert', 'i.abtropfgewicht',
-                    'i.unit_code', 'i.preisbasis', 'i.stueck_je_bestelleinheit', 'st.gp_id'])
+                    'i.unit_code', 'i.ordering_unit', 'i.preisbasis', 'i.stueck_je_bestelleinheit', 'st.gp_id'])
                 ->selectSub($prices->activePriceSubquery('i.id', $team), 'preis');
             $zeilen = $zeilen->concat($q->get());
         }
@@ -181,7 +181,7 @@ class PreisbasisService
                         'vergleichspreis' => round($z->vp, 4), 'einheit' => $z->vp_einheit, 'gp_durchschnitt' => round($schnitt, 4),
                         'anteil_pct' => round($z->vp / $schnitt * 100, 1), 'n_im_gp' => $gruppe->count(),
                         'preisbasis' => $z->preisbasis,
-                        'regel_stueck' => PreisbasisAusBezeichnung::stueckJeBestelleinheit($z->designation, FoodAlchemistSupplierItem::mengeVon($z), $z->unit_code)];
+                        'regel_stueck' => PreisbasisAusBezeichnung::stueckJeBestelleinheit($z->designation, FoodAlchemistSupplierItem::mengeVon($z), $z->unit_code, $z->ordering_unit)];
                 }
             }
         }
@@ -209,10 +209,10 @@ class PreisbasisService
         DB::table('foodalchemist_supplier_items')->whereNull('deleted_at')
             ->where('designation', 'like', '%, ST (%')->where(fn ($w) => $w->whereNull('preisbasis_quelle')->orWhere('preisbasis_quelle', '!=', 'manuell'))
             ->when($ids !== null, fn ($q) => $q->whereIn('id', $ids))
-            ->orderBy('id')->select(['id', 'designation', 'supplier_id', 'qty', 'qty_korrigiert', 'unit_code', 'preisbasis', 'stueck_je_bestelleinheit'])
+            ->orderBy('id')->select(['id', 'designation', 'supplier_id', 'qty', 'qty_korrigiert', 'unit_code', 'ordering_unit', 'preisbasis', 'stueck_je_bestelleinheit'])
             ->chunk(5000, function ($teil) use (&$kandidaten) {
                 foreach ($teil as $z) {
-                    $n = PreisbasisAusBezeichnung::stueckJeBestelleinheit($z->designation, FoodAlchemistSupplierItem::mengeVon($z), $z->unit_code);
+                    $n = PreisbasisAusBezeichnung::stueckJeBestelleinheit($z->designation, FoodAlchemistSupplierItem::mengeVon($z), $z->unit_code, $z->ordering_unit);
                     if ($n !== null && ($z->preisbasis !== self::STUECK || (float) $z->stueck_je_bestelleinheit !== (float) $n)) {
                         $kandidaten[] = ['id' => (int) $z->id, 'designation' => $z->designation, 'supplier_id' => (int) $z->supplier_id,
                             'qty' => $z->qty !== null ? (float) $z->qty : null, 'unit_code' => $z->unit_code, 'stueck_je_bestelleinheit' => $n];
