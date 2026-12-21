@@ -24,7 +24,7 @@ class RecipeIngredientsPutTool extends FoodAlchemistTool implements ToolContract
     public function getDescription(): string
     {
         return 'Pflegt Zutaten eines stub/draft-Rezepts. EINZELNE ZEILEN (empfohlen): `aendern` [{ingredient_id, quantity, unit?}], '
-            . '`hinzufuegen` [Zeilen wie unten, werden angehängt] und `entfernen` [ingredient_id] — beliebig kombinierbar, alle anderen '
+            . '`hinzufuegen` [Zeilen wie unten, werden angehängt; findet die Zuordnung kein Grundprodukt/Basisrezept → ZUORDNUNG_FEHLT, außer offen_halten] und `entfernen` [ingredient_id] — beliebig kombinierbar, alle anderen '
             . 'Zeilen bleiben unberührt; eine unbekannte ingredient_id wird mit UNKNOWN_INGREDIENT abgelehnt. `dry_run` = true speichert '
             . 'nichts und zeigt alt → neu (Ausbeute, EK, Allergene, geänderte Zeilen). Für einen Garverlust ausschließlich `garverluste` '
             . 'mit ingredient_id + cooking_loss_pct senden; das ändert keine anderen Zutatenfelder. Alternativ '
@@ -194,7 +194,8 @@ class RecipeIngredientsPutTool extends FoodAlchemistTool implements ToolContract
                     : $teil->zeilen($recipe, $this->aenderungen($team, $arguments['aendern'] ?? []),
                         $this->ohneStilleErdung($arguments['hinzufuegen'] ?? [], $this->normalisiereZutatZeilen($team, $arguments['hinzufuegen'] ?? [])),
                         $arguments['entfernen'] ?? []);
-                $lauf = $teil->ausfuehren($team, $recipe, $zeilen, $dryRun, loeschenErlaubt: $hatTeil || (bool) ($arguments['loeschen_bestaetigt'] ?? false));
+                $lauf = $teil->ausfuehren($team, $recipe, $zeilen, $dryRun, loeschenErlaubt: $hatTeil || (bool) ($arguments['loeschen_bestaetigt'] ?? false),
+                    offenErlaubt: array_map(static fn ($z) => (bool) ($z['offen_halten'] ?? false), array_values($arguments['hinzufuegen'] ?? [])));
                 $recipe = $lauf['recipe'];
             }
         } catch (\Platform\FoodAlchemist\Services\Rezept\ZutatenTeilUpdateFehler $e) {
