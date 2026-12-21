@@ -441,6 +441,8 @@ return [
     \Platform\FoodAlchemist\Tools\PlatzhalterPutTool::class,
     \Platform\FoodAlchemist\Tools\PortfolioGetTool::class,
     \Platform\FoodAlchemist\Tools\PortfolioPromotionGetTool::class,
+    \Platform\FoodAlchemist\Tools\PreisbasisPruefenTool::class,   // Preisbasis „je Stück“ (21.12.2026)
+    \Platform\FoodAlchemist\Tools\PreisbasisPutTool::class,
     \Platform\FoodAlchemist\Tools\PreiseHistorieAusblendenTool::class,   // Preis-Stand als Erfassungsfehler aus-/einblenden (Admin)
     \Platform\FoodAlchemist\Tools\PreiseVerlaufGetTool::class,   // Preisverlauf als Stufenlinie + Trend
     \Platform\FoodAlchemist\Tools\PreisklassenUmstellenTool::class,

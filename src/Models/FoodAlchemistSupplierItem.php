@@ -71,6 +71,16 @@ class FoodAlchemistSupplierItem extends Model
                 foreach (self::mengenKorrektur($item->designation, $item->qty, $item->qty_ordering_per_packaging, $item->unit_code) as $k => $v) {
                     $item->{$k} = $v;
                 }
+                // Preisbasis „je Stück“ (21.12.2026) aus Bezeichnung + Menge neu erkennen; eine Entscheidung von Hand bleibt
+                foreach (\Platform\FoodAlchemist\Services\Preis\PreisbasisService::erkannteSpalten($item->designation, self::mengeVon($item),
+                    $item->unit_code, $item->preisbasis_quelle) as $k => $v) {
+                    $item->{$k} = $v;
+                }
+            }
+        });
+        static::saved(function (self $item) {
+            if ($item->wasChanged(['preisbasis', 'stueck_je_bestelleinheit'])) {
+                app(\Platform\FoodAlchemist\Services\Preis\PreisbasisService::class)->preiseNeuRechnen((int) $item->id);
             }
         });
     }
@@ -131,6 +141,7 @@ class FoodAlchemistSupplierItem extends Model
         'fuellgewicht' => 'decimal:4',
         'abtropfgewicht' => 'decimal:4',
         'qty_ordering_per_packaging' => 'decimal:3',
+        'stueck_je_bestelleinheit' => 'decimal:3',
         'is_organic' => 'boolean',
         'is_vegan' => 'boolean',
         'is_vegetarian' => 'boolean',

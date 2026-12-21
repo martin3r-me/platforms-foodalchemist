@@ -5,6 +5,7 @@ namespace Platform\FoodAlchemist\Services\Necta;
 use Illuminate\Support\Facades\DB;
 use Platform\FoodAlchemist\Enums\SignalSeverity;
 use Platform\FoodAlchemist\Enums\SignalTyp;
+use Platform\FoodAlchemist\Services\Preis\PreisbasisService;
 use Platform\FoodAlchemist\Services\Rezept\DarreichungService;
 use Platform\FoodAlchemist\Services\Produktpass\ProduktpassAbweichungService;
 use Platform\FoodAlchemist\Services\Pruefung\SignalService;
@@ -208,7 +209,8 @@ class NectaAbgleichService extends NectaLaufBasis
 
     private function preisAbgleichen(array $r, int $faArtikelId): void
     {
-        $neu = $this->mapper->preis($r);
+        // Preisbasis „je Stück“ (21.12.2026): verglichen und gespeichert wird der Preis je Bestelleinheit (price_geliefert = Necta-Wert)
+        $neu = PreisbasisService::umrechnen($this->mapper->preis($r), app(PreisbasisService::class)->faktorFuer($faArtikelId));
         $alt = DB::table('foodalchemist_prices')->where('legacy_id', $neu['legacy_id'])->first();
         if ($alt !== null) {
             $diff = array_filter(self::PREIS_SPALTEN, fn ($s) => self::norm($alt->{$s} ?? null) !== self::norm($neu[$s] ?? null));
@@ -219,7 +221,7 @@ class NectaAbgleichService extends NectaLaufBasis
             $this->beispiel('preise_aktualisiert', ['legacy_id' => $neu['legacy_id'], 'felder' => array_values($diff), 'price' => $neu['price']]);
             if (! $this->probe) {
                 $this->history($alt);
-                DB::table('foodalchemist_prices')->where('id', $alt->id)->update(array_intersect_key($neu, array_flip(self::PREIS_SPALTEN)) + ['updated_at' => now()]);
+                DB::table('foodalchemist_prices')->where('id', $alt->id)->update(array_intersect_key($neu, array_flip([...self::PREIS_SPALTEN, 'price_geliefert'])) + ['updated_at' => now()]);
             }
             // Necta stellt Zeilen um (Preis → läuft aus → eingestellt): Lieferstatus neu ableiten
             $this->lieferstatusZaehlen(app(NectaLieferstatusService::class)->aktualisieren($faArtikelId, $this->teamId, $this->probe, $this->laufId));
@@ -261,6 +263,7 @@ class NectaAbgleichService extends NectaLaufBasis
         $this->einfuegen('foodalchemist_price_history', [
             'price_id' => $preis->id, 'legacy_id' => $preis->legacy_id, 'supplier_item_id' => $preis->supplier_item_id,
             'team_id' => $preis->team_id, 'status' => $preis->status, 'price' => $preis->price, 'price_partial' => $preis->price_partial,
+            'price_geliefert' => $preis->price_geliefert ?? null,
             'valid_to' => $preis->valid_to, 'status_valid_from' => $preis->status_valid_from, 'is_blocked' => $preis->is_blocked,
             'change_date' => $preis->change_date, 'quelle' => 'necta_abgleich', 'lauf_id' => $this->laufId, 'abgeloest_at' => now(),
         ]);
@@ -509,8 +512,17 @@ class NectaAbgleichService extends NectaLaufBasis
                 $w = fn (string $f) => array_key_exists($f, $uebernehmen) ? $uebernehmen[$f] : ($fa->{$f} ?? null);
                 $uebernehmen += \Platform\FoodAlchemist\Models\FoodAlchemistSupplierItem::mengenKorrektur($w('designation'), $w('qty'),
                     $w('qty_ordering_per_packaging'), $w('unit_code'));
+                // Preisbasis „je Stück“ neu erkennen (eine Entscheidung von Hand bleibt); geändert → Necta-Preise neu rechnen
+                $preisbasis = PreisbasisService::erkannteSpalten($w('designation'), $uebernehmen['qty_korrigiert'] ?? $w('qty'), $w('unit_code'),
+                    $fa->preisbasis_quelle ?? null);
+                $preisbasisNeu = $preisbasis !== [] && (($preisbasis['preisbasis'] ?? null) !== ($fa->preisbasis ?? null)
+                    || (float) ($preisbasis['stueck_je_bestelleinheit'] ?? 0) !== (float) ($fa->stueck_je_bestelleinheit ?? 0));
+                $uebernehmen += $preisbasis;
             }
             DB::table($tabelle)->where('id', $fa->id)->update($uebernehmen + ['updated_at' => now()]);
+            if ($preisbasisNeu ?? false) {
+                app(PreisbasisService::class)->preiseNeuRechnen((int) $fa->id);
+            }
         }
         $this->stand($objekt, $legacy, $necta + ['legacy_id' => $legacy]);
     }

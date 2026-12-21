@@ -108,6 +108,14 @@
             @if($fehler)
                 <x-fa::notice tone="crit" class="mb-4" data-la-fehler>{{ $fehler }}</x-fa::notice>
             @endif
+            {{-- Preisbasis „je Stück“ (21.12.2026): Lieferant liefert den Stückpreis, gespeichert ist der Preis je Bestelleinheit --}}
+            @if($item->preisbasis === 'stueck' && (float) $item->stueck_je_bestelleinheit > 0)
+                <x-fa::notice tone="info" class="mb-4" data-la-preisbasis>
+                    Der Lieferant liefert den Preis je Stück{{ ($aktiverPreis?->price_geliefert ?? null) !== null ? ' (' . number_format((float) $aktiverPreis->price_geliefert, 2, ',', '.') . ' €)' : '' }}.
+                    Umgerechnet mal {{ rtrim(rtrim(number_format((float) $item->stueck_je_bestelleinheit, 3, ',', '.'), '0'), ',') }} Stück auf den Preis je {{ $bestellEinheit }}.
+                    {{ $item->preisbasis_quelle === 'manuell' ? 'Von Hand festgelegt.' : 'Beim Import erkannt.' }}
+                </x-fa::notice>
+            @endif
 
             {{-- Lieferstatus aus Necta: eingestellt (kein Preis mehr, nicht bestellbar) bzw. läuft aus (letzter Preis gilt noch) --}}
             @if($lieferstatus = $item->lieferstatusInfo())
