@@ -95,7 +95,17 @@ class KnowledgeService
         }
         $this->verweigereBindLayers($data['bind_layers'] ?? null);
 
-        return $this->find($slug);
+        $doc = $this->find($slug);
+        // Recall-Index wie bei update()/setActive(): ein AKTIV angelegtes Dossier wirkt sofort im
+        // Kontext und braucht deshalb auch sofort sein Embedding — sonst ist es lexikalisch da, aber
+        // semantisch unsichtbar (22.12.2026: 32 Rational-Dossiers per knowledge.POST, alle ohne
+        // Embedding, bis ein SET_ACTIVE-Umschalten es nachholte). Entwürfe (active=false) bekommen
+        // ihr Embedding erst bei der Aktivierung. Async, no-op ohne Provider.
+        if ((int) ($doc->active ?? 0) === 1) {
+            app(KnowledgeEmbeddingService::class)->queueDocument($doc);
+        }
+
+        return $doc;
     }
 
     /**

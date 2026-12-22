@@ -79,9 +79,11 @@ it('unterscheidet mit/ohne Embedding korrekt, wenn ein Provider verfuegbar ist',
         'title' => 'Zutat ohne Embedding', 'slug' => 'zutat.ohne--verwendung', 'category' => 'cross_cutting',
         'content_md' => 'Inhalt ohne Embedding.',
     ]);
-    // Direkt embedden statt ueber die Queue (Sync-Vertrag ist nicht Gegenstand dieses Tests).
+    // Seit 22.12.2026 embeddet create() aktive Dossiers selbst — für den "ohne"-Fall den Vektor
+    // wieder entfernen (Zustand wie bei Dossiers, die vor dem Fix angelegt wurden).
     $frischesDoc = \Illuminate\Support\Facades\DB::table('foodalchemist_knowledge_documents')->where('slug', $mitEmbedding->slug)->first();
     app(KnowledgeEmbeddingService::class)->queueDocument($frischesDoc);
+    app(KnowledgeEmbeddingService::class)->deleteDocument((int) $ohneEmbedding->id, $ohneEmbedding->team_id ?? null);
 
     $res = $this->tool->execute(['category' => 'cross_cutting'], $this->kontext);
 
@@ -102,4 +104,38 @@ it('filtert auf einen Slug-Praefix', function () {
     $res = $this->tool->execute(['prefix' => 'zutat.acai'], $this->kontext);
 
     expect($res->data['aktiv_gesamt'])->toBe(1);
+});
+
+it('create() embeddet ein aktiv angelegtes Dossier sofort, einen Entwurf nicht', function () {
+    // 22.12.2026: knowledge.POST legte aktive Dossiers ohne Embedding an — semantisch unsichtbar.
+    $core = base_path('vendor/martin3r/platform-core/database/migrations');
+    $this->artisan('migrate', [
+        '--realpath' => true,
+        '--path' => [$core.'/2026_06_17_181355_create_core_embeddings_table.php'],
+    ])->run();
+    config(['foodalchemist.semantic_search.provider' => 'fake']);
+    $this->app->forgetInstance(EmbeddingProviderRegistry::class);
+    $this->app->singleton(EmbeddingProviderRegistry::class, function () {
+        $r = new EmbeddingProviderRegistry();
+        $r->register(new FakeEmbeddingProvider(64));
+
+        return $r;
+    });
+    $this->app->forgetInstance(EmbeddingService::class);
+
+    app(KnowledgeService::class)->create($this->rootTeam, [
+        'title' => 'Aktiv angelegt', 'slug' => 'geraet.aktiv--neu', 'category' => 'cross_cutting',
+        'content_md' => 'Kombidämpfer: Feuchte und Temperatur.',
+    ]);
+    app(KnowledgeService::class)->create($this->rootTeam, [
+        'title' => 'Entwurf', 'slug' => 'geraet.entwurf--neu', 'category' => 'cross_cutting',
+        'content_md' => 'Noch nicht freigegeben.', 'active' => false,
+    ]);
+
+    $res = $this->tool->execute(['prefix' => 'geraet.'], $this->kontext);
+
+    expect($res->data['aktiv_gesamt'])->toBe(1)
+        ->and($res->data['mit_embedding'])->toBe(1)
+        ->and($res->data['ohne_embedding'])->toBe(0)
+        ->and($res->data['inaktiv'])->toBe(1);
 });
