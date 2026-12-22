@@ -245,7 +245,9 @@ class NectaMapper
         if ($v === null) {
             return null;
         }
-        $s = (string) $v;
+        // Necta liefert manche Alt-Artikel doppelt kodiert („STÃœCK“); der Vollabgleich hat damit ab 11/2026 korrekte
+        // Bezeichnungen überschrieben. Hier zurückdrehen — der nächste Vollabgleich heilt den Bestand dann selbst.
+        $s = \Platform\FoodAlchemist\Support\Text::mojibakeReparieren((string) $v);
 
         return trim($s) === '' ? null : ($trim ? trim($s) : $s);
     }
