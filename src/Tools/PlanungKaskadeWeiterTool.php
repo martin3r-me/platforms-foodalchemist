@@ -108,6 +108,9 @@ class PlanungKaskadeWeiterTool extends FoodAlchemistTool implements ToolContract
         $kurz = static fn (array $s): array => array_filter([
             'step_id' => $s['id'], 'ebene' => $s['ebene'] ?? null, 'label' => $s['label'] ?? null, 'status' => $s['status'] ?? null,
             'phase' => $s['phase'] ?? null, 'ref_type' => $s['ref_type'] ?? null, 'ref_id' => $s['ref_id'] ?? null, 'fehler' => $s['fehler'] ?? null,
+            // Testbefund 22.12.2026: das Tor bot „freigeben“ an, obwohl die Anreicherung gescheitert war
+            'anreicherung' => ($s['anreicherung'] ?? null) === 'failed' ? 'failed' : null,
+            'anreicherung_fehler' => ($s['anreicherung'] ?? null) === 'failed' ? ($s['anreicherung_fehler'] ?? null) : null,
         ], static fn ($v): bool => $v !== null && $v !== '');
         $gescheitert = array_values(array_map($kurz, array_filter($schritte, static fn ($s) => ($s['status'] ?? '') === 'failed')));
         $mitFehlern = static fn (array $aus): array => $gescheitert === [] ? $aus : $aus + ['fehlgeschlagene_schritte' => $gescheitert];
@@ -166,7 +169,10 @@ class PlanungKaskadeWeiterTool extends FoodAlchemistTool implements ToolContract
                 'zustand' => 'tor',
                 'tor' => $entwuerfe !== [] ? 'entwurf_freigeben' : 'plan_annehmen',
                 'schritte' => array_map($kurz, $amTor),
-                'naechster_schritt' => ($entwuerfe !== []
+                'naechster_schritt' => (array_filter($amTor, static fn ($s) => ($s['anreicherung'] ?? null) === 'failed') !== []
+                    ? 'ACHTUNG: Bei mindestens einem Entwurf ist die Anreicherung gescheitert (anreicherung_fehler je Schritt) — nicht freigeben, bevor das geklärt ist. '
+                    : '')
+                    . ($entwuerfe !== []
                     ? 'Entwürfe prüfen (ref_type/ref_id, z. B. recipes.GET) und je Schritt mit planung_kaskade.FREIGABE(step_id) freigeben — die Freigabe startet Anreicherung und nächste Ebene. '
                     : 'Geplante Schritte je mit planung_kaskade.FREIGABE(step_id) annehmen — die Freigabe erzeugt den Entwurf. ')
                     . 'Danach planung_kaskade.WEITER(run_id=' . $runId . '). Freigeben ist eine fachliche Entscheidung, kein Automatismus.',
