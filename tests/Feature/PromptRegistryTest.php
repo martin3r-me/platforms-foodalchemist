@@ -32,7 +32,7 @@ const REGISTRY_KLASSEN = [
         'gp.suggest',   // Dominique 19.10. (vorher stark)
         'recipe.geschmack', 'gp.domain',
         'recipe.posten', 'recipe.garverlust', 'recipe.ruestschritt', 'vk.rollen', 'gp.piece_default_g', 'gp.verluste',
-        'gp.zaehl_einheiten', 'gp.derivat_ausbeute', 'recipe.verpackungsmasse', 'gp.la_suggest', 'gp.la_abgleich', 'gp.term_la_rank', 'recipe.eigenschaften', 'recipe.schritt_zeiten', 'recipe.sensorik', 'gp.sensorik', 'recipe.lagerung',
+        'gp.zaehl_einheiten', 'gp.derivat_ausbeute', 'recipe.verpackungsmasse', 'gp.la_suggest', 'gp.la_abgleich', 'gp.term_la_rank', 'recipe.eigenschaften', 'recipe.schritt_zeiten', 'recipe.sensorik', 'gp.sensorik', 'recipe.lagerung', 'recipe.haltbarmachung',
         'recipe.regeneration', 'vk.regeneration',
     ],
     'leicht' => [

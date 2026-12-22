@@ -292,7 +292,7 @@ class RecipeOneShotService
      * @return array<string, array{status: string, fehler?: string}>
      */
     /** Glieder, deren Prompt die Zubereitung (Schritte) liest. */
-    public const LESEN_ZUBEREITUNG = ['equipment', 'eigenschaften', 'posten', 'behaelter', 'schritt_zeiten', 'lagerung', 'eignung', 'sensorik'];
+    public const LESEN_ZUBEREITUNG = ['equipment', 'eigenschaften', 'posten', 'behaelter', 'schritt_zeiten', 'lagerung', 'haltbarmachung', 'eignung', 'sensorik'];
 
     /** Glieder, die das Equipment lesen (warten auf dessen Antwort, sonst fragt der externe Weg doppelt). */
     public const LESEN_EQUIPMENT = ['eigenschaften', 'posten', 'behaelter', 'schritt_zeiten'];
@@ -316,6 +316,8 @@ class RecipeOneShotService
             'behaelter' => fn () => $this->behaelterGlied($team, $recipe->fresh() ?? $recipe),
             'schritt_zeiten' => fn () => $this->schrittZeitenGlied($team, $recipe->fresh() ?? $recipe),
             'lagerung' => fn () => $this->lagerungsGlied($recipe->fresh() ?? $recipe),   // Übergabe A2.6
+            // Stufe 4 (22.12.2026): Haltbarmachungen samt Schritten nach der Herstellung, nur freigegebene Verfahren
+            'haltbarmachung' => fn () => $this->haltbarmachungsGlied($team, $recipe->fresh() ?? $recipe),
             // Spec 60: Aromenprofil deterministisch aus den Zutaten (ersetzt KI-Anker + Pairing-Chips).
             'aromaprofil' => fn () => $this->aromaprofilGlied($recipe->fresh() ?? $recipe),
             'eignung' => fn () => $this->eignungsGlied($team, $recipe->fresh() ?? $recipe),
@@ -342,6 +344,12 @@ class RecipeOneShotService
             // Testbefund 19.12.2026: die Lagerung liest Temperatur und Funktion, die die Eigenschaften schreiben — sonst doppelt gefragt.
             if ($name === 'lagerung' && str_starts_with((string) ($out['eigenschaften']['status'] ?? ''), 'wartet')) {
                 $out[$name] = ['status' => 'wartet_auf_eigenschaften'];
+
+                continue;
+            }
+            // Die Haltbarmachung liest Lagerart und Temperatur — erst nach der Lagerung fragen.
+            if ($name === 'haltbarmachung' && str_starts_with((string) ($out['lagerung']['status'] ?? ''), 'wartet')) {
+                $out[$name] = ['status' => 'wartet_auf_lagerung'];
 
                 continue;
             }
@@ -770,6 +778,50 @@ class RecipeOneShotService
             $recipe->forceFill($felder)->save();
 
             return ['status' => 'aktualisiert', 'storage_type' => $typ];
+        } catch (\Platform\FoodAlchemist\Exceptions\KiAuftragAusstehendException) {
+            return ['status' => 'wartet_auf_ki'];
+        } catch (\Throwable $e) {
+            return ['status' => 'fehler', 'fehler' => mb_strimwidth($e->getMessage(), 0, 300)];
+        }
+    }
+
+    /**
+     * Stufe 4: Haltbarmachungen am Basisrezept vorschlagen (Varianten + Schritte nach der Herstellung). Nur wenn das Rezept noch
+     * keine hat (sonst gepflegt, nie überschreiben) und das Team freigegebene Verfahren besitzt. Werte prüft der HaltbarmachungService.
+     *
+     * @return array{status: string, varianten?: int, verworfen?: list<string>, fehler?: string}
+     */
+    private function haltbarmachungsGlied(Team $team, FoodAlchemistRecipe $recipe): array
+    {
+        if ($recipe->is_sales_recipe) {
+            return ['status' => 'nur_basisrezept'];
+        }
+        $svc = app(\Platform\FoodAlchemist\Services\Produktion\HaltbarmachungService::class);
+        if (\Platform\FoodAlchemist\Models\FoodAlchemistRecipePreservation::where('recipe_id', $recipe->id)->exists()) {
+            return ['status' => 'gefuellt_geschuetzt'];
+        }
+        $verfahren = $svc->verfahren($team)->filter(fn ($v) => $v->istFreigegeben())->values();
+        if ($verfahren->isEmpty()) {
+            return ['status' => 'keine_freigegebenen_verfahren'];
+        }
+        try {
+            $vorschlag = app(\Platform\FoodAlchemist\Services\Ai\AiGatewayService::class)->propose('recipe.haltbarmachung', [
+                'name' => $recipe->name,
+                'zubereitung' => $recipe->preparation,
+                'zutaten' => $recipe->ingredients()->whereNull('deleted_at')->with(['gp:id,name', 'referencedRecipe:id,name'])->orderBy('position')->limit(30)->get()->map->anzeigeName()->filter()->values()->all(),
+                'temperature' => $recipe->temperature,
+                'function' => $recipe->function,
+                'lagerarten' => $recipe->lagerarten(),
+                'verfahren' => $verfahren->map(fn ($v) => [
+                    'id' => (int) $v->id, 'name' => $v->name, 'lagerart' => $v->lagerart,
+                    'max_temp_c' => $v->max_temp_c !== null ? (float) $v->max_temp_c : null,
+                    'max_haltbarkeit_tage' => (int) $v->max_haltbarkeit_tage, 'erhitzung' => $v->erhitzung,
+                ])->all(),
+            ], ['target_table' => 'foodalchemist_recipes', 'target_id' => $recipe->id]);
+
+            $erg = $svc->kiVorschlagUebernehmen($team, $recipe->id, (array) ($vorschlag->werte['varianten'] ?? []));
+
+            return ['status' => $erg['angelegt'] > 0 ? 'aktualisiert' : 'leer', 'varianten' => $erg['angelegt'], 'verworfen' => $erg['verworfen']];
         } catch (\Platform\FoodAlchemist\Exceptions\KiAuftragAusstehendException) {
             return ['status' => 'wartet_auf_ki'];
         } catch (\Throwable $e) {

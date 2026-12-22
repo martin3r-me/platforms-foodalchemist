@@ -99,7 +99,7 @@ class VorgangsRegisterService
             'doc_slugs' => ['workflow.basisrezept_anreichern', 'workflow.ki_auftraege_beantworten_stufen'],
             'feature' => 'recipe.generator',
             'prompt_keys' => ['recipe.description', 'recipe.category', 'recipe.geschmack', 'recipe.dichteklasse',
-                'recipe.regeneration', 'recipe.garverlust', 'recipe.steps', 'recipe.eigenschaften', 'recipe.lagerung',
+                'recipe.regeneration', 'recipe.garverlust', 'recipe.steps', 'recipe.eigenschaften', 'recipe.lagerung', 'recipe.haltbarmachung',
                 'recipe.equipment', 'recipe.schritt_zeiten', 'recipe.posten', 'recipe.sensorik', 'recipe.generator'],
             'antwort_features' => ['recipe.'],
             'einstieg' => 'foodalchemist.recipes.ENRICH',

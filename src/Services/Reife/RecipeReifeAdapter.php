@@ -134,6 +134,19 @@ class RecipeReifeAdapter implements ReifeAdapter
             $erfuellt[] = 'lagerung';
         }
 
+        // Stufe 4 (22.12.2026): Basisrezept ohne Haltbarmachung, obwohl das Team freigegebene Verfahren hat — der Planer kennt dann
+        // nur „frisch“ (max_vorlauf_tage). Hinweis-Schwere: nicht jedes Rezept lässt sich haltbar machen (Salat, Mayonnaise).
+        if (! $istVk && \Platform\FoodAlchemist\Models\FoodAlchemistPreservationMethod::visibleToTeam($team)->where('status', 'freigegeben')->exists()) {
+            if (\Platform\FoodAlchemist\Models\FoodAlchemistRecipePreservation::where('recipe_id', $r->id)->exists()) {
+                $erfuellt[] = 'haltbarmachung';
+            } else {
+                $luecken[] = $this->luecke('haltbarmachung', 'basisrezept', 'hinweis',
+                    'Keine Haltbarmachung hinterlegt (z. B. vakuumiert, sous-vide gegart, tiefgekühlt) — der Produktionsplaner rechnet nur mit „frisch“. '
+                        . 'Passt keins der freigegebenen Verfahren, bewusst so lassen.',
+                    'foodalchemist.recipe_haltbarmachungen.PUT');
+            }
+        }
+
         // Neuabgleich der Pilot-Rezepte (05.11.): eine OFFENE Zeile (kein GP, kein Unterrezept) fiel aus jeder Messung heraus — die EK-Zähler
         // kennen nur zugeordnete Zeilen, die Ampel stand auf grün. Offene Pflicht-Zutaten sind eine Lücke; der Weg ist das Erden.
         $offeneZutaten = self::offeneZutaten($r);
@@ -456,6 +469,7 @@ class RecipeReifeAdapter implements ReifeAdapter
         $aus[] = $aspekt('kombi_behaelter', 'wichtig', 'foodalchemist.recipe_container.PUT', 'basisrezept', 'kombidaempfer');
         $aus[] = $aspekt('schrittzeiten_abweichung', 'hinweis', $br, 'basisrezept', 'zeiten_quelle_manuell');
         $aus[] = $aspekt('mindestmenge', 'wichtig', $br, 'basisrezept');   // Wareneinsatz nach Bedarf (19.12.2026)
+        $aus[] = $aspekt('haltbarmachung', 'hinweis', 'foodalchemist.recipe_haltbarmachungen.PUT', 'basisrezept', 'freigegebene_verfahren');   // Stufe 4
         $aus[] = $aspekt('default_station_id', 'wichtig', $br, 'gericht');   // Spec 83 B2: auch am Gericht (recipes.PUT gilt für beide Ebenen)
 
         // Nur am Gericht: die VK-Vorbedingungen (T2) und die Dichteklasse fuer den Behaelter.

@@ -2262,6 +2262,23 @@ return [
                 . 'beachten; eine Haltbarkeit nur angeben, wenn sie belastbar ist (sonst Feld weglassen), nie laenger als ueblich: '
                 . 'werte = {storage_type, storage_types: [], shelf_life_chilled_days, shelf_life_frozen_days, shelf_life_dry_days}.',
         ],
+        // Stufe 4 (22.12.2026): Haltbarmachung am Basisrezept. Nur freigegebene Verfahren des Teams, Tage nie über deren Grenze;
+        // die Schritte sind die Arbeit NACH der Herstellung. Fachwissen kommt über den Kanon (prompt_key recipe.haltbarmachung).
+        'recipe.haltbarmachung' => [
+            'klasse' => 'mittel',
+            'task' => 'Schlage vor, mit welchen der mitgegebenen Verfahren (`verfahren`, nur diese ids) dieses Basisrezept haltbar gemacht '
+                . 'werden kann, damit die Kueche es vorproduzieren darf. Nur Verfahren, die fachlich zum Produkt passen (Textur, Emulsion, '
+                . 'Staerke, rohe Bestandteile, Saeure; z. B. kein Tiefkuehlen bei Mayonnaise oder Blattsalat, Einwecken nur bei Saurem, '
+                . 'Suessem oder fest Eingekochtem). Keins passt: leere Liste. haltbarkeit_tage nie ueber `max_haltbarkeit_tage` des '
+                . 'Verfahrens, kuerzer wenn das Produkt empfindlicher ist (rohes Ei, Fisch, frische Kraeuter); weglassen = Grenze des '
+                . 'Verfahrens. Hausregeln und Lagerfristen aus dem mitgegebenen Wissen gehen vor. Genau eine Variante is_standard = true: '
+                . 'so wird das Rezept in der Regel gemacht. schritte = nur die Arbeit NACH der Herstellung (Portionieren, Abfuellen, '
+                . 'Vakuumieren, Nachgaren/Pasteurisieren mit Temperatur und Zeit, Abkuehlen, Einfrieren, Etikettieren), nicht das Kochen '
+                . 'selbst. zeit_art: `einmal` je Auftrag (Etikettieren, Geraet vorbereiten), `je_durchgang` je Ansatz (Portionieren, '
+                . 'Vakuumieren), `passiv` ohne Arbeit (Nachgaren im Bad, Abkuehlen, Einfrieren); zeit_min realistisch fuer eine Grossküche, '
+                . 'zeit_je_kg_min fuer Arbeit, die mit der Menge waechst. begruendung kurz: '
+                . 'werte = {varianten: [{verfahren_id, haltbarkeit_tage, is_standard, begruendung, schritte: [{text, zeit_art, zeit_min, zeit_je_kg_min}]}]}.',
+        ],
         'recipe.equipment' => [
             'klasse' => 'leicht',
             'task' => 'Schlage das Equipment-Set fuer die Produktion aus dem mitgegebenen '
