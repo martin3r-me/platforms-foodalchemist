@@ -375,3 +375,18 @@ it('MCP: Schritte über recipe_haltbarmachungen.PUT', function () {
         ->and($r->data['haltbarmachung']['is_standard'])->toBeTrue()
         ->and($r->data['haltbarmachung']['zeit']['je_ansatz_min'])->toBe(8.0);
 });
+
+it('Variante nennt Lagerung und Auftautage ihres Verfahrens', function () {
+    $tk = $this->haltbar->verfahrenSpeichern($this->rootTeam, ['name' => 'Tiefgekühlt', 'lagerart' => 'tiefgekuehlt', 'max_temp_c' => -18, 'max_haltbarkeit_tage' => 180, 'auftau_tage' => 1, 'nach_oeffnen_tage' => 2]);
+    $v = $this->haltbar->varianteSpeichern($this->rootTeam, $this->chutney->id, ['verfahren_id' => $tk->id]);
+
+    expect($v['auftau_tage'])->toBe(1)->and($v['lagerart'])->toBe('tiefgekuehlt')->and($v['max_temp_c'])->toBe(-18.0)
+        ->and($v['nach_oeffnen_tage'])->toBe(2)->and($v['verfahren_status'])->toBe('entwurf');
+});
+
+it('MCP: status oder freigeben im POST wird klar abgelehnt', function () {
+    $ctx = new \Platform\Core\Contracts\ToolContext($this->mensch, $this->rootTeam);
+    $r = (new \Platform\FoodAlchemist\Tools\HaltbarmachungVerfahrenPostTool)->execute(['id' => $this->vakuum->id, 'status' => 'freigegeben'], $ctx);
+    expect($r->success)->toBeFalse()->and($r->errorCode)->toBe('FORBIDDEN');
+    expect($this->vakuum->refresh()->status)->toBe('entwurf');
+});
