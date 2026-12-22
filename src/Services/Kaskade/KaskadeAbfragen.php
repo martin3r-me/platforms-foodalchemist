@@ -178,6 +178,8 @@ class KaskadeAbfragen
                 'ref_id' => $s->ref_id !== null ? (int) $s->ref_id : null,
                 'parent_step_id' => $s->parent_step_id !== null ? (int) $s->parent_step_id : null,
                 'anreicherung' => $deferred['enrich']['status'] ?? null,
+                // Testbefund 22.12.2026 (Läufe 1598/1599): „failed“ ohne Grund war per MCP nicht aufklärbar.
+                'anreicherung_fehler' => $deferred['enrich']['error'] ?? null,
                 // Tiefe des Anreicherungs-Passes: bei complete_coverage=false bleiben Schritte,
                 // Sensorik, Zeiten, Equipment und Pairings leer. Headless war das nicht
                 // unterscheidbar — 'done' sah in beiden Faellen gleich aus.

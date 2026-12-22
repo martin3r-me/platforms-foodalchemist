@@ -71,9 +71,37 @@ class ProduktionszeitPreviewTool extends WareneingangTool implements ToolContrac
                 }
             }
 
+            $out = $vorschau->menge($kueche, $r, $menge);
+
             return ['recipe_id' => $r->id, 'name' => $r->name, 'team_id' => $kueche->id, 'menge_kg' => round($menge, 3)]
-                + $vorschau->menge($kueche, $r, $menge);
+                + $out + ['haltbarmachung' => $this->haltbarmachung($team, (int) $r->id, $menge, (float) ($out['durchgaenge'] ?? 1))];
         });
+    }
+
+    /**
+     * Testbefund 22.12.2026: die Vorschau zeigte die Standard-Haltbarmachung nicht. Sie steht hier GETRENNT
+     * (nicht in lohnzeit_min), so wie der Planer sie als zusatz_min je Zeile dazurechnet.
+     */
+    private function haltbarmachung(Team $team, int $recipeId, float $kg, float $durchgaenge): ?array
+    {
+        try {
+            $svc = app(\Platform\FoodAlchemist\Services\Produktion\HaltbarmachungService::class);
+            $std = collect($svc->variantenFuerRezept($team, $recipeId))->firstWhere('is_standard', true);
+        } catch (\Throwable) {
+            return null;
+        }
+        if ($std === null) {
+            return null;
+        }
+        $passiv = (float) collect($std['schritte'] ?? [])->where('zeit_art', 'passiv')->sum('zeit_min');
+
+        return [
+            'variante_id' => $std['id'], 'verfahren' => $std['verfahren'], 'nutzbar' => $std['nutzbar'] ?? null,
+            'vorlauf_tage' => $std['vorlauf_tage'],
+            'zusatz_min' => \Platform\FoodAlchemist\Services\Produktion\HaltbarmachungService::zusatzMin($std['zeit'] ?? ['einmal_min' => 0, 'je_ansatz_min' => 0, 'je_kg_min' => 0], $durchgaenge, $kg),
+            'passiv_min' => $passiv,
+            'hinweis' => 'Zusatzzeit der Standard-Haltbarmachung, nicht in lohnzeit_min enthalten; der Produktionsplaner zählt sie je Zeile dazu. Passive Schritte kosten keinen Lohn.',
+        ];
     }
 
     private function istUnterTeam(Team $oben, Team $unten): bool

@@ -91,7 +91,7 @@ class RecipeHaltbarmachungenPutTool extends FoodAlchemistTool implements ToolCon
             if (is_array($arguments['schritte'] ?? null)) {
                 $v = $v['id'] !== null
                     ? $svc->schritteSetzen($team, (int) $v['id'], $arguments['schritte'], $dry)
-                    : $v + ['hinweis' => 'Schritte werden erst geprüft, wenn die Haltbarmachung gespeichert ist (ohne dry_run).'];
+                    : $this->schritteVorschau($svc, $v, $arguments['schritte']);
             }
         } catch (NichtGefundenException $e) {
             return ToolResult::error($e->getMessage(), 'NOT_FOUND');
@@ -110,5 +110,21 @@ class RecipeHaltbarmachungenPutTool extends FoodAlchemistTool implements ToolCon
             'risk_level' => 'low', 'requires_auth' => true, 'requires_team' => true,
             'cost_class' => 'local_db', 'tags' => ['foodalchemist', 'haltbarmachung', 'rezept', 'vorlauf'],
             'related_tools' => ['foodalchemist.recipe_haltbarmachungen.GET', 'foodalchemist.production_plan.SUGGEST']];
+    }
+
+    /** Probelauf an einer noch nicht gespeicherten Variante: eigene Schritte prüfen und so zeigen, wie sie angelegt würden. */
+    private function schritteVorschau(HaltbarmachungService $svc, array $v, array $rows): array
+    {
+        $zeilen = $svc->schrittZeilen($rows);
+        $aktiv = array_filter($zeilen, fn ($r) => $r['zeit_art'] !== 'passiv');
+        $v['schritte'] = array_map(fn ($r, $i) => ['nr' => $i + 1] + $r, $zeilen, array_keys($zeilen));
+        $v['zeit'] = [
+            'einmal_min' => (float) array_sum(array_map(fn ($r) => $r['zeit_art'] === 'einmal' ? (float) $r['zeit_min'] : 0.0, $aktiv)),
+            'je_ansatz_min' => (float) array_sum(array_map(fn ($r) => $r['zeit_art'] === 'je_durchgang' ? (float) $r['zeit_min'] : 0.0, $aktiv)),
+            'je_kg_min' => (float) array_sum(array_map(fn ($r) => (float) $r['zeit_je_kg_min'], $aktiv)),
+            'quelle' => 'schritte',
+        ];
+
+        return $v;
     }
 }
