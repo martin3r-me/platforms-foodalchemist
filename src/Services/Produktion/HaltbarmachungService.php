@@ -84,6 +84,16 @@ class HaltbarmachungService
             }
         }
 
+        if (array_key_exists('vorlage_schritte', $in)) {
+            $zeilen = $this->schrittZeilen(is_array($in['vorlage_schritte']) ? $in['vorlage_schritte'] : [], 'Vorlage-Schritt');
+            $v->vorlage_schritte = $zeilen === [] ? null : $zeilen;
+        }
+        foreach (['erhitzung' => 255, 'quelle' => 255, 'name' => 120] as $f => $max) {
+            if ($v->{$f} !== null && mb_strlen((string) $v->{$f}) > $max) {
+                throw new \InvalidArgumentException("„{$f}“ ist zu lang: höchstens {$max} Zeichen, jetzt " . mb_strlen((string) $v->{$f}) . '.');
+            }
+        }
+
         $v->name = trim((string) $v->name);
         if ($v->name === '') {
             throw new \InvalidArgumentException('Das Verfahren braucht einen Namen.');
@@ -213,6 +223,7 @@ class HaltbarmachungService
 
         $x = Variante::withTrashed()->where('recipe_id', $recipe->id)->where('preservation_method_id', $verfahren->id)->first()
             ?? new Variante(['team_id' => $recipe->team_id, 'recipe_id' => $recipe->id, 'preservation_method_id' => $verfahren->id, 'created_via' => $via]);
+        $neuAngehaengt = ! $x->exists || $x->deleted_at !== null;
         $x->deleted_at = null;
         $x->haltbarkeit_tage = $tage;
         foreach (['zusatz_min_je_ansatz', 'verpackung_eur_je_ansatz', 'garverlust_pct', 'ph_wert', 'ph_gemessen_am', 'ph_gemessen_von', 'note'] as $f) {
@@ -228,16 +239,26 @@ class HaltbarmachungService
             $x->is_standard = (bool) $in['is_standard'];
         }
         $x->setRelation('verfahren', $verfahren);
+        // Vorlage-Schritte des Verfahrens nur beim ersten Anhängen und nur, wenn die Variante noch keine Schritte hat
+        $vorlage = ($in['vorlage'] ?? true) !== false && $neuAngehaengt && ! empty($verfahren->vorlage_schritte)
+            && ($x->id === null || ! Schritt::where('recipe_preservation_id', $x->id)->exists());
 
         if (! $dryRun) {
-            DB::transaction(function () use ($x, $recipe) {
+            DB::transaction(function () use ($x, $recipe, $vorlage, $verfahren) {
                 if ($x->is_standard) {   // höchstens ein Standard je Rezept
                     Variante::where('recipe_id', $recipe->id)->when($x->exists, fn ($q) => $q->whereKeyNot($x->id))
                         ->update(['is_standard' => false]);
                 }
                 $x->save();
+                if ($vorlage && ! Schritt::where('recipe_preservation_id', $x->id)->exists()) {
+                    foreach (array_values((array) $verfahren->vorlage_schritte) as $i => $r) {
+                        Schritt::create(['team_id' => $x->team_id, 'recipe_preservation_id' => $x->id, 'position' => $i + 1] + $r + ['rolle_id' => null, 'geraet' => null]);
+                    }
+                }
             });
-            $x->refresh()->load('verfahren');
+            $x->refresh()->load(['verfahren', 'schritte']);
+        } elseif ($vorlage) {
+            $x->setRelation('schritte', collect(array_values((array) $verfahren->vorlage_schritte))->map(fn ($r, $i) => new Schritt(['position' => $i + 1] + $r)));
         }
 
         return $this->varianteArr($x) + ['dry_run' => $dryRun];
@@ -270,33 +291,8 @@ class HaltbarmachungService
         GeerbtNurLesenException::wennNichtEigen($x, $team, 'Haltbarmachung');
 
         $neu = [];
-        foreach (array_values($rows) as $i => $row) {
-            $text = trim((string) ($row['text'] ?? ''));
-            if ($text === '') {
-                throw new \InvalidArgumentException('Schritt ' . ($i + 1) . ': Text fehlt.');
-            }
-            $art = (string) ($row['zeit_art'] ?? 'je_durchgang');
-            if (! in_array($art, Schritt::ZEIT_ARTEN, true)) {
-                throw new \InvalidArgumentException('Schritt ' . ($i + 1) . ': zeit_art muss einmal, je_durchgang oder passiv sein.');
-            }
-            $zahl = function ($v, string $feld) use ($i) {
-                if ($v === null || $v === '') {
-                    return null;
-                }
-                $f = (float) str_replace(',', '.', (string) $v);
-                if ($f < 0) {
-                    throw new \InvalidArgumentException('Schritt ' . ($i + 1) . ": {$feld} darf nicht negativ sein.");
-                }
-
-                return $f;
-            };
-            $neu[] = [
-                'team_id' => $x->team_id, 'recipe_preservation_id' => $x->id, 'position' => $i + 1, 'text' => $text,
-                'zeit_art' => $art, 'zeit_min' => $zahl($row['zeit_min'] ?? null, 'zeit_min'),
-                'zeit_je_kg_min' => $zahl($row['zeit_je_kg_min'] ?? null, 'zeit_je_kg_min'),
-                'rolle_id' => isset($row['rolle_id']) && $row['rolle_id'] !== '' ? (int) $row['rolle_id'] : null,
-                'geraet' => isset($row['geraet']) ? (trim((string) $row['geraet']) ?: null) : null,
-            ];
+        foreach ($this->schrittZeilen($rows) as $i => $r) {
+            $neu[] = ['team_id' => $x->team_id, 'recipe_preservation_id' => $x->id, 'position' => $i + 1] + $r;
         }
 
         if ($dryRun) {
@@ -341,17 +337,6 @@ class HaltbarmachungService
             $tage = filter_var($v['haltbarkeit_tage'] ?? null, FILTER_VALIDATE_INT);
             $tage = ($tage === false || $tage < 1) ? null : min((int) $tage, (int) $verfahren->max_haltbarkeit_tage);
             $standard = ! $standardVergeben && filter_var($v['is_standard'] ?? false, FILTER_VALIDATE_BOOL);
-            try {
-                $gespeichert = $this->varianteSpeichern($team, $recipeId, [
-                    'verfahren_id' => (int) $verfahren->id, 'haltbarkeit_tage' => $tage, 'is_standard' => $standard,
-                    'note' => isset($v['begruendung']) ? mb_strimwidth(trim((string) $v['begruendung']), 0, 500) : null,
-                ], false, 'ki');
-            } catch (\Throwable $e) {
-                $verworfen[] = 'Variante ' . ($i + 1) . ': ' . $e->getMessage();
-
-                continue;
-            }
-            $standardVergeben = $standardVergeben || $standard;
             $schritte = collect((array) ($v['schritte'] ?? []))
                 ->filter(fn ($st) => is_array($st) && trim((string) ($st['text'] ?? '')) !== '')
                 ->map(fn ($st) => [
@@ -360,6 +345,18 @@ class HaltbarmachungService
                     'zeit_min' => is_numeric($st['zeit_min'] ?? null) && (float) $st['zeit_min'] >= 0 ? (float) $st['zeit_min'] : null,
                     'zeit_je_kg_min' => is_numeric($st['zeit_je_kg_min'] ?? null) && (float) $st['zeit_je_kg_min'] >= 0 ? (float) $st['zeit_je_kg_min'] : null,
                 ])->values()->all();
+            try {
+                $gespeichert = $this->varianteSpeichern($team, $recipeId, [
+                    'verfahren_id' => (int) $verfahren->id, 'haltbarkeit_tage' => $tage, 'is_standard' => $standard,
+                    'note' => isset($v['begruendung']) ? mb_strimwidth(trim((string) $v['begruendung']), 0, 500) : null,
+                    'vorlage' => $schritte === [],   // ohne eigene Schritte: Vorlage des Verfahrens
+                ], false, 'ki');
+            } catch (\Throwable $e) {
+                $verworfen[] = 'Variante ' . ($i + 1) . ': ' . $e->getMessage();
+
+                continue;
+            }
+            $standardVergeben = $standardVergeben || $standard;
             if ($schritte !== []) {
                 $this->schritteSetzen($team, (int) $gespeichert['id'], $schritte);
             }
@@ -511,6 +508,50 @@ class HaltbarmachungService
     // ── Ausgabe ──────────────────────────────────────────────────────────────────────────────────────────────
 
     /** @return array<string,mixed> */
+    /**
+     * Schritt-Zeilen prüfen und säubern (Variante und Vorlage gleich): Text Pflicht, gültige Zeit-Art, Zahlen nicht negativ.
+     *
+     * @return list<array{text:string, zeit_art:string, zeit_min:?float, zeit_je_kg_min:?float, rolle_id:?int, geraet:?string}>
+     */
+    public function schrittZeilen(array $rows, string $wort = 'Schritt'): array
+    {
+        $out = [];
+        foreach (array_values($rows) as $i => $row) {
+            $row = (array) $row;
+            $text = trim((string) ($row['text'] ?? ''));
+            if ($text === '') {
+                throw new \InvalidArgumentException("{$wort} " . ($i + 1) . ': Text fehlt.');
+            }
+            $art = (string) ($row['zeit_art'] ?? 'je_durchgang');
+            if ($art === '') {
+                $art = 'je_durchgang';
+            }
+            if (! in_array($art, Schritt::ZEIT_ARTEN, true)) {
+                throw new \InvalidArgumentException("{$wort} " . ($i + 1) . ': zeit_art muss einmal, je_durchgang oder passiv sein.');
+            }
+            $zahl = function ($v, string $feld) use ($i, $wort) {
+                if ($v === null || $v === '') {
+                    return null;
+                }
+                $f = (float) str_replace(',', '.', (string) $v);
+                if ($f < 0) {
+                    throw new \InvalidArgumentException("{$wort} " . ($i + 1) . ": {$feld} darf nicht negativ sein.");
+                }
+
+                return $f;
+            };
+            $out[] = [
+                'text' => mb_strimwidth($text, 0, 500), 'zeit_art' => $art,
+                'zeit_min' => $zahl($row['zeit_min'] ?? null, 'zeit_min'),
+                'zeit_je_kg_min' => $zahl($row['zeit_je_kg_min'] ?? null, 'zeit_je_kg_min'),
+                'rolle_id' => isset($row['rolle_id']) && $row['rolle_id'] !== '' ? (int) $row['rolle_id'] : null,
+                'geraet' => isset($row['geraet']) ? (trim((string) $row['geraet']) ?: null) : null,
+            ];
+        }
+
+        return $out;
+    }
+
     public function verfahrenArr(Verfahren $v): array
     {
         return [
@@ -521,6 +562,7 @@ class HaltbarmachungService
             'ph_pflicht' => (bool) $v->ph_pflicht, 'ph_grenzwert' => $v->ph_grenzwert !== null ? (float) $v->ph_grenzwert : null,
             'quelle' => $v->quelle, 'team_id' => (int) $v->team_id,
             'freigegeben_am' => $v->freigegeben_am?->toIso8601String(),
+            'vorlage_schritte' => array_values((array) ($v->vorlage_schritte ?? [])),
         ];
     }
 

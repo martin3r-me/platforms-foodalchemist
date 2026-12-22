@@ -816,6 +816,7 @@ class RecipeOneShotService
                     'id' => (int) $v->id, 'name' => $v->name, 'lagerart' => $v->lagerart,
                     'max_temp_c' => $v->max_temp_c !== null ? (float) $v->max_temp_c : null,
                     'max_haltbarkeit_tage' => (int) $v->max_haltbarkeit_tage, 'erhitzung' => $v->erhitzung,
+                    'vorlage_schritte' => array_values((array) ($v->vorlage_schritte ?? [])),
                 ])->all(),
             ], ['target_table' => 'foodalchemist_recipes', 'target_id' => $recipe->id]);
 

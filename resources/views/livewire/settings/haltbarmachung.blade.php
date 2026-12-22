@@ -32,6 +32,7 @@
                                     @if($v->ph_pflicht)<x-fa::badge title="Ohne Messung unter dem Grenzwert bleibt die Variante gesperrt">pH unter {{ rtrim(rtrim(number_format((float) $v->ph_grenzwert, 2, ',', ''), '0'), ',') }}</x-fa::badge>@endif
                                 </span>
                                 @if($v->quelle)<span class="block fa-t-muted">Quelle: {{ $v->quelle }}</span>@endif
+                                @if(! empty($v->vorlage_schritte))<span class="block fa-t-muted" data-verfahren-vorlage-anzahl>Vorlage: {{ count($v->vorlage_schritte) }} {{ count($v->vorlage_schritte) === 1 ? 'Schritt' : 'Schritte' }}</span>@endif
                             </td>
                             <td class="whitespace-nowrap">
                                 {{ $lagerarten[$v->lagerart] ?? $v->lagerart }}@if($v->max_temp_c !== null), höchstens {{ rtrim(rtrim(number_format((float) $v->max_temp_c, 1, ',', ''), '0'), ',') }} °C @endif
@@ -110,7 +111,27 @@
                     <x-fa::input id="hv-ph" numeric inputmode="decimal" wire:model="form.ph_grenzwert" placeholder="4,5" />
                 </span>
             </x-fa::field>
-            <x-fa::field label="Quelle" for="hv-quelle" class="md:col-span-3"><x-fa::input id="hv-quelle" wire:model="form.quelle" placeholder="Wissens-Dossier, Herstellerwert oder Entscheid mit Datum" /></x-fa::field>
+            <x-fa::field label="Quelle" for="hv-quelle" class="md:col-span-3"><x-fa::input id="hv-quelle" wire:model="form.quelle" maxlength="255" placeholder="Wissens-Dossier, Herstellerwert oder Entscheid mit Datum" /></x-fa::field>
+            <div class="md:col-span-3 flex flex-col gap-2" data-hv-vorlage>
+                <p class="font-semibold">Vorlage-Schritte</p>
+                <p class="fa-t-muted">Arbeit nach der Herstellung, die bei diesem Verfahren immer dazugehört, zum Beispiel Kerntemperatur messen, abkühlen, vakuumieren, etikettieren. Wird ein Rezept neu mit diesem Verfahren haltbar gemacht, stehen diese Schritte schon drin und lassen sich dort anpassen. Bestehende Rezepte ändern sich nicht.</p>
+                @foreach(($form['vorlage_schritte'] ?? []) as $i => $s)
+                    <div class="flex flex-wrap items-center gap-2" wire:key="hv-vorlage-{{ $i }}" data-hv-vorlage-zeile>
+                        <span class="fa-t-muted w-6 text-right">{{ $i + 1 }}.</span>
+                        <x-fa::input class="flex-1 min-w-[14rem]" wire:model="form.vorlage_schritte.{{ $i }}.text" placeholder="z. B. Kerntemperatur messen und dokumentieren" aria-label="Schritt {{ $i + 1 }}" />
+                        <x-fa::select wire:model="form.vorlage_schritte.{{ $i }}.zeit_art" aria-label="Zeit-Art Schritt {{ $i + 1 }}">
+                            <option value="einmal">einmal je Auftrag</option>
+                            <option value="je_durchgang">je Ansatz</option>
+                            <option value="passiv">passiv (ohne Arbeit)</option>
+                        </x-fa::select>
+                        <x-fa::input class="w-20" numeric inputmode="decimal" wire:model="form.vorlage_schritte.{{ $i }}.zeit_min" placeholder="min" aria-label="Minuten Schritt {{ $i + 1 }}" />
+                        <x-fa::input class="w-24" numeric inputmode="decimal" wire:model="form.vorlage_schritte.{{ $i }}.zeit_je_kg_min" placeholder="min/kg" aria-label="Minuten je kg Schritt {{ $i + 1 }}" />
+                        @if($i > 0)<x-fa::button size="sm" variant="ghost" icon="heroicon-m-arrow-up" wire:click="vorlageHoch({{ $i }})" aria-label="nach oben" />@endif
+                        <x-fa::button size="sm" variant="ghost" icon="heroicon-m-x-mark" wire:click="vorlageEntfernen({{ $i }})" aria-label="Schritt entfernen" />
+                    </div>
+                @endforeach
+                <div><x-fa::button size="sm" variant="secondary" icon="heroicon-m-plus" wire:click="vorlageHinzufuegen" data-hv-vorlage-plus>Schritt hinzufügen</x-fa::button></div>
+            </div>
             <div class="md:col-span-3 flex gap-2">
                 <x-fa::button variant="primary" icon="heroicon-m-check" wire:click="speichern" data-hv-speichern>{{ $bearbeitenId ? 'Speichern' : 'Als Entwurf anlegen' }}</x-fa::button>
                 @if($bearbeitenId)<x-fa::button variant="ghost" wire:click="abbrechen">Abbrechen</x-fa::button>@endif

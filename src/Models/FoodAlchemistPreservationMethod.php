@@ -37,6 +37,7 @@ class FoodAlchemistPreservationMethod extends Model
         'ph_pflicht' => 'boolean',
         'ph_grenzwert' => 'decimal:2',
         'freigegeben_am' => 'datetime',
+        'vorlage_schritte' => 'array',
     ];
 
     public function istFreigegeben(): bool

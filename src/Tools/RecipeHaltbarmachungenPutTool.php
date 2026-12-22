@@ -25,7 +25,7 @@ class RecipeHaltbarmachungenPutTool extends FoodAlchemistTool implements ToolCon
     {
         return 'Hängt eine Haltbarmachung (Verfahren aus haltbarmachung_verfahren.GET) an ein Basisrezept oder ändert sie '
             . '(eindeutig je Rezept und Verfahren). haltbarkeit_tage leer = Grenze des Verfahrens; länger wird abgelehnt, kürzer ist erlaubt. '
-            . 'schritte = Arbeit NACH der Herstellung (Portionieren, Vakuumieren, Nachgaren, Abkühlen, Etikettieren), ersetzt die ganze Liste; '
+            . 'schritte = Arbeit NACH der Herstellung (Portionieren, Vakuumieren, Nachgaren, Abkühlen, Etikettieren), ersetzt die ganze Liste; ohne schritte übernimmt eine NEU angehängte Variante die Vorlage-Schritte des Verfahrens; '
             . 'je Schritt text*, zeit_art einmal | je_durchgang | passiv, zeit_min, zeit_je_kg_min, rolle_id, geraet. Mit Schritten rechnet der Planer die Zusatzzeit '
             . 'aus ihnen (passiv belastet den Posten nicht), sonst gilt zusatz_min_je_ansatz. is_standard=true: so wird das Rezept normalerweise haltbar gemacht; '
             . 'der Planer geht dann davon aus statt von frisch. '
@@ -85,6 +85,7 @@ class RecipeHaltbarmachungenPutTool extends FoodAlchemistTool implements ToolCon
                 return ToolResult::error('verfahren_id fehlt (siehe haltbarmachung_verfahren.GET).', 'VALIDATION');
             }
             $daten = array_diff_key($arguments, array_flip(['recipe_id', 'dry_run', 'entfernen', 'variante_id', 'schritte']));
+            $daten['vorlage'] = ! is_array($arguments['schritte'] ?? null);   // eigene Schritte gehen vor
             $dry = (bool) ($arguments['dry_run'] ?? false);
             $v = $svc->varianteSpeichern($team, $recipeId, $daten, $dry, 'mcp');
             if (is_array($arguments['schritte'] ?? null)) {
