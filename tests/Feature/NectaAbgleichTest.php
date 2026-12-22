@@ -633,3 +633,19 @@ it('★ Nachrechnen scheitert für ein Rezept: die anderen werden nachgerechnet,
         ->and($r['zaehler']['rezepte_nachgerechnet'])->toBe(1)
         ->and($r['zaehler']['rezepte_nachrechnen_fehler'])->toBe(1);
 });
+
+it('--voll: doppelt kodierte Necta-Bezeichnung kommt repariert an und heilt einen schon kaputten Bestand', function () {
+    // Stand wie seit 11/2026 in Produktion: FA und Necta-Stand tragen beide die kaputte Bezeichnung
+    $this->a->update(['designation' => 'KÃœMMELKÃ„SE 50X20G']);
+    $this->attrappe->daten['supplier-items'][0]['designation'] = 'KÃœMMELKÃ„SE 50X20G';
+    $this->attrappe->daten['supplier-items'][1]['designation'] = 'KLOÃŸTEIG THÃœRINGER ART';
+    DB::table('foodalchemist_necta_stand')->insert(['objekt' => 'supplier_item', 'legacy_id' => 36674788,
+        'werte' => json_encode(['designation' => 'KÃœMMELKÃ„SE 50X20G']), 'created_at' => now(), 'updated_at' => now()]);
+
+    ($this->lauf)();                                                  // nachts: legt den neuen Artikel an
+    ($this->lauf)(['voll' => true]);
+
+    expect($this->a->fresh()->designation)->toBe('KÜMMELKÄSE 50X20G')                                   // geheilt, kein Prüffall
+        ->and(FoodAlchemistSupplierItem::where('legacy_id', 36674799)->value('designation'))->toBe('KLOßTEIG THÜRINGER ART')   // neu angelegt
+        ->and(DB::table('foodalchemist_necta_pruefaelle')->where('feld', 'designation')->exists())->toBeFalse();
+});
