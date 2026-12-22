@@ -315,6 +315,61 @@ class HaltbarmachungService
     }
 
     /**
+     * KI-Vorschlag aus der Anreicherung übernehmen: nur freigegebene Verfahren, Tage auf die Grenze gekappt, höchstens ein Standard
+     * (der erste genannte), Schritte mit gültiger Zeit-Art. Ungültiges wird verworfen und genannt, nie geraten.
+     *
+     * @param  list<array<string,mixed>>  $varianten
+     * @return array{angelegt: int, verworfen: list<string>}
+     */
+    public function kiVorschlagUebernehmen(Team $team, int $recipeId, array $varianten): array
+    {
+        $angelegt = 0;
+        $verworfen = [];
+        $standardVergeben = false;
+        foreach ($varianten as $i => $v) {
+            $vid = filter_var($v['verfahren_id'] ?? null, FILTER_VALIDATE_INT);
+            try {
+                $verfahren = $vid !== false ? $this->verfahrenFinden($team, (int) $vid) : null;
+            } catch (NichtGefundenException) {
+                $verfahren = null;
+            }
+            if ($verfahren === null || $verfahren->status !== 'freigegeben') {
+                $verworfen[] = 'Variante ' . ($i + 1) . ': Verfahren ' . json_encode($v['verfahren_id'] ?? null) . ' nicht freigegeben oder unbekannt';
+
+                continue;
+            }
+            $tage = filter_var($v['haltbarkeit_tage'] ?? null, FILTER_VALIDATE_INT);
+            $tage = ($tage === false || $tage < 1) ? null : min((int) $tage, (int) $verfahren->max_haltbarkeit_tage);
+            $standard = ! $standardVergeben && filter_var($v['is_standard'] ?? false, FILTER_VALIDATE_BOOL);
+            try {
+                $gespeichert = $this->varianteSpeichern($team, $recipeId, [
+                    'verfahren_id' => (int) $verfahren->id, 'haltbarkeit_tage' => $tage, 'is_standard' => $standard,
+                    'note' => isset($v['begruendung']) ? mb_strimwidth(trim((string) $v['begruendung']), 0, 500) : null,
+                ], false, 'ki');
+            } catch (\Throwable $e) {
+                $verworfen[] = 'Variante ' . ($i + 1) . ': ' . $e->getMessage();
+
+                continue;
+            }
+            $standardVergeben = $standardVergeben || $standard;
+            $schritte = collect((array) ($v['schritte'] ?? []))
+                ->filter(fn ($st) => is_array($st) && trim((string) ($st['text'] ?? '')) !== '')
+                ->map(fn ($st) => [
+                    'text' => mb_strimwidth(trim((string) $st['text']), 0, 500),
+                    'zeit_art' => in_array($st['zeit_art'] ?? null, Schritt::ZEIT_ARTEN, true) ? $st['zeit_art'] : 'je_durchgang',
+                    'zeit_min' => is_numeric($st['zeit_min'] ?? null) && (float) $st['zeit_min'] >= 0 ? (float) $st['zeit_min'] : null,
+                    'zeit_je_kg_min' => is_numeric($st['zeit_je_kg_min'] ?? null) && (float) $st['zeit_je_kg_min'] >= 0 ? (float) $st['zeit_je_kg_min'] : null,
+                ])->values()->all();
+            if ($schritte !== []) {
+                $this->schritteSetzen($team, (int) $gespeichert['id'], $schritte);
+            }
+            $angelegt++;
+        }
+
+        return ['angelegt' => $angelegt, 'verworfen' => $verworfen];
+    }
+
+    /**
      * Zeit-Bausteine einer Variante: aus den Schritten (aktive Zeit) oder pauschal `zusatz_min_je_ansatz`.
      *
      * @return array{einmal_min: float, je_ansatz_min: float, je_kg_min: float, quelle: string}

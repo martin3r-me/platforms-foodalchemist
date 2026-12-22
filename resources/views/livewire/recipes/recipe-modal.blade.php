@@ -564,6 +564,13 @@
         </x-fa::table>
     </x-fa::section>
 
+    {{-- Stufe 4: Haltbarmachung — nur am Basisrezept; daraus rechnet der Produktionsplaner den Vorlauf --}}
+    @unless($form['is_sales_recipe'] ?? false)
+        <x-fa::section title="Haltbarmachung" icon="heroicon-o-clock" description="Wie lange vorher produziert werden darf: Verfahren, Haltbarkeit und die Arbeit nach der Herstellung." data-recipe-haltbarmachung>
+            <livewire:foodalchemist.recipes.haltbarmachung-editor :recipe-id="$recipeId" wire:key="haltbar-editor-{{ $recipeId ?? 'neu' }}" />
+        </x-fa::section>
+    @endunless
+
     {{-- EIGNUNG (M9-01k) — Detail-Panel-Kartei via section-Prop --}}
     <x-fa::section title="Eignung" icon="heroicon-o-check-badge" description="Für welches Niveau und welchen Sektor das Rezept passt.">
         @if($recipeId !== null)
