@@ -305,8 +305,8 @@ class Browser extends Component
         try {
             $service = app(\Platform\FoodAlchemist\Services\Knowledge\KnowledgeService::class);
             if ($this->creating) {
+                // create() reiht das Embedding selbst ein (aktive Dossiers), kein zweites reembed().
                 $doc = $service->create($team, $this->form + ['source' => 'ui']);
-                $this->reembed((int) $doc->id);
             } else {
                 $owned = $this->eigenesDoc((int) $this->selectedId);
                 if ($owned === null) return;
