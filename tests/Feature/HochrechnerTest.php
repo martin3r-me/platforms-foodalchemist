@@ -346,3 +346,22 @@ it('Rundung: Anzeige wie beim Speichern (g/ml ganz, unter 10 eine Stelle; kg/l 3
         ->and(Hochrechnung::zahl('1.000,5'))->toBe(1000.5)->and(Hochrechnung::zahl('2.5'))->toBe(2.5)
         ->and(Hochrechnung::eingabeText(1000.5))->toBe('1000,5');
 });
+
+it('Handy: hochgerechnet zeigen Menge und Arbeitszeit die Zielmenge, nicht den Ansatz', function () {
+    $this->sauce->update(['work_time_min' => 20, 'variable_work_time_min' => 2, 'variable_work_time_basis' => 'kg']);
+    $kern = function ($lw) {
+        preg_match('/data-fa-kernwerte.*?<\/dl>/s', $lw->html(), $m);
+
+        return preg_replace('/\s+/', ' ', strip_tags($m[0] ?? ''));
+    };
+    $lw = Livewire::withCookie(HandyLesemodus::COOKIE, '1')->test(RezeptDetail::class, ['recipeId' => $this->sauce->id]);
+    $vorher = $kern($lw);
+    expect($vorher)->toContain('Ausbeute')->toContain('10 kg');
+    preg_match('/Arbeitszeit (\d+) min/', $vorher, $a);
+
+    $lw->set('hochZielKg', '50');
+    $nachher = $kern($lw);
+    preg_match('/Arbeitszeit (\d+) min/', $nachher, $b);
+    expect($nachher)->toContain('Menge')->toContain('50 kg')->not->toContain('Ausbeute')
+        ->and((int) ($b[1] ?? 0))->toBeGreaterThan((int) ($a[1] ?? 0));
+});

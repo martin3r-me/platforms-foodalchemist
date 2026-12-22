@@ -320,16 +320,20 @@ class DetailPanel extends Component
         $ekKg = $k !== null ? $k['ek_per_kg'] : $rezept->ek_per_kg_eur;
         $vollstaendig = $k !== null ? ($k['n_total'] > 0 && $k['n_priced'] >= $k['n_total']) : ($rezept->ek_n_ingredients_total > 0 && $rezept->ek_n_ingredients_priced >= $rezept->ek_n_ingredients_total);
         $ausbeute = $rezept->yield_kg_manual ?? $rezept->yield_kg;
-        $arbeitMin = $this->handyArbeitszeit($team, $rezept, $ausbeute !== null ? (float) $ausbeute : null);
+        $hoch = $rezept->is_sales_recipe ? null : $this->hochrechnung($rezept);   // #1003 Hochrechnen (Ansicht)
+        // Hochgerechnet: Menge und Arbeitszeit für die Zielmenge (Durchgänge, Gerät, Zeit je kg), nicht für den Ansatz
+        $zielKg = ($hoch['aktiv'] ?? false) && ($hoch['ziel_kg'] ?? null) !== null ? (float) $hoch['ziel_kg'] : null;
+        $mengeKg = $zielKg ?? ($ausbeute !== null ? (float) $ausbeute : null);
+        $arbeitMin = $this->handyArbeitszeit($team, $rezept, $mengeKg);
 
         return view('foodalchemist::livewire.handy.rezept-handbuch', [
             'art' => 'rezept',
             'rezept' => $rezept,
             'karte' => app(\Platform\FoodAlchemist\Services\Ausgabe\HandyDetailService::class)->karte($team, $rezept),
             'formen' => collect(),
-            'hoch' => $rezept->is_sales_recipe ? null : $this->hochrechnung($rezept),   // #1003 Hochrechnen (Ansicht)
+            'hoch' => $hoch,
             'kennzahlen' => [
-                ['label' => 'Ausbeute', 'value' => $ausbeute !== null ? rtrim(rtrim(number_format((float) $ausbeute, 2, ',', '.'), '0'), ',') . ' kg' : 'fehlt', 'fehlt' => $ausbeute === null],
+                ['label' => $zielKg !== null ? 'Menge' : 'Ausbeute', 'value' => $mengeKg !== null ? rtrim(rtrim(number_format($mengeKg, 2, ',', '.'), '0'), ',') . ' kg' : 'fehlt', 'fehlt' => $mengeKg === null],
                 ['label' => 'Arbeitszeit', 'value' => $arbeitMin !== null ? $arbeitMin . ' min' : 'fehlt', 'fehlt' => $arbeitMin === null],
                 // Auflage 4: eine Teilsumme ist nie ein Preis — „ab …"
                 ['label' => 'EK je kg', 'value' => $ekKg !== null ? ($vollstaendig ? '' : 'ab ') . number_format((float) $ekKg, 2, ',', '.') . ' €' : 'fehlt', 'fehlt' => $ekKg === null],
