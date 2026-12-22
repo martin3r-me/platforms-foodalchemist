@@ -231,6 +231,8 @@ return [
     \Platform\FoodAlchemist\Tools\GpsReplaceTool::class,
     \Platform\FoodAlchemist\Tools\GpsSearchTool::class,
     \Platform\FoodAlchemist\Tools\GpsStatusTool::class,
+    \Platform\FoodAlchemist\Tools\HaltbarmachungVerfahrenGetTool::class,
+    \Platform\FoodAlchemist\Tools\HaltbarmachungVerfahrenPostTool::class,
     \Platform\FoodAlchemist\Tools\IngestImportTool::class,
     \Platform\FoodAlchemist\Tools\IngestStatusTool::class,
     \Platform\FoodAlchemist\Tools\InhalteKopieTool::class,
@@ -520,6 +522,8 @@ return [
     \Platform\FoodAlchemist\Tools\RecipeFindingsRunPostTool::class,
     \Platform\FoodAlchemist\Tools\RecipeFindingsSearchTool::class,
     \Platform\FoodAlchemist\Tools\RecipeGpZuBasisrezeptPostTool::class,   // Gericht = nur Basisrezepte (17.11.2026): Altbestand umbauen
+    \Platform\FoodAlchemist\Tools\RecipeHaltbarmachungenGetTool::class,
+    \Platform\FoodAlchemist\Tools\RecipeHaltbarmachungenPutTool::class,
     \Platform\FoodAlchemist\Tools\RecipeImageGenerateTool::class,   // KI-Bilder als MCP
     \Platform\FoodAlchemist\Tools\RecipeIngredientsPutTool::class,
     \Platform\FoodAlchemist\Tools\RecipeKlassePostTool::class,

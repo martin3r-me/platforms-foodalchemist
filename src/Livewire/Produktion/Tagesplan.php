@@ -202,6 +202,18 @@ class Tagesplan extends Component
         }
     }
 
+    /** Stufe 4: Haltbarmachung der Zeile wählen ('' = ohne). Der Vorlauf bleibt, wird aber gegen die Haltbarkeit geprüft. */
+    public function haltbarmachungSetzen(int $lineId, string $wert, ProductionOrderService $svc): void
+    {
+        $this->fehler = null;
+        try {
+            $team = Auth::user()?->currentTeamRelation ?? abort(403, 'Kein Team zugeordnet.');
+            $svc->assignLine($team, $lineId, ['recipe_preservation_id' => $wert === '' ? null : (int) $wert]);
+        } catch (\Throwable $e) {
+            $this->fehler = $e->getMessage();
+        }
+    }
+
     public function render(ProductionCapacityService $kap)
     {
         $team = Auth::user()?->currentTeamRelation;
@@ -237,6 +249,9 @@ class Tagesplan extends Component
             'zeilenNachTag' => $zeilenNachTag,
             'dashboard' => $abfrage->dashboard($zeilen, $auslastung, $von, $bis),
             'tagDetail' => $tagDetail,
+            // Stufe 4: freigegebene Haltbarmachungen je Rezept (Auswahl je Zeile)
+            'haltbarOptionen' => app(\Platform\FoodAlchemist\Services\Produktion\HaltbarmachungService::class)
+                ->optionen($zeilen->pluck('recipe_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all()),
             'postenListe' => $team !== null
                 ? FoodAlchemistProductionStation::visibleToTeam($team)->where('is_inactive', false)
                     ->orderBy('sort_order')->orderBy('name')->get(['id', 'name'])

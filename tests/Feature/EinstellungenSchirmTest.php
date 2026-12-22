@@ -95,7 +95,7 @@ it('E-4: Unter-Reiter gleichrangig, Grundeinstellungen vorn, seltene hinten; Suc
 
     $html = Livewire::test(Einstellungen::class)->call('tabWaehlen', 'kueche')->html();
     preg_match_all('/data-settings-unter-reiter-knopf="([a-z-]+)"/', $html, $knoepfe);
-    expect($knoepfe[1])->toBe(['kennzahlen', 'ausstattung', 'flaechen', 'posten', 'kueche', 'rollen', 'behaelter', 'hausstandards'])   // Grund vorn, seltene hinten
+    expect($knoepfe[1])->toBe(['kennzahlen', 'ausstattung', 'flaechen', 'posten', 'kueche', 'rollen', 'haltbarmachung', 'behaelter', 'hausstandards'])   // Grund vorn, seltene hinten
         ->and($html)->not->toContain('data-settings-erweitert-trenner')
         ->and($html)->toContain('mwst mehrwertsteuer')                                                    // Stichwort der Kalkulation (anderer Reiter)
         ->toContain('data-settings-link="mwst-rundung"');

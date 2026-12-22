@@ -58,6 +58,7 @@ class ProductionOrderService
         'manual_ansaetze', 'is_manual_ansaetze',   // Küchen-Override der Ansätze
         'is_struck', 'struck_reason',              // gestrichen
         'station_id', 'assignee', 'vorlauf_tage',  // E3: Zuteilung (Posten · Name · Vorlauf)
+        'recipe_preservation_id',                  // Stufe 4: gewählte Haltbarmachung
     ];
 
     /** Freie Positionen sortieren in ein eigenes Zahlenband, damit der Recompute sie nie umnummeriert. */
@@ -396,8 +397,28 @@ class ProductionOrderService
         if (array_key_exists('assignee', $input)) {
             $line->assignee = mb_substr(trim((string) $input['assignee']), 0, 120) ?: null;
         }
+        // Stufe 4: Haltbarmachung wählen (null = ohne). Nur freigegebene, zum Rezept passende Varianten.
+        $haltbar = app(HaltbarmachungService::class);
+        if (array_key_exists('recipe_preservation_id', $input)) {
+            $line->recipe_preservation_id = $input['recipe_preservation_id'] !== null && $input['recipe_preservation_id'] !== ''
+                ? $haltbar->fuerZeile($team, (int) $input['recipe_preservation_id'], $line->recipe_id !== null ? (int) $line->recipe_id : null)->id
+                : null;
+        }
         if (array_key_exists('vorlauf_tage', $input)) {
-            $line->vorlauf_tage = max(0, min(self::MAX_VORLAUF_TAGE, (int) $input['vorlauf_tage']));
+            $vorlauf = max(0, (int) $input['vorlauf_tage']);
+            $line->vorlauf_tage = $line->recipe_preservation_id === null ? min(self::MAX_VORLAUF_TAGE, $vorlauf) : $vorlauf;
+        }
+        // Regel 2: mit Haltbarmachung darf der Vorlauf deren Haltbarkeit (minus Puffer) nicht überschreiten.
+        // Nur prüfen, wenn Vorlauf oder Haltbarmachung geändert werden — Posten/Name bleiben auch an einer Zeile
+        // änderbar, deren Verfahren inzwischen gesperrt ist (die Zeile zeigt das Verfahren dann als nicht nutzbar).
+        if ($line->recipe_preservation_id !== null
+            && (array_key_exists('recipe_preservation_id', $input) || array_key_exists('vorlauf_tage', $input))) {
+            $variante = $haltbar->fuerZeile($team, (int) $line->recipe_preservation_id, $line->recipe_id !== null ? (int) $line->recipe_id : null);
+            $max = $haltbar->vorlaufTage($variante);
+            if ((int) $line->vorlauf_tage > $max) {
+                throw new \RuntimeException("Mit „{$variante->verfahren->name}“ höchstens {$max} Tage Vorlauf "
+                    . "({$haltbar->haltbarkeitTage($variante)} Tage haltbar, " . HaltbarmachungService::RESTHALTBARKEIT_PUFFER_TAGE . ' Tag Rest am Liefertag).');
+            }
         }
         $line->save();
 
@@ -1041,6 +1062,8 @@ class ProductionOrderService
                 'done_at' => $l->done_at?->format('d.m.Y H:i'),
                 'zubereitung' => $l->zubereitung,
                 'schritte' => $l->steps_snapshot ?? [],   // Spec 27 (leer = Alt-Auftrag → Text-Fallback)
+                // Stufe 4: gewählte Haltbarmachung mit ihren Schritten nach der Herstellung (live aus der Variante)
+                'haltbarmachung' => app(HaltbarmachungService::class)->fuerBlatt($l->recipe_preservation_id !== null ? (int) $l->recipe_preservation_id : null),
                 'regenerationen' => $l->regen_snapshot ?? [],      // §3.2 (leer = Alt-Auftrag → Darreichungs-Skalare)
                 'anrichte_schritte' => $l->plating_snapshot ?? [], // §3.3 (leer = Alt-Auftrag → plating_text)
                 'darreichung' => $l->darreichung,
@@ -1278,6 +1301,8 @@ class ProductionOrderService
                 'arbeitszeit_min' => $l->arbeitszeit_min !== null ? (int) $l->arbeitszeit_min : null,
                 'zubereitung' => $l->zubereitung,
                 'schritte' => $l->steps_snapshot ?? [],   // Spec 27 (leer = Alt-Auftrag → Text-Fallback)
+                // Stufe 4: gewählte Haltbarmachung mit ihren Schritten nach der Herstellung (live aus der Variante)
+                'haltbarmachung' => app(HaltbarmachungService::class)->fuerBlatt($l->recipe_preservation_id !== null ? (int) $l->recipe_preservation_id : null),
                 'darreichung' => $l->darreichung,
                 'zutaten' => $l->zutaten,
             ])->values()->all(),

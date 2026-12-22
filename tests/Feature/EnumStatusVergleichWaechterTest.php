@@ -36,6 +36,10 @@ const ENUM_STATUS_GEPRUEFT = [
     'src/Services/GpStamm/GpBereinigenService.php', 'src/Services/GpStamm/GpUmhaengenService.php', 'src/Services/GpPaket/GpPaketVerknuepfer.php',
     // Freigabe-Sperre (98 · 1.1f): Rohzeilen aus DB::table, Rezept vergleicht RecipeStatus::…->value, Concept.status ist eine String-Spalte
     'src/Services/Rezept/FreigabeSperre.php',
+    // Stufe 4 Haltbarmachung: PreservationMethod.status ist eine String-Spalte (entwurf | freigegeben | gesperrt), kein Enum-Cast
+    'src/Models/FoodAlchemistPreservationMethod.php', 'src/Services/Produktion/HaltbarmachungService.php',
+    'src/Tools/HaltbarmachungVerfahrenPostTool.php', 'src/Livewire/Settings/Haltbarmachung.php',
+    'resources/views/livewire/settings/haltbarmachung.blade.php',
 ];
 
 function enumStatusTreffer(): array

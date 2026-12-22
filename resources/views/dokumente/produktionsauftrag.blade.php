@@ -263,6 +263,18 @@
                 ])
             @endif
 
+            {{-- Stufe 4: Haltbarmachung — was nach der Herstellung zu tun ist, und wie es gelagert wird. --}}
+            @if(! empty($z['haltbarmachung']))
+                <h3 data-blatt-haltbar>Haltbarmachung: {{ $z['haltbarmachung']['name'] }}</h3>
+                <p>{{ ['gekuehlt' => 'Gekühlt', 'tiefgekuehlt' => 'Tiefgekühlt', 'trocken' => 'Ungekühlt'][$z['haltbarmachung']['lagerart']] ?? $z['haltbarmachung']['lagerart'] }}@if($z['haltbarmachung']['max_temp_c'] !== null), höchstens {{ rtrim(rtrim(number_format($z['haltbarmachung']['max_temp_c'], 1, ',', ''), '0'), ',') }} °C @endif · haltbar {{ $z['haltbarmachung']['haltbarkeit_tage'] }} Tage</p>
+                @include('foodalchemist::dokumente.partials.schritt-karten', [
+                    'schritte' => $z['haltbarmachung']['schritte'],
+                    'zubereitung' => null,
+                    'mitFotos' => false,
+                    'istPdf' => $pdf,
+                ])
+            @endif
+
             {{-- §3.3 Anrichten: eingefrorene Schritte samt Fotos (Adressat ist der Pass). --}}
             @if(($z['darreichung']['zeitplanung']['vor_ort_minutes'] ?? 0) > 0)
                 <p><strong>Service vor Ort:</strong> {{ $z['darreichung']['zeitplanung']['vor_ort_minutes'] }} Personenminuten, separat von der Küchenarbeit.</p>
