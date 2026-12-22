@@ -143,3 +143,32 @@ it('Einstellungen: Vorlage pflegen, leere Zeilen fallen weg; Editor füllt beim 
         ->set('neuesVerfahren', (string) $tk->id)->call('hinzufuegen')->assertSet('fehler', null);
     expect(($this->texte)())->toBe(['Vakuumieren', 'Schockfrosten']);
 });
+
+it('Testbefund 22.12.: dry_run mit eigenen Schritten zeigt sie samt Zeit, schreibt aber nichts', function () {
+    $r = (new RecipeHaltbarmachungenPutTool)->execute(['recipe_id' => $this->rezept->id, 'verfahren_id' => $this->vakuum->id, 'dry_run' => true,
+        'schritte' => [['text' => 'Test', 'zeit_art' => 'einmal', 'zeit_min' => 1], ['text' => 'Ruhen', 'zeit_art' => 'passiv', 'zeit_min' => 20]]], $this->ctx);
+    expect($r->success)->toBeTrue($r->error ?? '');
+    $h = $r->data['haltbarmachung'];
+    expect(array_column($h['schritte'], 'text'))->toBe(['Test', 'Ruhen'])
+        ->and($h['zeit']['einmal_min'])->toBe(1.0)->and($h['zeit']['je_ansatz_min'])->toBe(0.0)
+        ->and(Variante::where('recipe_id', $this->rezept->id)->exists())->toBeFalse();
+
+    $bad = (new RecipeHaltbarmachungenPutTool)->execute(['recipe_id' => $this->rezept->id, 'verfahren_id' => $this->vakuum->id, 'dry_run' => true,
+        'schritte' => [['text' => '']]], $this->ctx);
+    expect($bad->success)->toBeFalse();
+});
+
+it('Testbefund 22.12.: produktionszeit.PREVIEW zeigt die Standard-Haltbarmachung getrennt von der Lohnzeit', function () {
+    $this->svc->freigeben($this->rootTeam, $this->vakuum->id, $this->mensch);
+    $this->svc->varianteSpeichern($this->rootTeam, $this->rezept->id, ['verfahren_id' => $this->vakuum->id, 'is_standard' => true]);
+
+    $r = (new \Platform\FoodAlchemist\Tools\ProduktionszeitPreviewTool)->execute(['recipe_id' => $this->rezept->id, 'menge_kg' => 10], $this->ctx);
+    expect($r->success)->toBeTrue($r->error ?? '');
+    $h = $r->data['haltbarmachung'];
+    expect($h['verfahren'])->toBe('Vakuumiert')->and($h['nutzbar'])->toBeTrue()->and($h['vorlauf_tage'])->toBe(6)
+        ->and($h['zusatz_min'])->toBe(5)->and($h['passiv_min'])->toEqual(30);
+
+    $ohne = FoodAlchemistRecipe::create(['team_id' => $this->rootTeam->id, 'recipe_key' => 'jus', 'name' => 'Jus', 'status' => 'draft', 'is_sales_recipe' => false, 'yield_kg' => 2.0]);
+    $r2 = (new \Platform\FoodAlchemist\Tools\ProduktionszeitPreviewTool)->execute(['recipe_id' => $ohne->id, 'menge_kg' => 2], $this->ctx);
+    expect($r2->data['haltbarmachung'])->toBeNull();
+});
