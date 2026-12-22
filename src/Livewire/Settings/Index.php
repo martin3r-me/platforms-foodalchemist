@@ -109,6 +109,8 @@ class Index extends Component
         // Spec 61/75: was die Plattform-Rollen im FA dürfen + Häkchen „darf Rechnungen freigeben" — Rechte, nicht Kosten.
         'zugriffsrechte' => ['label' => 'Zugriffsrechte', 'hint' => 'Was Mitglieder und Betrachter dürfen, wer Rechnungen freigibt'],
         'rollen' => ['label' => 'Küchenrollen & Stundensätze', 'hint' => 'Küchenrollen mit Stundensatz für Kapazität und Produktionskosten'],
+        // Stufe 4 Auto-Produktionsplaner: Verfahren der Haltbarmachung (Grenze für den Vorlauf), Freigabe nur durch Menschen.
+        'haltbarmachung' => ['label' => 'Haltbarmachung', 'hint' => 'Verfahren wie vakuumiert oder tiefgekühlt mit höchster Haltbarkeit; freigegebene Verfahren nutzt der Produktionsplaner für den Vorlauf'],
 
         // — Ausgabe & Betrieb —
         // Spec 43: visueller Struktur-Builder für Präsentations-Designs (Block-Palette · Live-Vorschau · Tokens)
@@ -142,7 +144,7 @@ class Index extends Component
     public const GRUPPEN = [
         'uebersicht' => ['label' => 'Übersicht', 'sektionen' => ['start']],
         'team' => ['label' => 'Team & Zugriff', 'sektionen' => ['zugriffsrechte', 'unter-teams', 'plan-nutzung', 'kennzeichnungslegende']],
-        'kueche' => ['label' => 'Küche & Produktion', 'sektionen' => ['teamprofil', 'kueche', 'posten', 'rollen', 'behaelter', 'hausstandards']],
+        'kueche' => ['label' => 'Küche & Produktion', 'sektionen' => ['teamprofil', 'kueche', 'posten', 'rollen', 'haltbarmachung', 'behaelter', 'hausstandards']],
         'einkauf' => ['label' => 'Einkauf & Lager', 'sektionen' => ['einkauf']],
         'kalkulation' => ['label' => 'Kalkulation & Preise', 'sektionen' => ['kalkulation', 'herstellkosten', 'aufschlagsklassen', 'leistungskategorien', 'betriebe']],
         'stil' => ['label' => 'Küchenstil & Ausgabe', 'sektionen' => ['food-dna', 'dna-felder', 'kunde-dna', 'schreibstile', 'brief-vorlagen', 'praesentations-designs', 'etiketten', 'speiseplan-chips']],
@@ -257,6 +259,7 @@ class Index extends Component
         'posten' => 'Arbeitsplatz Kapazität Minuten Besetzung Topf Deckel',
         'zugriffsrechte' => 'Rechte Rolle Mitglieder Betrachter Rechnungsfreigabe Support Bereiche Kontingente',
         'rollen' => 'Küchenchef Koch Hilfskoch Stundensatz Kostenträger',
+        'haltbarmachung' => 'Haltbarkeit Vakuum sous-vide tiefgekühlt Pasteurisieren Einkochen Vorlauf Vorproduktion Freigabe pH',
         'praesentations-designs' => 'Design Farben Schrift Kundenbuch CSS Branding',
         'betriebe' => 'Kalkulationsprofil Outlet Ausgabestelle Marge Logo Vorlage Standort',
         'unter-teams' => 'Standort Freigabe Sammlung Unter-Team',

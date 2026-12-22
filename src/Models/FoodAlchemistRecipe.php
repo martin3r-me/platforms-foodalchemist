@@ -311,6 +311,12 @@ class FoodAlchemistRecipe extends Model
         return $this->hasMany(FoodAlchemistRecipeDarreichung::class, 'recipe_id');
     }
 
+    /** Stufe 4 · Haltbarmachungen als Varianten am Basisrezept (vakuumiert, tiefgekühlt, …). */
+    public function haltbarmachungen(): HasMany
+    {
+        return $this->hasMany(FoodAlchemistRecipePreservation::class, 'recipe_id');
+    }
+
     /** @deprecated #486 deutscher Alias → presentations() */
     public function darreichungen(): HasMany
     {

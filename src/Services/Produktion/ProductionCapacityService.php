@@ -153,6 +153,7 @@ class ProductionCapacityService
                 'l.benoetigt_ansaetze', 'l.basis_yield_kg', 'l.produzierte_menge_kg',
                 'l.blocked_reason', 'l.blocked_note', 'l.skipped_reason', 'l.started_at', 'l.updated_at',
                 'l.line_status',                       // Spec 30 E6: Küchen-Checkliste
+                'l.recipe_preservation_id',            // Stufe 4: gewählte Haltbarmachung
                 'o.status as auftrag_status',          // abgehakt wird nur im laufenden Auftrag
                 'o.updated_at as auftrag_updated_at',
                 's.name as station',

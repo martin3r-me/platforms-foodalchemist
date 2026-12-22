@@ -33,7 +33,8 @@ class ProductionOrdersLineAssignTool extends FoodAlchemistTool implements ToolCo
     {
         return 'Teilt eine Produktionszeile einem Posten zu, setzt den Verantwortlichen (freier Name) und den '
             . 'Vorlauf in Tagen vor dem Liefertag (0 = am Tag selbst). Auch im laufenden Auftrag erlaubt. '
-            . 'Nur eigene Aufträge.';
+            . 'haltbarmachung_id wählt eine freigegebene Haltbarmachung des Rezepts (recipe_haltbarmachungen.GET; null = ohne): '
+            . 'mit ihr darf der Vorlauf über 14 Tage gehen, aber nie über ihre Haltbarkeit minus 1 Tag. Nur eigene Aufträge.';
     }
 
     public function getSchema(): array
@@ -44,7 +45,8 @@ class ProductionOrdersLineAssignTool extends FoodAlchemistTool implements ToolCo
                 'line_id' => ['type' => 'integer'],
                 'station_id' => ['description' => 'Ganzzahl oder null — Posten; null = unverplant'],
                 'assignee' => ['description' => 'Text oder null — Verantwortlich (freier Name); "" oder null löscht'],
-                'vorlauf_tage' => ['type' => 'integer', 'description' => '0–14 Tage vor dem Liefertag'],
+                'vorlauf_tage' => ['type' => 'integer', 'description' => '0–14 Tage vor dem Liefertag; mit Haltbarmachung bis zu deren Grenze'],
+                'haltbarmachung_id' => ['description' => 'Ganzzahl oder null — Haltbarmachung des Rezepts; null = ohne'],
             ],
             'required' => ['line_id'],
         ];
@@ -58,8 +60,11 @@ class ProductionOrdersLineAssignTool extends FoodAlchemistTool implements ToolCo
         }
 
         $input = array_intersect_key($arguments, array_flip(['station_id', 'assignee', 'vorlauf_tage']));
+        if (array_key_exists('haltbarmachung_id', $arguments)) {
+            $input = ['recipe_preservation_id' => $arguments['haltbarmachung_id']] + $input;   // vor dem Vorlauf setzen
+        }
         if ($input === []) {
-            return ToolResult::error('Nichts zu ändern — station_id, assignee oder vorlauf_tage angeben.', 'NO_CHANGE');
+            return ToolResult::error('Nichts zu ändern — station_id, assignee, vorlauf_tage oder haltbarmachung_id angeben.', 'NO_CHANGE');
         }
 
         try {
@@ -76,6 +81,7 @@ class ProductionOrdersLineAssignTool extends FoodAlchemistTool implements ToolCo
             'station' => $line->station?->name,
             'assignee' => $line->assignee,
             'vorlauf_tage' => (int) $line->vorlauf_tage,
+            'haltbarmachung_id' => $line->recipe_preservation_id !== null ? (int) $line->recipe_preservation_id : null,
             'plan_date' => $line->plan_date?->toDateString(),
         ]);
     }

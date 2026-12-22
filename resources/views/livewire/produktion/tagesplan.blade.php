@@ -285,6 +285,14 @@
                     {{-- Vorschlag steht OBEN: er ist die offene Entscheidung, nicht ein Nachtrag unter der Liste. --}}
                     <x-fa::notice tone="info" title="Vorschlag zur Verteilung" class="mb-4" data-tagesplan-vorschlag>
                         {{ $vorschlag['aenderungen'] }} {{ (int) $vorschlag['aenderungen'] === 1 ? 'Änderung' : 'Änderungen' }} am Vorlauf, damit die Posten nicht über Last laufen.
+                        @php $mitHaltbar = collect($vorschlag['vorschlag'])->whereNotNull('haltbarmachung'); @endphp
+                        @if($mitHaltbar->isNotEmpty())
+                            <ul class="mt-1 list-disc pl-5" data-tagesplan-vorschlag-haltbar>
+                                @foreach($mitHaltbar as $h)
+                                    <li>{{ $h['rezept'] }}: {{ $h['vorlauf_tage'] }} {{ $h['vorlauf_tage'] === 1 ? 'Tag' : 'Tage' }} vor, {{ $h['haltbarmachung'] }}, +{{ $h['zusatz_min'] }} min @if($h['auftauen_am'])· auftauen am {{ \Illuminate\Support\Carbon::parse($h['auftauen_am'])->format('d.m.') }}@endif</li>
+                                @endforeach
+                            </ul>
+                        @endif
                         <x-slot:actions>
                             <x-fa::button size="sm" variant="ghost" wire:click="vorschlagVerwerfen">Verwerfen</x-fa::button>
                             <x-fa::button size="sm" variant="secondary" icon="heroicon-m-check" wire:click="vorschlagUebernehmen">Vorschlag übernehmen</x-fa::button>
@@ -400,6 +408,16 @@
                                                             <td class="num w-px">
                                                                 <x-fa::input size="sm" numeric inputmode="numeric" value="{{ $z->vorlauf_tage }}" wire:change="vorlaufSetzen({{ $z->id }}, $event.target.value)"
                                                                              class="w-16" title="Tage Vorlauf vor dem Liefertag" aria-label="Vorlauf in Tagen für {{ $z->name }}" data-tagesplan-vorlauf />
+                                                                @if(! empty(($haltbarOptionen ?? [])[(int) $z->recipe_id] ?? []))
+                                                                    {{-- Stufe 4: Haltbarmachung wählen; sie erlaubt mehr Vorlauf (Haltbarkeit minus 1 Tag) --}}
+                                                                    <select wire:change="haltbarmachungSetzen({{ $z->id }}, $event.target.value)" aria-label="Haltbarmachung für {{ $z->name }}"
+                                                                            class="fa-t-label mt-1 block rounded border border-[var(--fa-line)] px-1 py-0.5" data-tagesplan-haltbar>
+                                                                        <option value="">frisch, ohne</option>
+                                                                        @foreach($haltbarOptionen[(int) $z->recipe_id] as $o)
+                                                                            <option value="{{ $o['id'] }}" @selected((int) ($z->recipe_preservation_id ?? 0) === $o['id'])>{{ $o['name'] }} (bis {{ $o['vorlauf'] }} T.)</option>
+                                                                        @endforeach
+                                                                    </select>
+                                                                @endif
                                                             </td>
                                                         </tr>
                                                     @endforeach
@@ -443,6 +461,14 @@
             @if($vorschlag !== null)
                 <x-fa::notice tone="info" title="Vorschlag zur Verteilung" data-tagesplan-vorschlag>
                     {{ $vorschlag['aenderungen'] }} {{ (int) $vorschlag['aenderungen'] === 1 ? 'Änderung' : 'Änderungen' }} am Vorlauf, damit die Posten nicht über Last laufen.
+                        @php $mitHaltbar = collect($vorschlag['vorschlag'])->whereNotNull('haltbarmachung'); @endphp
+                        @if($mitHaltbar->isNotEmpty())
+                            <ul class="mt-1 list-disc pl-5" data-tagesplan-vorschlag-haltbar>
+                                @foreach($mitHaltbar as $h)
+                                    <li>{{ $h['rezept'] }}: {{ $h['vorlauf_tage'] }} {{ $h['vorlauf_tage'] === 1 ? 'Tag' : 'Tage' }} vor, {{ $h['haltbarmachung'] }}, +{{ $h['zusatz_min'] }} min @if($h['auftauen_am'])· auftauen am {{ \Illuminate\Support\Carbon::parse($h['auftauen_am'])->format('d.m.') }}@endif</li>
+                                @endforeach
+                            </ul>
+                        @endif
                     <x-slot:actions>
                         <x-fa::button size="sm" variant="ghost" wire:click="vorschlagVerwerfen">Verwerfen</x-fa::button>
                         <x-fa::button size="sm" variant="secondary" icon="heroicon-m-check" wire:click="vorschlagUebernehmen">Vorschlag übernehmen</x-fa::button>

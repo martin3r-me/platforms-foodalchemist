@@ -129,6 +129,7 @@ final class FaBereiche
         // Produktion
         ['production_', 'produktion'], ['produktionsblatt', 'produktion'], ['produktionszeit', 'produktion'], ['labels', 'produktion'], ['label_templates', 'produktion'],
         ['printers', 'produktion'], ['behaelter_bedarf', 'produktion'],
+        ['haltbarmachung', 'produktion'],   // Stufe 4: Verfahren der Haltbarmachung (recipe_haltbarmachungen fällt unter recipe…)
         // Planung (Leitstelle)
         ['planung', 'planung'], ['planning', 'planung'], ['leitstelle', 'planung'], ['brief_templates', 'planung'], ['phase', 'planung'],
         ['platzhalter', 'planung'], ['assemblierung', 'planung'], ['kombination', 'planung'], ['canvas', 'planung'], ['kontext', 'planung'], ['ablauf', 'planung'],
