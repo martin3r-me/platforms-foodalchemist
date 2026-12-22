@@ -52,6 +52,9 @@ class HaltbarmachungVerfahrenPostTool extends FoodAlchemistTool implements ToolC
         if ($team === null) {
             return ToolResult::error('Kein Team im Kontext.', 'NO_TEAM');
         }
+        if (array_intersect(['status', 'freigeben', 'freigegeben'], array_keys($arguments)) !== []) {
+            return ToolResult::error('Freigeben geht nicht per Werkzeug: nur ein Mensch mit Freigabe-Recht in Einstellungen → Küche → Haltbarmachung.', 'FORBIDDEN');
+        }
         $svc = app(HaltbarmachungService::class);
         $id = isset($arguments['id']) ? (int) $arguments['id'] : null;
 
