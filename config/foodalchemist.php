@@ -2274,7 +2274,9 @@ return [
                 . 'Verfahrens. Hausregeln und Lagerfristen aus dem mitgegebenen Wissen gehen vor. Genau eine Variante is_standard = true: '
                 . 'so wird das Rezept in der Regel gemacht. schritte = nur die Arbeit NACH der Herstellung (Portionieren, Abfuellen, '
                 . 'Vakuumieren, Nachgaren/Pasteurisieren mit Temperatur und Zeit, Abkuehlen, Einfrieren, Etikettieren), nicht das Kochen '
-                . 'selbst. zeit_art: `einmal` je Auftrag (Etikettieren, Geraet vorbereiten), `je_durchgang` je Ansatz (Portionieren, '
+                . 'selbst. Hat das Verfahren `vorlage_schritte`, sind sie das Grundgeruest: jeden Vorlage-Schritt behalten (vor allem Messen, '
+                . 'Abkuehlen, Etikettieren), nur Wortlaut und Zeiten ans Produkt anpassen und hoechstens produktspezifische Schritte ergaenzen. '
+                . 'zeit_art: `einmal` je Auftrag (Etikettieren, Geraet vorbereiten), `je_durchgang` je Ansatz (Portionieren, '
                 . 'Vakuumieren), `passiv` ohne Arbeit (Nachgaren im Bad, Abkuehlen, Einfrieren); zeit_min realistisch fuer eine Grossküche, '
                 . 'zeit_je_kg_min fuer Arbeit, die mit der Menge waechst. begruendung kurz: '
                 . 'werte = {varianten: [{verfahren_id, haltbarkeit_tage, is_standard, begruendung, schritte: [{text, zeit_art, zeit_min, zeit_je_kg_min}]}]}.',

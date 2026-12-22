@@ -25,7 +25,9 @@ class HaltbarmachungVerfahrenPostTool extends FoodAlchemistTool implements ToolC
     {
         return 'Legt ein Verfahren der Haltbarmachung an (immer als Entwurf) oder ändert es (mit id). sperren=true sperrt es. '
             . 'Freigeben geht hier nicht: nur ein Mensch mit Freigabe-Recht in den Einstellungen. Ändern von Grenzen (Haltbarkeit, Lagerart, '
-            . 'Temperatur, pH) an einem freigegebenen Verfahren setzt es zurück auf Entwurf. Keine Frist erfinden: Werte nur aus einer Quelle (quelle angeben).';
+            . 'Temperatur, pH) an einem freigegebenen Verfahren setzt es zurück auf Entwurf. Keine Frist erfinden: Werte nur aus einer Quelle (quelle angeben). '
+            . 'vorlage_schritte = Standard-Arbeitsschritte nach der Herstellung (z. B. Kerntemperatur messen, abkühlen, vakuumieren, etikettieren); '
+            . 'sie werden beim Anhängen an ein Rezept vorausgefüllt und ändern das Verfahren nicht zurück auf Entwurf.';
     }
 
     public function getSchema(): array
@@ -41,7 +43,13 @@ class HaltbarmachungVerfahrenPostTool extends FoodAlchemistTool implements ToolC
             'erhitzung' => ['type' => 'string', 'description' => 'Kerntemperatur und Haltezeit, P- oder F-Wert'],
             'ph_pflicht' => ['type' => 'boolean'],
             'ph_grenzwert' => ['type' => 'number', 'description' => 'gemessener Wert muss darunter liegen'],
-            'quelle' => ['type' => 'string'],
+            'quelle' => ['type' => 'string', 'maxLength' => 255],
+            'vorlage_schritte' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
+                'text' => ['type' => 'string'],
+                'zeit_art' => ['type' => 'string', 'enum' => ['einmal', 'je_durchgang', 'passiv']],
+                'zeit_min' => ['type' => 'number'],
+                'zeit_je_kg_min' => ['type' => 'number'],
+            ], 'required' => ['text']], 'description' => 'Vorlage: füllt die Schritte vor, wenn das Verfahren neu an ein Rezept gehängt wird. Ersetzt die ganze Vorlage; [] leert sie.'],
             'sperren' => ['type' => 'boolean', 'description' => 'Nur mit id: Verfahren sperren'],
         ]];
     }

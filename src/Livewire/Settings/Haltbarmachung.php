@@ -27,7 +27,7 @@ class Haltbarmachung extends Component
     }
 
     private const LEER = ['name' => '', 'lagerart' => 'gekuehlt', 'max_temp_c' => '', 'max_haltbarkeit_tage' => '', 'nach_oeffnen_tage' => '',
-        'auftau_tage' => '', 'erhitzung' => '', 'ph_pflicht' => false, 'ph_grenzwert' => '', 'quelle' => ''];
+        'auftau_tage' => '', 'erhitzung' => '', 'ph_pflicht' => false, 'ph_grenzwert' => '', 'quelle' => '', 'vorlage_schritte' => []];
 
     /** @var array<string, mixed> */
     public array $form = self::LEER;
@@ -43,7 +43,11 @@ class Haltbarmachung extends Component
     public function speichern(): void
     {
         $this->fehler = $this->meldung = null;
-        $v = $this->versuche(fn ($svc, $team) => $svc->verfahrenSpeichern($team, $this->form, $this->bearbeitenId));
+        $form = $this->form;
+        // leere Zeilen (nichts eingetragen) still verwerfen, statt mit „Text fehlt“ zu scheitern
+        $form['vorlage_schritte'] = array_values(array_filter((array) ($form['vorlage_schritte'] ?? []),
+            fn ($r) => trim((string) ($r['text'] ?? '')) !== '' || ($r['zeit_min'] ?? '') !== ''));
+        $v = $this->versuche(fn ($svc, $team) => $svc->verfahrenSpeichern($team, $form, $this->bearbeitenId));
         if ($v !== null) {
             $this->meldung = $v->status === 'entwurf'
                 ? "„{$v->name}“ gespeichert. Es ist ein Entwurf und wirkt erst nach der Freigabe."
@@ -62,6 +66,30 @@ class Haltbarmachung extends Component
         $this->bearbeitenId = $id;
         $this->form = array_merge(self::LEER, array_map(fn ($x) => $x ?? '', $v->only(array_keys(self::LEER))));
         $this->form['ph_pflicht'] = (bool) $v->ph_pflicht;
+        $this->form['vorlage_schritte'] = array_map(fn ($r) => [
+            'text' => (string) ($r['text'] ?? ''), 'zeit_art' => (string) ($r['zeit_art'] ?? 'je_durchgang'),
+            'zeit_min' => $r['zeit_min'] ?? '', 'zeit_je_kg_min' => $r['zeit_je_kg_min'] ?? '',
+        ], array_values((array) ($v->vorlage_schritte ?? [])));
+    }
+
+    public function vorlageHinzufuegen(): void
+    {
+        $this->form['vorlage_schritte'][] = ['text' => '', 'zeit_art' => 'je_durchgang', 'zeit_min' => '', 'zeit_je_kg_min' => ''];
+    }
+
+    public function vorlageEntfernen(int $i): void
+    {
+        unset($this->form['vorlage_schritte'][$i]);
+        $this->form['vorlage_schritte'] = array_values($this->form['vorlage_schritte']);
+    }
+
+    public function vorlageHoch(int $i): void
+    {
+        if ($i > 0 && isset($this->form['vorlage_schritte'][$i])) {
+            $l = $this->form['vorlage_schritte'];
+            [$l[$i - 1], $l[$i]] = [$l[$i], $l[$i - 1]];
+            $this->form['vorlage_schritte'] = $l;
+        }
     }
 
     public function abbrechen(): void
