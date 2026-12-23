@@ -172,3 +172,16 @@ it('Testbefund 22.12.: produktionszeit.PREVIEW zeigt die Standard-Haltbarmachung
     $r2 = (new \Platform\FoodAlchemist\Tools\ProduktionszeitPreviewTool)->execute(['recipe_id' => $ohne->id, 'menge_kg' => 2], $this->ctx);
     expect($r2->data['haltbarmachung'])->toBeNull();
 });
+
+it('Testbefund 22.12.: kürzt die KI die Vorlage, gilt die Vorlage; ergänzt sie, bleiben ihre Schritte', function () {
+    $this->svc->freigeben($this->rootTeam, $this->vakuum->id, $this->mensch);
+    $this->svc->kiVorschlagUebernehmen($this->rootTeam, $this->rezept->id, [['verfahren_id' => $this->vakuum->id, 'is_standard' => true,
+        'schritte' => [['text' => 'Abfüllen, etikettieren, kühlen', 'zeit_art' => 'einmal', 'zeit_min' => 1]]]]);
+    expect(($this->texte)())->toBe(['Kerntemperatur messen und dokumentieren', 'Unter 3 °C abkühlen', 'Etikettieren']);
+
+    $neu = FoodAlchemistRecipe::create(['team_id' => $this->rootTeam->id, 'recipe_key' => 'jus2', 'name' => 'Jus: Kalb', 'status' => 'draft', 'is_sales_recipe' => false, 'yield_kg' => 3.0]);
+    $vier = [['text' => 'Messen'], ['text' => 'Abkühlen', 'zeit_art' => 'passiv'], ['text' => 'Portionieren'], ['text' => 'Etikettieren', 'zeit_art' => 'einmal']];
+    $this->svc->kiVorschlagUebernehmen($this->rootTeam, $neu->id, [['verfahren_id' => $this->vakuum->id, 'is_standard' => true, 'schritte' => $vier]]);
+    expect(array_column(collect($this->svc->variantenFuerRezept($this->rootTeam, $neu->id))->first()['schritte'], 'text'))
+        ->toBe(['Messen', 'Abkühlen', 'Portionieren', 'Etikettieren']);
+});

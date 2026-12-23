@@ -345,6 +345,12 @@ class HaltbarmachungService
                     'zeit_min' => is_numeric($st['zeit_min'] ?? null) && (float) $st['zeit_min'] >= 0 ? (float) $st['zeit_min'] : null,
                     'zeit_je_kg_min' => is_numeric($st['zeit_je_kg_min'] ?? null) && (float) $st['zeit_je_kg_min'] >= 0 ? (float) $st['zeit_je_kg_min'] : null,
                 ])->values()->all();
+            // Testbefund 22.12.2026 (Massenlauf): die KI kürzte die Vorlage trotz Prompt auf einen 1-Minuten-Schritt.
+            // Liefert sie weniger Schritte als die Vorlage, gilt die Vorlage; mehr (produktspezifisch ergänzt) bleibt erlaubt.
+            $vorlage = array_values((array) ($verfahren->vorlage_schritte ?? []));
+            if ($vorlage !== [] && count($schritte) < count($vorlage)) {
+                $schritte = [];
+            }
             try {
                 $gespeichert = $this->varianteSpeichern($team, $recipeId, [
                     'verfahren_id' => (int) $verfahren->id, 'haltbarkeit_tage' => $tage, 'is_standard' => $standard,
