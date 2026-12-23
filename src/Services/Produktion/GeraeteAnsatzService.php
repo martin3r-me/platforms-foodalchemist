@@ -342,7 +342,7 @@ class GeraeteAnsatzService
 
     /**
      * Zukauf-Basisrezept (gekaufte Ware, {@see \Platform\FoodAlchemist\Services\Rezept\ZukaufBasisrezeptService}).
-     * Zukauf ist: „Zukauf“ im Namen (auch „(TK, Zukauf)“) ODER Fertigungstiefe convenience mit höchstens einer Zutat.
+     * Zukauf ist: „Zukauf“ im Namen (auch „(TK, Zukauf)“, nicht „(Teil-Zukauf)“) ODER Fertigungstiefe convenience mit höchstens einer Zutat.
      * Testbefund 19.12.2026: convenience allein reicht nicht — „Bavarois: Klassisch“ (Pulver + Sahne + Wasser) ist convenience,
      * wird aber in der Küche im Planetenrührwerk aufgeschlagen und braucht Gerät und Durchgänge.
      */
@@ -351,7 +351,8 @@ class GeraeteAnsatzService
         if ($recipe->is_sales_recipe) {
             return false;
         }
-        if (preg_match('/\bZukauf\b/u', (string) $recipe->name) === 1) {
+        // 23.12.2026: über ZukaufMarker — „(Teil-Zukauf)“ ist KEIN Zukauf (der Bindestrich ist eine Wortgrenze, \bZukauf\b traf ihn).
+        if (\Platform\FoodAlchemist\Support\ZukaufMarker::istZukauf((string) $recipe->name)) {
             return true;
         }
 

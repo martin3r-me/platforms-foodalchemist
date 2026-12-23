@@ -316,7 +316,9 @@ class MatchHeuristics
     {
         // Zukauf-Basisrezept (Entscheidung Dominique 10.10.): „Crunch: Röstzwiebeln (Zukauf)" zeigt IMMER aufs Zukauf-
         // Basisrezept, auch mit Einkaufsform („…, trocken (Zukauf)").
-        if (mb_stripos($name, \Platform\FoodAlchemist\Services\Rezept\ZukaufBasisrezeptService::ZUSATZ) !== false) {
+        // 23.12.2026: „(Teil-Zukauf)“ ebenso — ein verfeinertes Fertigprodukt ist immer ein Basisrezept, nie Ware.
+        if (mb_stripos($name, \Platform\FoodAlchemist\Services\Rezept\ZukaufBasisrezeptService::ZUSATZ) !== false
+            || mb_stripos($name, \Platform\FoodAlchemist\Services\Rezept\ZukaufBasisrezeptService::ZUSATZ_TEIL) !== false) {
             return true;
         }
         $praefix = \Platform\FoodAlchemist\Support\RezeptTypVokabular::praefix($name);

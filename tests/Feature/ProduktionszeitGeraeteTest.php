@@ -340,6 +340,22 @@ it('Testbefund 19.12.2026 (3): Zukauf = „Zukauf“ im Namen oder convenience m
     expect($codes)->not->toHaveKey('dichteklasse')->not->toHaveKey('schrittzeiten')->not->toHaveKey('geraetetyp');
 });
 
+it('Teil-Zukauf 23.12.2026: „(Teil-Zukauf)“ ist kein Zukauf — Gerät, Durchgänge und Reife-Lücken wie selbst gemacht', function () {
+    $teil = $this->gulasch($this->rootTeam, ['name' => 'Béarnaise: Estragon-Kerbel (Teil-Zukauf)', 'production_depth' => 'teilfertig'], false);
+    $z = app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->waehle($this->rootTeam, $teil->fresh(), 28);
+    expect(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::istZukauf($teil->fresh()))->toBeFalse()
+        ->and($z['quelle'])->not->toBe('zukauf')
+        ->and(app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->waehle($this->rootTeam, $teil->fresh(), 600)['durchgaenge'])
+        ->toBe(app(\Platform\FoodAlchemist\Services\Produktion\GeraeteAnsatzService::class)->waehle($this->rootTeam, $this->gulasch->fresh(), 600)['durchgaenge'])
+        ->toBeGreaterThan(1);   // wie das selbst gekochte Gulasch: 600 kg in mehreren Durchgängen
+
+    DB::table('foodalchemist_recipe_equipment')->where('recipe_id', $teil->id)->delete();
+    $teil->forceFill(['dichteklasse' => null])->save();
+    $codes = array_column(app(\Platform\FoodAlchemist\Services\Reife\RecipeReifeAdapter::class)->messe($this->rootTeam, $teil->id)['luecken'], 'schwere', 'code');
+    expect($codes)->toHaveKey('geraetetyp')->toHaveKey('dichteklasse')
+        ->and(app(\Platform\FoodAlchemist\Services\Produktion\MindestmengeService::class)->fuer($this->rootTeam, $teil->fresh())['zukauf'] ?? false)->toBeFalse();
+});
+
 it('Plausibilitätstest 19.12.2026 (2): kalte Küche ohne Gerät → nur Hinweis; warme Küche ohne Gerät → wichtig', function () {
     $schwere = fn ($r) => array_column(app(\Platform\FoodAlchemist\Services\Reife\RecipeReifeAdapter::class)->messe($this->rootTeam, $r->id)['luecken'], 'schwere', 'code')['geraetetyp'] ?? null;
     $ohneGeraet = function (array $attrs, array $texte) {

@@ -140,6 +140,41 @@ class RecipeConformanceAdapter implements ConformanceAdapter
         return $out;
     }
 
+    /**
+     * „(Teil-Zukauf)“ (Dominique 23.12.2026, BR §1.5a): ein Fertigprodukt ist die Basis (≥ Schwelle der Zutatenmasse ohne
+     * Leitungswasser, {@see \Platform\FoodAlchemist\Support\TeilZukaufPruefung}). Nur weiche Hinweise, nie automatisch umbenennen.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function teilZukaufBefunde(\Platform\FoodAlchemist\Models\FoodAlchemistRecipe $r, string $name): array
+    {
+        $marker = \Platform\FoodAlchemist\Support\ZukaufMarker::aus($name);
+        if ($marker === \Platform\FoodAlchemist\Support\ZukaufMarker::ZUKAUF) {
+            return [];   // reiner Zukauf: regelt der (Zukauf)-Abgleich oben
+        }
+        $hinweis = fn (string $feld, string $text, string $vorschlag) => ['paragraph' => '§1.5a', 'schweregrad' => 'weich', 'feld' => $feld,
+            'begruendung' => $text, 'vorschlag' => $vorschlag, 'konfidenz' => 1.0, 'quelle' => 'code', 'rule_id' => null];
+        $faellig = \Platform\FoodAlchemist\Support\TeilZukaufPruefung::faellig($r);
+        $schwelle = (int) round(\Platform\FoodAlchemist\Support\TeilZukaufPruefung::schwelle() * 100);
+        $mitTeil = fn () => \Platform\FoodAlchemist\Support\ZukaufMarker::mit($name, \Platform\FoodAlchemist\Support\ZukaufMarker::TEIL_ZUKAUF);
+        if ($marker === null) {
+            return $faellig === true ? [$hinweis('name', "Fertigprodukte machen mindestens {$schwelle} % der Zutatenmasse aus (ohne Leitungswasser): "
+                . '„(Teil-Zukauf)“ fehlt im Namen.', $mitTeil())] : [];
+        }
+        $out = [];
+        if (! \Platform\FoodAlchemist\Support\ZukaufMarker::teilZukaufFormRichtig($name)) {
+            $out[] = $hinweis('name', '„(Teil-Zukauf)“ steht als eigene Klammer ganz am Ende und nie zusammen mit „(Zukauf)“.', $mitTeil());
+        }
+        if ($faellig === false) {
+            $out[] = $hinweis('name', "Name trägt „(Teil-Zukauf)“, Fertigprodukte machen aber weniger als {$schwelle} % der Zutatenmasse aus "
+                . '(ohne Leitungswasser). Einzelne Fertigzutaten lösen den Zusatz nicht aus.', \Platform\FoodAlchemist\Support\ZukaufMarker::ohne($name));
+        } elseif ($r->production_depth !== 'teilfertig') {
+            $out[] = $hinweis('production_depth', 'Name trägt „(Teil-Zukauf)“, die Fertigungstiefe ist aber nicht „teilfertig“.', 'teilfertig');
+        }
+
+        return $out;
+    }
+
     /** §6.5 / F6.5 (auch „§6.5a", „Regelwerk … §6.5") oder ein Garverlust-Feld. */
     private static function istGarverlust(string $paragraph, string $feld): bool
     {
@@ -149,6 +184,7 @@ class RecipeConformanceAdapter implements ConformanceAdapter
 
     /**
      * §1.x-KI-Befund über den Klammerzusatz „(Zukauf)" — Hausentscheidung „Typ: Ware (Zukauf)", kein Verstoß (Lauf 92).
+     * Ebenso „(Teil-Zukauf)" (Dominique 23.12.2026): der Text-Abgleich auf „Zukauf" trifft ihn mit.
      * §6.5 Garverlust/Einkochverlust aus der KI: das ist ein Fakt im Feld `cooking_loss_pct`, den der Code prüft
      * ({@see self::garverlustBefunde}) — das KI-Urteil dazu war ein Dauer-Fehlalarm (sie sah das Feld nicht).
      */
@@ -411,6 +447,7 @@ class RecipeConformanceAdapter implements ConformanceAdapter
                     'vorschlag' => $mitZusatz ? 'convenience' : rtrim($name) . ' ' . \Platform\FoodAlchemist\Services\Rezept\ZukaufBasisrezeptService::ZUSATZ,
                     'konfidenz' => 1.0, 'quelle' => 'code', 'rule_id' => null];
             }
+            array_push($out, ...self::teilZukaufBefunde($r, $name));
         }
 
         // Zeilen-Regeln, die vom Rezept-Typ abhängen (z. B. Hausstandard: Jus/Fond/Brühe aus Knochen und Abschnitten).
@@ -612,7 +649,10 @@ class RecipeConformanceAdapter implements ConformanceAdapter
 
         // Hausentscheidung (Lauf 92): „(Zukauf)" ist der Kennzeichen-Zusatz für Zukauf-Basisrezepte — nicht als §1.5 melden.
         $kontext['hausentscheidungen'] = 'Der Klammerzusatz „' . \Platform\FoodAlchemist\Services\Rezept\ZukaufBasisrezeptService::ZUSATZ
-            . '“ kennzeichnet Zukauf-Basisrezepte (Hausstandard „Typ: Ware (Zukauf)“) — kein Verstoß gegen das Klammer-Vokabular.';
+            . '“ kennzeichnet Zukauf-Basisrezepte (Hausstandard „Typ: Ware (Zukauf)“), „'
+            . \Platform\FoodAlchemist\Services\Rezept\ZukaufBasisrezeptService::ZUSATZ_TEIL
+            . '“ Basisrezepte auf Basis eines Fertigprodukts, von uns verfeinert (§1.5a, Entscheid 23.12.2026) — beides kein Verstoß '
+            . 'gegen das Klammer-Vokabular (§1.5). Ob der Zusatz fällig ist, prüft der Code.';
 
         if ($vk) {
             // Verkaufs-Facetten sind Prüf-MASSSTAB (passt Name/Klasse zur §-Regel?),

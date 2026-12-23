@@ -600,6 +600,12 @@ class RecipeGeneratorService
                     'production_depth_source' => isset($parameter['cascade_step_id']) ? 'kaskade' : null,
                 ])->save();
             }
+            // „(Teil-Zukauf)“ (Dominique 23.12.2026, BR §1.5a): ein neues Basisrezept auf Basis eines Fertigprodukts trägt den Zusatz
+            // gleich im Namen — dieselbe Prüfung wie der Hinweis der Namensprüfung. Bestehende Rezepte benennt nur der Mensch um.
+            if (! $vkModus && ($mitZusatz = \Platform\FoodAlchemist\Support\TeilZukaufPruefung::nameMitZusatz($recipe)) !== null) {
+                $recipe->forceFill(['name' => mb_strimwidth($mitZusatz, 0, 255, '')])->save();
+                $statistik['teil_zukauf'] = true;
+            }
 
             // #505 / Kohärenz-Gate (2026-08-07): recipeCohesion nach Zutaten-Sync (braucht
             // persistierte Zeilen) — jetzt auch für BASIS, nicht nur VK. Diagnose-Zahl, kein

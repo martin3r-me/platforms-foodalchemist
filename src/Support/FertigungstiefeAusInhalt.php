@@ -22,7 +22,7 @@ final class FertigungstiefeAusInhalt
     public static function ableiten(FoodAlchemistRecipe $recipe): string
     {
         return self::ausZutaten($recipe->ingredients()
-            ->with(['gp:id,commodity_group_code,condition', 'referencedRecipe:id,production_depth'])
+            ->with(['gp:id,commodity_group_code,condition', 'referencedRecipe:id,name,production_depth'])
             ->get());
     }
 
@@ -31,7 +31,8 @@ final class FertigungstiefeAusInhalt
     {
         foreach ($zutaten as $z) {
             $sub = $z->referencedRecipe;
-            if ($sub !== null && in_array($sub->production_depth, ['teilfertig', 'convenience'], true)) {
+            if ($sub !== null && (in_array($sub->production_depth, ['teilfertig', 'convenience'], true)
+                || ZukaufMarker::aus((string) $sub->name) !== null)) {   // 23.12.: „(Zukauf)“/„(Teil-Zukauf)“ auch ohne gepflegtes Feld
                 return 'teilfertig';
             }
             $gp = $z->gp;

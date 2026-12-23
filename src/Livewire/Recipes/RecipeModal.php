@@ -807,7 +807,8 @@ class RecipeModal extends Component
             return;
         }
         if (! empty($vorschlag->werte['name']) && is_string($vorschlag->werte['name'])) {
-            $this->form['name'] = $vorschlag->werte['name'];
+            // Das Zukauf-Kennzeichen bleibt (23.12.2026) — die KI putzt die Syntax, nicht die Hausentscheidung.
+            $this->form['name'] = \Platform\FoodAlchemist\Support\ZukaufMarker::uebertrage(trim($this->form['name']), $vorschlag->werte['name']);
         }
     }
 
