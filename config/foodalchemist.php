@@ -1065,6 +1065,9 @@ return [
         // Tomatenmark liegen klar unter 20 %. Senken erzeugt Befunde an Saucen, heben verliert
         // den Fall. 0 oder >= 1 schaltet die Regel aus.
         'konzentrat_anteil_max' => (float) env('FOODALCHEMIST_KONZENTRAT_ANTEIL_MAX', 0.20),
+        // „(Teil-Zukauf)“ im Namen (Dominique 23.12.2026, BR §1.5a): Anteil der Fertigprodukte (WG 13, Zukauf-/Teil-Zukauf-
+        // Unterrezepte) an der Zutatenmasse ohne Leitungswasser, ab dem der Zusatz fällig ist ({@see \Platform\FoodAlchemist\Support\TeilZukaufPruefung}).
+        'teil_zukauf_anteil_min' => (float) env('FOODALCHEMIST_TEIL_ZUKAUF_ANTEIL_MIN', 0.50),
     ],
 
     /*
@@ -1747,7 +1750,8 @@ return [
             // Spec 81 (2026-10-09): „§1.2-Vokabular" zeigte auf einen Dossier-Abschnitt, der mit Paket 5 wegfällt —
             // das Vokabular kommt mitgegeben (Regel basisrezept.1.2.typ), der Prompt verweist nur noch darauf.
             'task' => 'Normalisiere den Rezept-Namen auf die §1-Syntax «<Typ>: <Bezeichnung>[, Zusatz]» '
-                . '(Typ aus dem mitgegebenen Typ-Vokabular, Singular, keine Abkürzungen): werte = {name}.',
+                . '(Typ aus dem mitgegebenen Typ-Vokabular, Singular, keine Abkürzungen). Die Kennzeichen „(Zukauf)“ und '
+                . '„(Teil-Zukauf)“ sind Hausentscheidungen: unverändert als eigene Klammer am Ende lassen: werte = {name}.',
         ],
         // Et.4 (Eingabe-Reife): Titel-VORSCHLAG aus dem freien Brief (vor der Generierung), nicht das
         // Putzen eines fertigen Namens. Nüchtern + §1-konform; benennt nur, was der Brief hergibt.

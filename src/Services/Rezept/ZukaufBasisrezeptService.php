@@ -28,6 +28,12 @@ final class ZukaufBasisrezeptService
 {
     public const ZUSATZ = '(Zukauf)';
 
+    /**
+     * Teil-Zukauf (Dominique 23.12.2026, BR §1.5a): ein Fertigprodukt ist die Basis, von uns verfeinert — eigene Klammer, immer
+     * zuletzt, nie zusammen mit ZUSATZ. Lesen nur über {@see \Platform\FoodAlchemist\Support\ZukaufMarker}, nicht per Regex.
+     */
+    public const ZUSATZ_TEIL = '(Teil-Zukauf)';
+
     public const REGEL_TYP = 'basisrezept.zukauf.typ';
 
     /**
