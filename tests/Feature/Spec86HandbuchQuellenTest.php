@@ -82,3 +82,25 @@ it('Angebot: Gericht aus dem Concept erscheint im Handbuch', function () {
 
     ($this->pruefe)('angebot', $angebot->id, 'Lachs Angebot');
 });
+
+it('Foodbook: einzeln ins Kapitel gesetzte Gerichte stehen im Handbuch, nach Überschriften gruppiert', function () {
+    $fb = $this->makeFoodbook($this->team, 'Katalog', ['personen' => null]);
+    $suppen = $this->makeChapter($fb, ['title' => 'Suppen', 'consumer_title' => 'Suppen', 'position' => 1]);
+    $sorbets = $this->makeChapter($fb, ['title' => 'Sorbets', 'consumer_title' => 'Sorbets', 'position' => 2]);
+    foreach ([['Erbsensuppe Einzeln', null], ['Grünkohl Einzeln', 'Saison']] as $i => [$name, $kopf]) {
+        if ($kopf !== null) {
+            $this->makeFoodbookBlock($suppen, ['type' => 'header_frei', 'customer_text' => $kopf, 'position' => 2 * $i + 1]);
+        }
+        $this->makeFoodbookBlock($suppen, ['type' => 'recipe_ref', 'recipe_id' => ($this->gericht)($name)->id, 'position' => 2 * $i + 2]);
+    }
+    $konzept = $this->makeConcept($this->team, 'Suppen-Trio', ['kind' => 'concept', 'consumer_name' => 'Suppen-Trio']);
+    $this->makeConceptSlot($konzept, ['recipe_id' => ($this->gericht)('Trio im Konzept')->id, 'position' => 1]);
+    $this->makeFoodbookBlock($suppen, ['type' => 'concept_ref', 'concept_id' => $konzept->id, 'position' => 9]);
+    $this->makeFoodbookBlock($sorbets, ['type' => 'recipe_ref', 'recipe_id' => ($this->gericht)('Zitronensorbet Einzeln')->id, 'position' => 1]);
+
+    ($this->pruefe)('foodbook', $fb->id, 'Grünkohl Einzeln');
+    $s = \Platform\FoodAlchemist\Models\FoodAlchemistHandbuch::latest('id')->firstOrFail()->snapshot_json['sections'];
+    expect(array_column($s[0]['groups'], 'title'))->toBe(['Einzelne Speisen', 'Saison', 'Suppen-Trio'])
+        ->and(count($s[0]['items']))->toBe(3)->and($s[0]['groups'][1]['items'][0]['portionen_pro_gast'])->toEqual(1)
+        ->and($s[1]['groups'])->toBe([])->and(count($s[1]['items']))->toBe(1);
+});
