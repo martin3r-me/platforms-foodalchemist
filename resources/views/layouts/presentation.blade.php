@@ -812,6 +812,39 @@
             .pt-hat-auswahl > .pt-finder-mehr { justify-self: start; }
         }
         /* Baukasten „Angebot zusammenstellen“ */
+        .pt-bk .pt-finder-felder { grid-template-columns: minmax(96px, 160px) minmax(0, 1fr); }
+        .pt-bk-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+        .pt-bk-filter-gruppe { position: relative; }
+        .pt-bk-filter-knopf { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; max-width: 280px; padding: 0 16px; border: 1px solid transparent; border-radius: 12px; background: var(--pt-bg); color: var(--pt-text); font: inherit; font-size: .95rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+        .pt-bk-filter-knopf::after { content: ""; width: 7px; height: 7px; margin-top: -4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+        .pt-bk-filter-knopf[aria-expanded="true"] { border-color: var(--pt-text); }
+        .pt-bk-filter-knopf[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(225deg); }
+        .pt-bk-filter-knopf.pt-bk-an { background: var(--pt-primary); color: var(--pt-on-primary); }
+        .pt-bk-filter-weg { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--pt-text); font: inherit; font-size: .92rem; text-decoration: underline; cursor: pointer; white-space: nowrap; }
+        .pt-bk-filter-weg[hidden], .pt-bk-feld[hidden], .pt-bk-grund[hidden] { display: none; }
+        .pt-bk-feld { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: 300px; max-height: min(420px, 60vh); overflow-y: auto; padding: 8px; border-radius: 16px; background: var(--pt-bg); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 16px 40px rgba(0,0,0,.18); }
+        .pt-bk-feld.pt-bk-links { left: auto; right: 0; }
+        .pt-bk-filter-kopf, .pt-bk-fertig { display: none; }
+        .pt-bk-option { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 10px; background: none; color: var(--pt-text); font: inherit; text-align: left; cursor: pointer; }
+        .pt-bk-option::before { content: ""; box-sizing: border-box; flex: none; width: 20px; height: 20px; border: 2px solid var(--pt-muted); border-radius: 6px; }
+        .pt-bk-option[aria-pressed="true"]::before { border-color: var(--pt-primary); background: var(--pt-primary); }
+        .pt-bk-option[aria-pressed="true"]::after { content: ""; position: absolute; left: 19px; top: 50%; width: 6px; height: 11px; margin-top: -8px; border: solid var(--pt-on-primary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+        .pt-bk-option b { flex: 1; min-width: 0; font-weight: 500; }
+        .pt-bk-option[aria-pressed="true"] b { font-weight: 700; }
+        .pt-bk-option span { color: var(--pt-muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+        .pt-bk-option:disabled { opacity: .4; cursor: default; }
+        @media (hover: hover) { .pt-bk-option:not(:disabled):hover { background: var(--pt-surface); } }
+        @media (max-width: 720px) {
+            .pt-bk-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--pt-rand) * -1); padding: 2px var(--pt-rand); }
+            .pt-bk-filter-gruppe { position: static; flex: none; }
+            .pt-bk-grund { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.45); }
+            .pt-bk-feld, .pt-bk-feld.pt-bk-links { position: fixed; z-index: 81; top: auto; right: 0; bottom: 0; left: 0; width: auto; max-height: 80vh; padding: 0 var(--pt-rand) calc(18px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; }
+            .pt-bk-filter-kopf { position: sticky; top: 0; display: block; padding: 20px 0 10px; background: var(--pt-bg); font-size: 1.2rem; }
+            .pt-bk-option { min-height: 50px; padding-inline: 0; font-size: 1.02rem; }
+            .pt-bk-option[aria-pressed="true"]::after { left: 7px; }
+            .pt-bk .pt-finder-felder { grid-template-columns: 84px minmax(0, 1fr); }
+            .pt-bk-fertig { position: sticky; bottom: 0; display: block; width: 100%; min-height: 50px; margin-top: 12px; border: 0; border-radius: 999px; background: var(--pt-primary); color: var(--pt-on-primary); font: inherit; font-weight: 700; cursor: pointer; }
+        }
         .pt-bk-raster { display: grid; gap: 28px; margin-top: 8px; }
         .pt-bk-raster > * { min-width: 0; }
         .pt-bk-kapitel { margin: 24px 0 6px; font-size: 1.05rem; }
