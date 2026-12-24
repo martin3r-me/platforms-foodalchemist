@@ -9,6 +9,8 @@
     $blockPrice = null;
     // Null-Preise ausblenden (unpreise Konzepte zeigen sonst „0,00 €").
     if ($showPrice && ! empty($b['price']) && ((float) ($b['price']['pp'] ?? 0) > 0 || (float) ($b['price']['pauschal'] ?? 0) > 0)) {
+        // Preisbasis „pauschal“: der Preis steht in `pauschal`, pp ist 0 → früher „0,00 €“ (ab Schema 2; ältere Links behalten ihr Aussehen).
+        if (($snap['schema_version'] ?? 1) >= 2 && (float) ($b['price']['pp'] ?? 0) <= 0) { $b['price'] = ['pp' => (float) $b['price']['pauschal'], 'unit' => null] + $b['price']; }
         $blockPrice = number_format((float) ($b['price']['pp'] ?? 0), 2, ',', '.') . ' €' . (($b['price']['unit'] ?? null) === 'gast' ? ' /Pers.' : '');
     }
     // Konzeptpreis-Darstellung (2026-11-19): zeile = rechts in der Zeile (bisher) · betont = groß unter dem Namen ·

@@ -335,7 +335,14 @@
                         <x-fa::field label="Gäste zu Beginn" for="design-finder-gaeste">
                             <x-fa::input id="design-finder-gaeste" type="number" min="1" max="9999" wire:model.blur="layout.{{ $i }}.style.gaeste" numeric placeholder="80" class="max-w-[8rem]" />
                         </x-fa::field>
-                        <p class="{{ $hilfe }}">Der Gast wählt Gästezahl, Bereich und Budget und sieht passende Konzepte mit Preis pro Person und Gesamtpreis. Gilt für Foodbook und Angebot, sobald sie mit Preisen veröffentlicht werden. Einzelgerichte und Konzepte mit Einzelpreisen erscheinen nicht.</p>
+                        <div class="flex flex-col gap-2" data-fa-finder-tags>
+                            <span class="fa-t-label">Womit der Gast filtert</span>
+                            @foreach(['show_bereich' => 'Bereich (Kapitel)', 'tag_anlass' => 'Anlass (Eventtyp)', 'tag_moment' => 'Tageszeit (Einsatzmoment)', 'tag_form' => 'Serviert als (Servierform)', 'tag_saison' => 'Saison', 'tag_stil' => 'Stil (Niveau)'] as $schalter => $text)
+                                <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.{{ $schalter }}">{{ $text }}</x-fa::checkbox>
+                            @endforeach
+                            <p class="{{ $hilfe }}">Die Tags pflegst du am Konzept. Eine Gruppe erscheint, sobald die Konzepte sich darin unterscheiden.</p>
+                        </div>
+                        <p class="{{ $hilfe }}">Der Gast wählt Gästezahl, Budget und Tags und sieht passende Konzepte mit Preis pro Person und Gesamtpreis. Gilt für Foodbook und Angebot, sobald sie mit Preisen veröffentlicht werden. Einzelgerichte und Konzepte mit Einzelpreisen erscheinen nicht.</p>
                     @elseif($bt === 'spacer')
                         <x-fa::field label="Höhe in Pixel" for="design-spacer-hoehe">
                             <x-fa::input id="design-spacer-hoehe" type="number" min="0" wire:model.blur="layout.{{ $i }}.style.height" numeric class="max-w-[8rem]" />
