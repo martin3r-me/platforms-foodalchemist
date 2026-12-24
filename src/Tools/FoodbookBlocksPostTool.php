@@ -44,14 +44,15 @@ class FoodbookBlocksPostTool extends FoodAlchemistTool implements ToolContract, 
             'properties' => [
                 'chapter_id' => ['type' => 'integer'],
                 'type' => ['type' => 'string', 'enum' => ['text', 'concept_ref', 'recipe_ref', 'header_neutral', 'header_frei', 'header_frei_preis', 'spacer'], 'default' => 'text'],
-                'label' => ['type' => 'string', 'description' => 'Interner Titel des Blocks'],
-                'customer_text' => ['type' => 'string', 'description' => 'Kundenseitiger Angebotstext'],
+                'label' => ['type' => 'string', 'description' => 'Interner Titel des Blocks; der Kunde sieht ihn nicht (bei Überschriften und Texten customer_text setzen)'],
+                'customer_text' => ['type' => 'string', 'description' => 'Text für den Kunden. Bei Überschriften und Texten erscheint NUR dieses Feld, label nicht. Bei concept_ref/recipe_ref: ist wording gesetzt (auch leer), steht er als Beschreibung UNTER dem Namen; ohne wording ERSETZT er den Namen.'],
+                'wording' => ['type' => 'string', 'description' => 'Nur concept_ref/recipe_ref: Name für den Kunden in diesem Foodbook. Leerer Text = eigener Name des Gerichts/Konzepts, customer_text steht dann als Beschreibung darunter.'],
                 'concept_id' => ['type' => 'integer', 'description' => 'Konzept/Paket bei type=concept_ref'],
                 'recipe_id' => ['type' => 'integer', 'description' => 'Echtes VK-Gericht bei type=recipe_ref (verkauf()-Scope, keine Slot-Variante)'],
                 'sales_recipe_id' => \Platform\FoodAlchemist\Support\RezeptIdAlias::schema(),
                 'quantity' => ['type' => 'number'],
                 'unit' => ['type' => 'string', 'description' => 'Einheiten-Slug, z. B. stk, portion'],
-                'price_value' => ['type' => 'number'],
+                'price_value' => ['type' => 'number', 'description' => 'Nur Preis-Köpfe (header_frei_preis). Bei recipe_ref abgelehnt: der Preis kommt aus der Standard-Darreichung; bei concept_ref aus dem Konzept.'],
                 'price_basis' => ['type' => 'string', 'enum' => ['pro_person', 'pro_stueck', 'pauschal'], 'description' => 'Basis für price_value'],
                 'visible' => ['type' => 'boolean', 'default' => true],
                 'interne_bemerkung' => ['type' => 'string'],
@@ -93,7 +94,7 @@ class FoodbookBlocksPostTool extends FoodAlchemistTool implements ToolContract, 
         // 98 · 3.6: Konzept/Gericht (Sicht, keine Slot-Variante → NOT_FOUND) und Preisbasis (Aliasse pro_person/pro_stueck)
         // prüft der Positions-Kern im Dienst — keine zweite Prüfung hier.
         $daten = array_intersect_key($arguments, array_flip([
-            'type', 'label', 'customer_text', 'interne_bemerkung',
+            'type', 'label', 'customer_text', 'wording', 'interne_bemerkung',
             'concept_id', 'recipe_id', 'quantity', 'price_value', 'price_basis', 'visible', 'presentation_id',   // presentation_id: Dienst lehnt ab (B7)
         ]));
         if (($arguments['unit'] ?? '') !== '') {

@@ -63,6 +63,14 @@ final class PositionValidierung
             $daten['quantity'] ??= 1;
         }
 
+        // Einzelgericht im Foodbook: der Preis kommt aus der Standard-Darreichung. Ein eigener Preis wurde bisher angenommen und
+        // still ignoriert (24.12.2026). Ein unveränderter Altwert bleibt speicherbar, er wirkt weiterhin nicht.
+        if ($art === PositionProfil::FOODBOOK && $effTyp === 'recipe_ref' && ($daten['price_value'] ?? null) !== null && $daten['price_value'] !== ''
+            && ($neu || $zeile->type !== 'recipe_ref' || $zeile->price_value === null || abs((float) $zeile->price_value - (float) $daten['price_value']) > 0.001)) {
+            throw new PositionFehler('Ein Einzelgericht im Foodbook hat keinen eigenen Preis (price_value): er kommt aus der Standard-Darreichung des Gerichts. '
+                . 'Preis dort ändern oder das Gericht über ein Konzept mit eigenem Preis anbieten.');
+        }
+
         $istPosition = $art === PositionProfil::ANGEBOT && $effTyp === 'position';
         if (array_key_exists('quantity', $daten)) {   // B5: > 0, Angebots-Position ≥ 0, leer = 1
             $daten['quantity'] = self::menge($daten['quantity'], $istPosition);

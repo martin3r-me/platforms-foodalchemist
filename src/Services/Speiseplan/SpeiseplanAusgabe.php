@@ -60,7 +60,8 @@ final class SpeiseplanAusgabe
         $codesFuer = function (FoodAlchemistSpeiseplanEintrag $e) use (&$usedAlg, &$usedZus, $outlet, $mitPreis, $katalog): array {
             $codes = $this->ernaehrung->eintragCodes($e, $usedAlg, $usedZus, $katalog);
 
-            $zelle = ['name' => $this->ernaehrung->eintragName($e), 'codes' => $codes];
+            $zelle = ['name' => $this->ernaehrung->eintragName($e), 'codes' => $codes,
+                'ref' => 'e' . $e->id . ($e->concept_id !== null ? ':c' . $e->concept_id : ($e->recipe_id !== null ? ':r' . $e->recipe_id : ''))];   // siehe PreisKennungen
             // Gericht-Foto als Identifier (frische URL erst im Aushang, PresentationService::hydrateImages).
             $dish = $e->recipe_id !== null ? $e->dish : null;
             if ($dish !== null && ($dish->image_context_file_id || $dish->image_path)) {

@@ -14,6 +14,7 @@ use Platform\FoodAlchemist\Models\FoodAlchemistSpeiseplan;
 use Platform\FoodAlchemist\Support\KapitelPreis;
 use Platform\FoodAlchemist\Support\PraesentationsEkLink;
 use Platform\FoodAlchemist\Support\PraesentationsPreise;
+use Platform\FoodAlchemist\Support\PreisKennungen;
 use Platform\FoodAlchemist\Support\PraesentationsBilder;
 
 /**
@@ -38,7 +39,7 @@ class PresentationService
     public const TYPE_ANGEBOT = 'angebot';
     public const TYPE_KONFIGURATOR = 'konfigurator';   // Spec 94
 
-    /** 2 (24.12.2026): Menü nur mit gezeigten Kapiteln, Titelseite ohne einzelnen Punkt. Links mit 1 behalten ihr Aussehen. */
+    /** 2 (24.12.2026): Menü nur mit gezeigten Kapiteln, Titelseite ohne einzelnen Punkt, Preis-Betonung nur für Konzepte. Links mit 1 behalten ihr Aussehen. */
     public const SCHEMA_VERSION = 2;
 
     public function __construct(
@@ -318,7 +319,7 @@ class PresentationService
         $entity = $class::query()->byPresentationRef($token)->first();
         if ($entity !== null && $entity->isPresentationLive()
             && is_array($entity->presentation_snapshot_json) && $entity->presentation_snapshot_json !== []) {
-            return $this->hydrateImages($entity->presentation_snapshot_json);
+            return $this->hydrateImages(array_diff_key($entity->presentation_snapshot_json, ['preis_kennungen' => true]));
         }
 
         // Slice F: Betriebs-Link (eigene Präsentations-Zeile neben dem Dokument-Kopf).
@@ -328,7 +329,7 @@ class PresentationService
             ->first();
         if ($pres !== null && $pres->istLive()
             && is_array($pres->snapshot_json) && $pres->snapshot_json !== []) {
-            return $this->hydrateImages($pres->snapshot_json);
+            return $this->hydrateImages(array_diff_key($pres->snapshot_json, ['preis_kennungen' => true]));
         }
 
         return null;
@@ -419,6 +420,8 @@ class PresentationService
             $content['body']['sections'] = \Platform\FoodAlchemist\Support\KapitelBildDaten::anreichern($type, $content['body']['sections']);
         }
 
+        [$content['body'], $kennungen] = PreisKennungen::trenne($content['body']);   // Kennungen neben dem Inhalt, nie in der Kundenseite
+
         $branding = $this->brandingIdentifiers($entity);
         // Spec 94: Konfigurator ohne eigenes Logo → Logo seines Betriebs, eingefroren im Snapshot.
         if ($entity instanceof \Platform\FoodAlchemist\Models\FoodAlchemistKonfigurator) {
@@ -450,6 +453,7 @@ class PresentationService
             'branding' => app(\Platform\FoodAlchemist\Services\Plattform\BildFokusService::class)->anreichern($branding),   // Bildausschnitt friert mit ein
             'content' => app(\Platform\FoodAlchemist\Services\Plattform\BildFokusService::class)->anreichern($content['body']),
             'resolved_design' => $resolvedDesign,
+            'preis_kennungen' => $kennungen,
         ];
     }
 
@@ -520,19 +524,14 @@ class PresentationService
     }
 
     /**
-     * Ausgabe-Drift: die AKTUELL (live) gerechneten Kundenpreise derselben Ausgabe — frisch
-     * gebaut aus dem Entity-Ist-Stand, mit denselben Freigabe-Settings (price_display/Mahlzeit/
-     * Woche) und im gewünschten Betriebs-Kontext (`$settings['outlet']`). Gegenstück zu
-     * {@see preisPfade} auf dem eingefrorenen Snapshot.
+     * Ausgabe-Drift: dieselbe Ausgabe frisch aus dem Ist-Stand gebaut, mit denselben Freigabe-Settings und im gewünschten
+     * Betriebs-Kontext (`$settings['outlet']`). Gegenstück zum eingefrorenen Snapshot, Preise über {@see preisPfade}.
      *
-     * @param  array<string,mixed>  $settings  Freigabe-Settings des Snapshots + optional `outlet`
-     * @return array<string,array{net:float,label:?string}>
+     * @param  array<string,mixed>  $settings
      */
-    public function livePreisIndex(Team $team, string $type, int $id, array $settings): array
+    public function liveSnapshot(Team $team, string $type, int $id, array $settings): array
     {
-        $entity = $this->resolveEntity($team, $type, $id, forWrite: false);
-
-        return $this->preisPfade($this->buildSnapshot($team, $entity, $type, $settings));
+        return $this->buildSnapshot($team, $this->resolveEntity($team, $type, $id, forWrite: false), $type, $settings);
     }
 
     /**
@@ -596,29 +595,20 @@ class PresentationService
     }
 
     /**
-     * Republish-Preis-Schutz (Default `preserve`): graftet die EINGEFRORENEN Preise des Alt-Snapshots
-     * auf den frisch gebauten zurück. Label-Guard: ein alter Preis wird nur gesetzt, wenn die Zeile am
-     * SELBEN Pfad in alt UND neu dasselbe `label` trägt — sonst (neue/ersetzte/umsortierte Zeile) bleibt
-     * der Live-Preis. `$alt===null` (Erstpublish) ⇒ unverändert live.
+     * Republish-Preis-Schutz (Default `preserve`): graftet die EINGEFRORENEN Preise des Alt-Snapshots auf den frisch gebauten
+     * zurück, zugeordnet über stabile Kennungen statt Positionen ({@see PreisKennungen}). Neue, ersetzte oder nicht eindeutige
+     * Zeilen behalten den Live-Preis. `$alt===null` (Erstpublish) ⇒ unverändert live.
      */
     private function bewahrePreise(?array $alt, array $neu): array
     {
-        if ($alt === null) {
-            return $neu;
-        }
-        $a = $this->preisPfade($alt);
+        $a = $alt !== null ? $this->preisPfade($alt) : [];
         if ($a === []) {
             return $neu;
         }
-        $n = $this->preisPfade($neu);
-        $ov = [];
-        foreach ($a as $pfad => $info) {
-            if (isset($n[$pfad]) && $n[$pfad]['label'] === $info['label']) {
-                $ov[$pfad] = $info['net'];
-            }
-        }
+        $paare = PreisKennungen::zuordnung($alt, $neu, array_keys($a), array_keys($this->preisPfade($neu)));
+        $ov = array_map(fn (string $altPfad) => $a[$altPfad]['net'], $paare);
 
-        return $ov === [] ? $neu : PraesentationsPreise::merkerEinfrieren($alt, $this->setzePreisePfade($neu, $ov), array_keys($ov));   // CQ price_incomplete: Merker friert mit
+        return $ov === [] ? $neu : PraesentationsPreise::merkerEinfrieren($alt, $this->setzePreisePfade($neu, $ov), $paare);   // CQ price_incomplete: Merker friert mit
     }
 
     /**
@@ -694,6 +684,7 @@ class PresentationService
                     'image' => ($rid !== null && isset($dishFotos[$rid])) ? $dishFotos[$rid] : null,
                 ]
                     // Text-Baustein: Titel + Fließtext (Schlüssel nur bei Text, Gericht-Items behalten die Allowlist)
+                    + ['_ref' => $g['ref'] ?? '']   // Preis-Kennung, wird vor dem Speichern abgetrennt
                     + (($g['type'] ?? null) === 'text' ? ['title' => $g['titel'] ?? null] : [])
                     + ($mitEk && $showPrice && ($g['ek'] ?? null) !== null ? ['ek' => (float) $g['ek']] : []);
             }
@@ -721,7 +712,7 @@ class PresentationService
                         'unit' => $b['preis_einheit'] ?? null, 'vorlaeufig' => (bool) ($b['preis_vorlaeufig'] ?? false),
                     ] : null,
                     'codes' => $showDecl ? array_values((array) ($b['codes'] ?? [])) : [],
-                    'items' => $items($b['gerichte'] ?? []), 'concept_id' => $b['concept_id'] ?? null,
+                    'items' => $items($b['gerichte'] ?? []), 'concept_id' => $b['concept_id'] ?? null, '_ref' => $b['ref'] ?? '',
                 ] + ($this->mitEk && $showPrice && ! $perItem && isset($b['ek_pp']) ? ['ek' => ['pp' => (float) $b['ek_pp']]] : []);
             }
             $ankerId = (int) str_replace('k', '', (string) ($k['anker'] ?? ''));
@@ -828,7 +819,7 @@ class PresentationService
                         'is_header' => false, 'per_item_price' => $einzel,
                         'price' => ($showPrice && ! $einzel && ($ed['preis_pp'] ?? null) !== null)
                             ? ['pp' => (float) $ed['preis_pp'], 'pauschal' => 0.0, 'unit' => 'gast', 'vorlaeufig' => (bool) ($ed['preis_vorlaeufig'] ?? false)] : null,
-                        'codes' => [], 'items' => $this->angebotItems($ed['gerichte'] ?? [], $showPrice),
+                        'codes' => [], 'items' => $this->angebotItems($ed['gerichte'] ?? [], $showPrice), '_ref' => $ed['ref'] ?? '',
                     ] + ($this->mitEk && $showPrice && ! $einzel && ($ed['ek_pp'] ?? null) !== null ? ['ek' => ['pp' => (float) $ed['ek_pp']]] : []);
                 }
             } else {
@@ -858,7 +849,7 @@ class PresentationService
                         }
                         $blocks[] = ['kind' => 'position', 'label' => (string) ($b['label'] ?? ''), 'is_header' => false, 'per_item_price' => false,
                             'subtitle' => trim($menge . ' ' . ($b['einheit'] ?? '')) . ' à ' . number_format((float) $b['satz'], 2, ',', '.') . ' €',
-                            'price' => $showPrice ? ['pp' => (float) ($b['pauschal'] ?? 0), 'pauschal' => 0.0, 'unit' => null] : null, 'codes' => [], 'items' => []];
+                            'price' => $showPrice ? ['pp' => (float) ($b['pauschal'] ?? 0), 'pauschal' => 0.0, 'unit' => null] : null, 'codes' => [], 'items' => [], '_ref' => $b['ref'] ?? ''];
 
                         continue;
                     }
@@ -868,7 +859,7 @@ class PresentationService
                         'is_header' => false, 'per_item_price' => $einzel,
                         'price' => ($showPrice && ! $einzel)
                             ? ['pp' => (float) ($b['preis_pp'] ?? 0), 'pauschal' => (float) ($b['pauschal'] ?? 0), 'unit' => $b['preis_einheit'] ?? null, 'vorlaeufig' => (bool) ($b['preis_vorlaeufig'] ?? false)] : null,
-                        'codes' => [], 'items' => $this->angebotItems($b['gerichte'] ?? [], $showPrice),
+                        'codes' => [], 'items' => $this->angebotItems($b['gerichte'] ?? [], $showPrice), '_ref' => $b['ref'] ?? '',
                     ] + ($this->mitEk && $showPrice && ! $einzel && isset($b['ek_pp']) && ($b['ek_vollstaendig'] ?? false) ? ['ek' => ['pp' => (float) $b['ek_pp']]] : []);
                 }
             }
@@ -955,6 +946,7 @@ class PresentationService
                 'price' => ($showPrice && ($g['preis'] ?? null) !== null) ? (float) $g['preis'] : null,
                 'codes' => [],
                 'image' => ! empty($g['recipe_id']) ? ($this->angebotFotos[(int) $g['recipe_id']] ?? null) : null,
+                '_ref' => $g['ref'] ?? '',
             ] + ($this->mitEk && $showPrice && ($g['ek'] ?? null) !== null ? ['ek' => (float) $g['ek']] : []);
         }
 
@@ -1019,7 +1011,7 @@ class PresentationService
                     'label' => (string) ($p['name'] ?? ''),
                     'subtitle' => $p['consumer_text'] ?? null,
                     'indent' => 0,
-                    'price' => ($showPrice && $val !== null) ? (float) $val : null,
+                    'price' => ($showPrice && $val !== null) ? (float) $val : null, '_ref' => $p['ref'] ?? '',
                     'codes' => $showDecl ? array_values((array) ($p['codes'] ?? [])) : [],
                 ];
                 // Menü-Gänge als eingerückte, preislose Unterzeilen.
@@ -1087,7 +1079,7 @@ class PresentationService
                     $cell = [
                         'label' => (string) ($e['name'] ?? ''),
                         'codes' => array_values((array) ($e['codes'] ?? [])),
-                        'image' => $e['image'] ?? null,
+                        'image' => $e['image'] ?? null, '_ref' => $e['ref'] ?? '',
                     ];
                     if ($showPrice && isset($e['vk']) && (float) $e['vk'] > 0) {
                         $cell['price'] = number_format((float) $e['vk'], 2, ',', '.') . ' €';

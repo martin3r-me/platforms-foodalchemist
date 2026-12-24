@@ -14,7 +14,9 @@
     // Konzeptpreis-Darstellung (2026-11-19): zeile = rechts in der Zeile (bisher) · betont = groß unter dem Namen ·
     // ende = groß nach der Gerichtsliste des Konzepts. Nur Konzepte/Pakete mit eigenem Preis, nie Einzelgericht-Zeilen.
     $preisStil = in_array($style['konzept_preis'] ?? 'zeile', ['betont', 'ende'], true) ? (string) $style['konzept_preis'] : 'zeile';
-    $preisBetont = $blockPrice !== null && $preisStil !== 'zeile';
+    // Einzelgerichte bleiben eine Zeile, betont werden nur Konzepte und Pakete (ab Schema 2; ältere Links behalten ihr Aussehen).
+    $einzelgericht = ($b['kind'] ?? '') === 'recipe_ref' && ($snap['schema_version'] ?? 1) >= 2;
+    $preisBetont = $blockPrice !== null && $preisStil !== 'zeile' && ! $einzelgericht;
     $preisWert = $preisBetont ? number_format((float) ($b['price']['pp'] ?? 0), 2, ',', '.') . ' €' : null;
     $preisEinheit = ($b['price']['unit'] ?? null) === 'gast' ? (trim((string) ($style['konzept_preis_label'] ?? '')) ?: 'pro Person') : '';
     // EK-Schalter der INTERNEN Vorschau (2026-11-19): EK steht nur im Snapshot, wenn die interne Vorschau ihn anfordert.

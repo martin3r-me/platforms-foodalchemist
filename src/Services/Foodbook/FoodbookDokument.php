@@ -148,6 +148,7 @@ final class FoodbookDokument
                         // #5b: Einzelgericht-Block trägt seine Rezept-ID → per-Gericht-Codes am Block-Label.
                         'concept_id' => $b->type === 'concept_ref' && $b->concept_id !== null ? (int) $b->concept_id : null,   // für die Konzeptbilder der Präsentation
                         'recipe_id' => $b->type === 'recipe_ref' ? ($b->recipe_id !== null ? (int) $b->recipe_id : null) : null,
+                        'ref' => 'b' . $b->id . ($b->concept_id !== null ? ':c' . $b->concept_id : ($b->recipe_id !== null ? ':r' . $b->recipe_id : '')),   // siehe PreisKennungen
                         'codes' => []] + ($intern ? ['ek_pp' => (float) $bp['ek_pp']] : []);   // EK je Baustein NUR intern (EK-Schalter, Kalkulations-Print)
                 }
                 $agg = $this->aggregat->kapitelAggregat($team, $k, $pax, $outlet, ! $mitAusgeblendeten);

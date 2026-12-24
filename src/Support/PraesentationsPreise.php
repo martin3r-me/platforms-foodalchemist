@@ -77,15 +77,16 @@ final class PraesentationsPreise
      * Liest die Pfade aus {@see \Platform\FoodAlchemist\Services\Ausgabe\PresentationService::preisPfade} (Block, Kapitel, Gesamt)
      * und übernimmt den Merker des Alt-Snapshots an genau diesen Knoten; der Live-Merker gilt dort nicht mehr.
      *
-     * @param  list<string>  $pfade  die tatsächlich eingefrorenen Preis-Pfade
+     * @param  array<string,string>  $paare  die tatsächlich eingefrorenen Preise: neuer Pfad ⇒ alter Pfad
      */
-    public static function merkerEinfrieren(array $alt, array $neu, array $pfade): array
+    public static function merkerEinfrieren(array $alt, array $neu, array $paare): array
     {
-        foreach ($pfade as $pfad) {
+        foreach ($paare as $pfad => $altPfad) {
+            preg_match('/^s(\d+)(?:\.b(\d+))?/', $altPfad, $v);   // Vorlage im Alt-Snapshot
             if (preg_match('/^s(\d+)\.b(\d+)\.(?:pp|pauschal)$/', $pfad, $m) && is_array($neu['content']['sections'][$m[1]]['blocks'][$m[2]]['price'] ?? null)) {
-                $neu['content']['sections'][$m[1]]['blocks'][$m[2]]['price']['vorlaeufig'] = (bool) ($alt['content']['sections'][$m[1]]['blocks'][$m[2]]['price']['vorlaeufig'] ?? false);
+                $neu['content']['sections'][$m[1]]['blocks'][$m[2]]['price']['vorlaeufig'] = (bool) ($alt['content']['sections'][$v[1]]['blocks'][$v[2]]['price']['vorlaeufig'] ?? false);
             } elseif (preg_match('/^s(\d+)\.pp$/', $pfad, $m) && is_array($neu['content']['sections'][$m[1]]['preis'] ?? null)) {
-                $neu['content']['sections'][$m[1]]['preis']['vorlaeufig'] = (bool) ($alt['content']['sections'][$m[1]]['preis']['vorlaeufig'] ?? false);
+                $neu['content']['sections'][$m[1]]['preis']['vorlaeufig'] = (bool) ($alt['content']['sections'][$v[1]]['preis']['vorlaeufig'] ?? false);
             } elseif (str_starts_with($pfad, 'total.') && is_array($neu['content']['total'] ?? null)) {
                 $neu['content']['total']['vorlaeufig'] = (bool) ($alt['content']['total']['vorlaeufig'] ?? false);
             }

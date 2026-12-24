@@ -101,11 +101,23 @@ class FoodbooksGetTool extends FoodAlchemistTool implements ToolContract, ToolMe
                     'visible' => (bool) $b->visible,
                     'level' => $b->level,
                     'variant_group_id' => $b->variant_group_id !== null ? (int) $b->variant_group_id : null,
-                    'price_per_person' => $b->concept?->price_per_person_cache ?? $b->price_value,
+                    ...self::preis($svc, $b, $fb->personen, $team),
                     'price_incomplete' => $b->concept?->price_incomplete,   // nur bei Konzept-Blöcken; null = kein Konzept oder noch nicht berechnet
                 ])->values()->all(),
             ])->values()->all(),
         ]));
+    }
+
+    /** Preis wie in der Ausgabe: Einzelgericht aus der Standard-Darreichung, nie aus price_value. */
+    private static function preis(FoodbookService $svc, $b, ?int $pax, $team): array
+    {
+        if ($b->type !== 'recipe_ref') {
+            return ['price_per_person' => $b->concept?->price_per_person_cache ?? $b->price_value];
+        }
+        $p = $svc->blockPreis($b, $pax, null, $team);
+        $wert = $b->price_basis === 'pauschal' ? $p['pauschal'] : $p['vk_pp'];
+
+        return ['price_per_person' => $p['vk_fehlt'] ? null : $wert];
     }
 
     public function getMetadata(): array

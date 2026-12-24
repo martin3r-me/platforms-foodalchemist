@@ -170,7 +170,7 @@ class WordingResolver
             // Paketname (consumer_name bevorzugt) + seine Gerichte rekursiv, eingerückt.
             if ($slot->embedded_concept_id !== null && $slot->embeddedConcept !== null) {
                 $paket = $slot->embeddedConcept;
-                $zeilen[] = ['type' => 'paket', 'text' => (string) ($paket->consumer_name ?: $paket->name), 'source' => null, 'einrueckung' => 0,
+                $zeilen[] = ['type' => 'paket', 'text' => (string) ($paket->consumer_name ?: $paket->name), 'source' => null, 'einrueckung' => 0, 'ref' => 's' . $slot->id . ':c' . $paket->id,
                     'preis' => $paket->price_per_person_cache !== null ? (float) $paket->price_per_person_cache : null,
                     // EK je Paket (2026-11-20): nur Datenfeld; Ausgaben zeigen ihn ausschließlich intern (EK-Schalter, Kalkulations-Print)
                     // EK-Lücke im Paket (ek_incomplete): Teilsumme nie als EK zeigen
@@ -180,7 +180,8 @@ class WordingResolver
                 // je Paket-Slot-ID) greifen — sonst blieben Paket-Gerichte beim Kapitel-Wording „Wording fehlt".
                 foreach ($this->gerichtZeilen($paket, $block, $mitTexten, $mitMengen, $pfad) as $z) {
                     $zeilen[] = ['type' => $z['type'], 'text' => $z['text'], 'source' => $z['source'] ?? null,
-                        'einrueckung' => ($z['einrueckung'] ?? 0) + 1] + array_intersect_key($z, ['recipe_id' => true, 'slot_id' => true, 'titel' => true, 'menge' => true]);
+                        'einrueckung' => ($z['einrueckung'] ?? 0) + 1] + array_intersect_key($z, ['recipe_id' => true, 'slot_id' => true, 'titel' => true, 'menge' => true])
+                        + (isset($z['ref']) ? ['ref' => 's' . $slot->id . '/' . $z['ref']] : []);
                 }
 
                 continue;
@@ -204,6 +205,7 @@ class WordingResolver
             }
             $r = $block !== null ? $this->fuerBlockSlot($block, $slot) : $this->fuerSlot($slot);
             $zeilen[] = ['type' => 'gericht', 'text' => $r['text'], 'source' => $r['source'], 'einrueckung' => 0, 'slot_id' => $slot->id, 'recipe_id' => $slot->recipe_id,
+                'ref' => 's' . $slot->id . ':r' . $slot->recipe_id,   // stabile Kennung der Zeile, siehe PreisKennungen
                 'preis' => $einzel ? ($preisMap[$slot->id]['vk'] ?? null) : null,
                 'ek' => $einzel ? ($preisMap[$slot->id]['ek'] ?? null) : null] + ($mitMengen ? ['menge' => app(\Platform\FoodAlchemist\Services\Ausgabe\HandbuchPositionsMenge::class)->fuer($slot)] : []);
         }
