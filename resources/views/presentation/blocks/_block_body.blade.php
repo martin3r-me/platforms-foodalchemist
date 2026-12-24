@@ -1,7 +1,7 @@
 {{-- Ein Block innerhalb einer Kapitel-Sektion: Kopf/Zeile + Untertitel + eingerückte Gericht-Zeilen. --}}
 @php
     $showPrice = $style['show_price'] ?? true;
-    $showCodes = $style['show_codes'] ?? true;
+    $showCodes = ($style['show_codes'] ?? true) || ! empty($tokens['allergene_knopf']);   // mit Knopf sind sie im Dokument und zuerst ausgeblendet
     $showFotos = $style['show_dish_photos'] ?? false;   // Gericht-Fotos nur wenn im Design aktiviert
     $showLinien = $style['show_rules'] ?? true;           // Trennlinien zwischen den Zeilen
     $showKonzeptName = $style['show_block_header'] ?? true; // Konzept-/Paketname über der Liste

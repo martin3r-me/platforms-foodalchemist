@@ -200,3 +200,67 @@ it('Einzelgericht mit Preisbasis „pauschal“ zeigt seinen Preis statt 0,00 �
     });
     expect($mit(2))->toContain('<span class="pt-line-price">4,50 €')->not->toContain('0,00 €')->and($mit(1))->toContain('0,00 €');
 });
+
+// ── Reiter, Kalkulation, Allergen-Knopf (Dominique 24.12.2026) ──
+
+it('Selbstkosten: nur mit Schalter in der veröffentlichten Vorlage, sonst 404 und keine Spur im Link', function () {
+    $veroeffentliche = function (array $finder): string {
+        $d = $this->designs->create($this->rootTeam, ['name' => 'V', 'base_slug' => 'editorial', 'output_types' => ['foodbook'],
+            'layout_json' => [['block_type' => 'finder', 'style' => $finder], ['block_type' => 'chapter_loop', 'style' => []]]]);
+
+        return $this->pres->publish($this->rootTeam, 'foodbook', $this->fb->id, ['design' => 'design:' . $d->id, 'expires_at' => now()->addDays(30)->toDateString()])['token'];
+    };
+    $url = fn (string $t, string $ziel = 'pt-fund-0-0') => "/p/foodbook/{$t}/kalkulation?ziel={$ziel}&pax=80";
+
+    foreach ([[], ['kalkulation' => true], ['selbstkosten' => true]] as $ohne) {
+        $token = $veroeffentliche($ohne);
+        $this->get($url($token))->assertNotFound();
+        $this->get('/p/foodbook/' . $token)->assertOk()->assertDontSee('/kalkulation', false);
+    }
+
+    $token = $veroeffentliche(['kalkulation' => true, 'selbstkosten' => true]);
+    auth()->logout();   // Projektleitung ohne Login
+    $k = $this->getJson($url($token))->assertOk()->json();
+    expect($k['pax'])->toBe(80)->and($k['selbstkosten'])->toBeGreaterThanOrEqual(0)->and(collect($k['zeilen'])->last()['stufe'])->toBe('total')
+        ->and(array_keys($k))->toBe(['pax', 'selbstkosten', 'zeilen', 'service', 'gerichte', 'vollstaendig', 'hinweise']);
+    $this->get('/p/foodbook/' . $token)->assertOk()->assertSee('kalkulation', false);
+    // Küchenlohn ist eine Zeile, die „davon“-Zeilen des Konzepters bleiben draußen
+    $auszug = new ReflectionMethod(\Platform\FoodAlchemist\Services\Ausgabe\PraesentationsKalkulation::class, 'auszug');
+    $z = $auszug->invoke(null, ['pax' => 80, 'hk2' => 30.0, 'gerichte' => [], 'complete' => true, 'warnings' => [],
+        'cost_breakdown' => [['label' => 'Lohn Küche (FEK)', 'amount' => 30.0, 'stage' => 'cost'], ['label' => 'davon Anrichten', 'amount' => 30.0, 'stage' => 'detail'], ['label' => 'HK2', 'amount' => 30.0, 'stage' => 'total']]])['zeilen'];
+    expect(array_column($z, 'label'))->toBe(['Lohn Küche (FEK)', 'HK2']);
+    // Kosten stehen nie im Snapshot, und nur Konzepte aus dem Finder sind abrufbar
+    expect(json_encode($this->fb->fresh()->presentation_snapshot_json))->not->toContain('hk2');
+    foreach (['pt-fund-9-9', 'pt-fund-0', '12', 'pt-fund-0-0%27'] as $falsch) {
+        $this->get($url($token, $falsch))->assertNotFound();
+    }
+    $this->get('/p/foodbook/gibtsnicht/kalkulation?ziel=pt-fund-0-0&pax=80')->assertNotFound();
+
+    $this->pres->withdraw($this->rootTeam, 'foodbook', $this->fb->id);
+    $this->get($url($token))->assertNotFound();   // zurückgezogener Link gibt nichts mehr her
+});
+
+it('Reiter und Kalkulation sind Schalter; ohne sie bleibt der Finder wie bisher', function () {
+    $loop = ['block_type' => 'chapter_loop', 'style' => []];
+    $an = ($this->html)([['block_type' => 'finder', 'style' => ['ansicht' => 'reiter', 'kalkulation' => true]], $loop]);
+    $aus = ($this->html)([['block_type' => 'finder', 'style' => []], $loop]);
+
+    expect($an)->toMatch('/<section class="pt-finder"[^>]*data-pt-reiter/')->toMatch('/<section class="pt-finder"[^>]*data-pt-finder-kalk="/')
+        ->and($aus)->not->toMatch('/<section class="pt-finder"[^>]*data-pt-(reiter|finder-kalk)/');
+    expect(fn () => $this->designs->create($this->rootTeam, ['name' => 'X', 'layout_json' => [['block_type' => 'finder', 'style' => ['ansicht' => 'oben']]]]))
+        ->toThrow(RuntimeException::class, 'ansicht');
+});
+
+it('Allergen-Knopf: nimmt die Kennzeichen mit, auch wenn sie sonst aus sind', function () {
+    $d = $this->designs->create($this->rootTeam, ['name' => 'A', 'layout_json' => [['block_type' => 'chapter_loop', 'style' => ['show_codes' => false]]], 'tokens_json' => ['allergene_knopf' => true]]);
+    $snap = $this->pres->buildSnapshot($this->rootTeam, $this->fb->fresh(), 'foodbook', ['design' => 'design:' . $d->id, 'declaration' => false]);
+    expect($snap['settings']['declaration'])->toBeTrue();
+
+    $snap['content']['sections'][0]['blocks'][0]['items'][0]['codes'] = ['A', 'G'];
+    $snap['content']['legend'] = ['allergene' => [['code' => 'A', 'label' => 'Gluten']], 'zusatzstoffe' => []];
+    $html = view('foodalchemist::presentation.show', ['snapshot' => $snap])->render();
+    expect($html)->toContain(' pt-allergenknopf"')->toContain('<span class="pt-codes">A G</span>')->toContain('<template data-pt-legende>');
+
+    $snap['resolved_design']['tokens']['allergene_knopf'] = false;
+    expect(view('foodalchemist::presentation.show', ['snapshot' => $snap])->render())->not->toContain('<span class="pt-codes">')->not->toContain('<template data-pt-legende>');
+});

@@ -1,14 +1,17 @@
 {{-- Finder: Gäste, Bereich, Budget (von bis) und Tags → passende Konzepte mit Preis, ein Tipp springt hin. Rechnet nur im Browser, es wird
      nichts verschickt. Ohne JavaScript oder ohne Preise bleibt der Block unsichtbar. --}}
 @php
-    $funde = \Platform\FoodAlchemist\Support\PraesentationsFinder::eintraege($content['sections'] ?? []);
+    $funde = \Platform\FoodAlchemist\Support\PraesentationsFinder::eintraege($content['sections'] ?? [], ! empty($style['kalkulation']));
+    // Kalkulation: der Verkaufspreis rechnet im Browser; Selbstkosten holt das Skript nur, wenn Vorlage UND öffentlicher Link sie hergeben.
+    $kalk = empty($style['kalkulation']) ? null : ['mwst' => $content['total']['mwst_satz'] ?? null, 'intern' => ! empty($style['selbstkosten']),
+        'url' => ! empty($style['selbstkosten']) && isset($publicUrl) ? $publicUrl . '/kalkulation' : null];
     $bereiche = array_values(array_unique(array_filter(array_column($funde, 'bereich'))));
     $stufen = \Platform\FoodAlchemist\Support\PraesentationsFinder::stufen($funde);
     $gruppen = array_map(fn ($g, $tags) => ['key' => $g, 'titel' => \Platform\FoodAlchemist\Support\PraesentationsFinder::GRUPPEN[$g], 'tags' => $tags], array_keys($tg = \Platform\FoodAlchemist\Support\PraesentationsFinder::gruppen($funde, $style)), $tg);
     $gaeste = is_numeric($style['gaeste'] ?? null) ? max(1, min(9999, (int) $style['gaeste'])) : \Platform\FoodAlchemist\Support\PraesentationsFinder::GAESTE;
 @endphp
 @if($funde !== [])
-    <section class="pt-finder" data-pt-finder="{{ json_encode($funde, JSON_UNESCAPED_UNICODE) }}" hidden>
+    <section class="pt-finder" id="pt-finder" @if(($style['ansicht'] ?? 'block') === 'reiter') data-pt-reiter @endif @if($kalk) data-pt-finder-kalk="{{ json_encode($kalk) }}" @endif data-pt-finder="{{ json_encode($funde, JSON_UNESCAPED_UNICODE) }}" hidden>
         <div class="pt-wide">
             <h2 class="pt-finder-titel">{{ trim((string) ($style['titel'] ?? '')) ?: 'Was passt zu Ihrer Veranstaltung?' }}</h2>
             <div class="pt-finder-felder">

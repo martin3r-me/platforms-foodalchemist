@@ -73,6 +73,10 @@
         @endif
     @endforeach
     @if($istKonfigurator)</div>@endif
+    @if(! empty($tokens['allergene_knopf']) && ! empty($content['legend']))
+        {{-- Vorlage für die Legende am Knopf „Allergene einblenden“ --}}
+        <template data-pt-legende>@include('foodalchemist::presentation.blocks.legend', ['content' => ['legend' => $content['legend']]])</template>
+    @endif
     @if(($snapshot['type'] ?? null) === 'konfigurator')
         {{-- Druckfassung (ersetzt beim Drucken den Assistenten, zeigt nur die Auswahl) --}}
         @include('foodalchemist::presentation.blocks._konfigurator_druck', ['content' => $content, 'snapshot' => $snapshot])

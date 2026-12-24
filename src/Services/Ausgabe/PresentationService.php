@@ -315,22 +315,24 @@ class PresentationService
      */
     public function resolveByToken(string $type, string $token): ?array
     {
-        $class = $this->modelClass($type);
-        /** @var (Model&\Platform\FoodAlchemist\Models\Concerns\HasPresentation)|null $entity */
-        $entity = $class::query()->byPresentationRef($token)->first();
-        if ($entity !== null && $entity->isPresentationLive()
-            && is_array($entity->presentation_snapshot_json) && $entity->presentation_snapshot_json !== []) {
-            return $this->hydrateImages(array_diff_key($entity->presentation_snapshot_json, ['preis_kennungen' => true]));
-        }
+        $quelle = $this->liveQuelle($type, $token);
 
+        return $quelle === null ? null : $this->hydrateImages(array_diff_key($quelle['snapshot'], ['preis_kennungen' => true]));
+    }
+
+    /** Roher Snapshot eines gültigen Links samt Team und Betrieb; mit Kennungen, also nie direkt ausgeben. */
+    public function liveQuelle(string $type, string $token): ?array
+    {
+        /** @var (Model&\Platform\FoodAlchemist\Models\Concerns\HasPresentation)|null $entity */
+        $entity = $this->modelClass($type)::query()->byPresentationRef($token)->first();
+        if ($entity !== null && $entity->isPresentationLive() && is_array($entity->presentation_snapshot_json) && $entity->presentation_snapshot_json !== []) {
+            return ['snapshot' => $entity->presentation_snapshot_json, 'team_id' => (int) $entity->team_id, 'outlet_id' => null];
+        }
         // Slice F: Betriebs-Link (eigene Präsentations-Zeile neben dem Dokument-Kopf).
-        $pres = FoodAlchemistPresentation::query()
-            ->where('presentable_type', $type)
-            ->where(fn ($q) => $q->where('token', $token)->orWhere('slug', $token))
-            ->first();
-        if ($pres !== null && $pres->istLive()
-            && is_array($pres->snapshot_json) && $pres->snapshot_json !== []) {
-            return $this->hydrateImages(array_diff_key($pres->snapshot_json, ['preis_kennungen' => true]));
+        $pres = FoodAlchemistPresentation::query()->where('presentable_type', $type)
+            ->where(fn ($q) => $q->where('token', $token)->orWhere('slug', $token))->first();
+        if ($pres !== null && $pres->istLive() && is_array($pres->snapshot_json) && $pres->snapshot_json !== []) {
+            return ['snapshot' => $pres->snapshot_json, 'team_id' => (int) $pres->team_id, 'outlet_id' => $pres->outlet_id !== null ? (int) $pres->outlet_id : null];
         }
 
         return null;
@@ -405,6 +407,11 @@ class PresentationService
                 : ($settings['montag'] ?? null);
         }
         $designSource = $this->cleanDesignSource($settings['design'] ?? ($entity->presentation_design ?? 'editorial'));
+
+        // Knopf „Allergene einblenden“ im Design: ohne Kennzeichen im Snapshot könnte er nichts zeigen.
+        if (! empty($this->designs->resolveTokens($designSource, $team)['allergene_knopf'])) {
+            $clean['declaration'] = true;
+        }
 
         // Slice F: optionaler Betrieb-Kontext friert dessen Preise in den Snapshot ein (nicht in $clean → kein Leak).
         $outlet = ($settings['outlet'] ?? null) instanceof FoodAlchemistOutlet ? $settings['outlet'] : null;
@@ -971,7 +978,7 @@ class PresentationService
         $entity = $this->resolveEntity($team, $type, $id, forWrite: false);
         // Content + Branding regulär bauen (typ-korrekte Normalisierung), dann das aufgelöste
         // Design durch die LIVE-Builder-Werte ersetzen (Layout/Tokens/CSS aus der Bearbeitung).
-        $snapshot = $this->buildSnapshot($team, $entity, $type, ['design' => 'editorial'], $mitEk);
+        $snapshot = $this->buildSnapshot($team, $entity, $type, ['design' => 'editorial'], $mitEk);   // declaration steht im Editor immer an
         $spMode = ($tokens['speiseplan_layout'] ?? 'grid') === 'liste' ? 'liste' : 'grid';
         $snapshot['resolved_design'] = [
             'source' => '(builder)',
