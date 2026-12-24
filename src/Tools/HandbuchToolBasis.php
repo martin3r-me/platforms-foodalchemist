@@ -34,7 +34,7 @@ abstract class HandbuchToolBasis extends FoodAlchemistTool
                 . 'getrennt vom Kundenlink. Eingefroren, ohne Preise. expires_at (gültig bis) ist Pflicht. Der Stand wird im Hintergrund erstellt: Antwort status=in_arbeit, '
                 . 'dann per GET abfragen (erstellung.status fertig|fehler); ein bereits veröffentlichter Link zeigt bis dahin den alten Stand. Ist die Erstellung sofort fertig, enthält die Antwort die Lücken.',
             'WITHDRAW' => "Zieht das Handbuch einer {$dok} zurück (Link → 404). Snapshot und Token bleiben erhalten, erneutes Veröffentlichen behält den Link.",
-            default => "Liefert den Handbuch-Status einer {$dok}: veröffentlicht/erreichbar, Link, Ablauf, Stand der Erstellung im Hintergrund (erstellung: in_arbeit|fertig|fehler mit Grund); "
+            default => "Liefert den Handbuch-Status einer {$dok}: veröffentlicht/erreichbar, Link, Ablauf, Stand der Erstellung im Hintergrund (erstellung: in_arbeit|fertig|fehler mit Grund; laeuft_seit leer = wartet noch auf den Hintergrunddienst); "
                 . 'mit luecken=true zusätzlich die Gerichte mit fehlenden Abschnitten (aus der letzten Veröffentlichung, ohne Veröffentlichung live gerechnet).',
         };
     }

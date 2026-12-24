@@ -95,7 +95,8 @@ class HandbuchService
         // Läuft schon ein Job, übernimmt er beim Speichern den jüngsten Auftrag (Ablauf, Kapitel; erstelle() lädt neu).
         // Ein zweiter Job für dasselbe Handbuch wäre doppelte Last.
         if (! $laeuftSchon) {
-            \Platform\FoodAlchemist\Jobs\HandbuchErstellenJob::dispatch((int) $hb->id, auth()->id());
+            \Platform\FoodAlchemist\Jobs\HandbuchErstellenJob::dispatch((int) $hb->id, auth()->id())
+                ->onQueue(\Platform\FoodAlchemist\Support\Warteschlange::interaktiv());   // ein Mensch wartet auf den Link, nicht hinter Massenläufen anstellen
         }
 
         return $this->publishAntwort($hb->fresh());
@@ -109,7 +110,9 @@ class HandbuchService
     {
         $team = Team::findOrFail($hb->team_id);
         $entity = $this->resolveEntity($team, (string) $hb->quelle_type, (int) $hb->quelle_id, forWrite: true);
-        $auftrag = (array) $hb->erstellung_auftrag;
+        // Merker „läuft“: unterscheidet im Status einen wartenden Auftrag von einem laufenden oder abgebrochenen
+        $auftrag = ['laeuft_seit' => now()->toIso8601String()] + (array) $hb->erstellung_auftrag;
+        $hb->forceFill(['erstellung_auftrag' => $auftrag])->save();
         $snapshot = $this->buildSnapshot($team, $entity, (string) $hb->quelle_type, (array) ($auftrag['kapitel'] ?? []));
 
         $hb->refresh();
@@ -208,6 +211,8 @@ class HandbuchService
             'erstellung' => $hb?->erstellung_status !== null ? [
                 'status' => $hb->erstellung_status,
                 'gestartet_at' => $hb->erstellung_gestartet_at?->toIso8601String(),
+                // null bei in_arbeit = wartet noch auf den Hintergrunddienst (Queue-Worker)
+                'laeuft_seit' => $hb->erstellung_auftrag['laeuft_seit'] ?? null,
                 'fertig_at' => $hb->erstellung_fertig_at?->toIso8601String(),
                 'fehler' => $hb->erstellung_fehler,
             ] : null,
