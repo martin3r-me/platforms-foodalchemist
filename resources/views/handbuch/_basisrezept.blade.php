@@ -21,6 +21,9 @@
 @if(!empty($b['ansatz_kg']))<p>Rezeptmenge: <b data-bedarf-menge data-ansatz="{{ $b['ansatz_kg'] * 1000 }}" data-einheit="g">{{ $fmtMit($b['ansatz_kg'] * 1000, 'g') }}</b></p>@elseif(!empty($b['ansatz_stueck']))<p>Rezeptmenge: <b data-bedarf-menge data-ansatz="{{ $b['ansatz_stueck'] }}" data-einheit="Stück">{{ $fmtMenge($b['ansatz_stueck']) }} Stück</b></p>@endif
 <button type="button" class="original-umschalter" hidden>Originalansatz anzeigen</button>
 <p class="hint" data-schritt-mengen hidden>Zutaten gemäß Bedarfsliste abwiegen. Zubereitung laut Originalrezept.</p>
+{{-- Zwei Spalten am Rechner, am Handy untereinander --}}
+<div class="basis-spalten">
+<div>
 <h3>Zutaten</h3>
 @if(!empty($b['zeilen']))
     <table data-basis-werte>
@@ -39,6 +42,8 @@
         </tbody>
     </table>
 @endif
+</div>
+<div>
 @php
     $zubereitung = $b['zubereitung'] ?? array_map(fn ($text) => ['text' => $text, 'fotos' => []], $b['schritte'] ?? []);
 @endphp
@@ -54,3 +59,5 @@
         <p class="leer">Keine Zubereitung hinterlegt.</p>
     @endif
 @endforeach
+</div>
+</div>

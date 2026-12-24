@@ -81,3 +81,21 @@ it('Eine lange Unterzeile macht das Handbuch am Handy nicht breiter als den Bild
     expect($css)->toMatch('/\.app \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/')
         ->toMatch('/@media \(max-width: 800px\) \{\s*\.body \{ grid-template-columns: minmax\(0, 1fr\);/');
 });
+
+it('Am Rechner steht das Rezept ohne Reiter in zwei Spalten, jeder Abschnitt hat seine Überschrift', function () {
+    $css = (string) file_get_contents(__DIR__ . '/../../resources/css/handbuch.css');
+    expect(preg_match('/@media \(min-width: 1280px\) \{(.*?)\n\}/s', $css, $m))->toBe(1);
+    $snapshot = require __DIR__ . '/../Fixtures/handbuch_ansicht.php';
+    $html = view('foodalchemist::handbuch.show', compact('snapshot'))->render();
+    preg_match_all('/class="tab(?: on)?" data-pane="(\w+)">([^<]+)</', $html, $reiter);
+    expect($m[1])->toContain('.gericht .tabs { display: none; }')->and($reiter[1])->not->toBe([]);
+    foreach (array_combine($reiter[1], $reiter[2]) as $pane => $name) {   // ohne Reiter fehlte sonst der Name des Abschnitts
+        expect($m[1])->toContain('.pane[data-pane="' . $pane . '"]::before { content: "' . $name . '"; }');
+    }
+    $dom = new DOMDocument();
+    $dom->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING);
+    $x = new DOMXPath($dom);
+    expect($x->query('//article[@data-key="basis-b2"]/div[@class="basis-spalten"]/div')->length)->toBe(2)
+        ->and($x->query('//article[@data-key="basis-b2"]/div[@class="basis-spalten"]/div[1]//table[@data-basis-werte]')->length)->toBe(1)
+        ->and($x->query('//article[@data-key="basis-b2"]/div[@class="basis-spalten"]/div[2]//div[@class="step"]')->length)->toBeGreaterThan(0);
+});
