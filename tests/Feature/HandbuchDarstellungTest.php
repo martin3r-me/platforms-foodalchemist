@@ -74,3 +74,10 @@ it('Basisrezept auf 100 kg: Rezeptmenge und Zutaten ab 1000 g in kg, Kurzeinheit
         file_put_contents($pfad, $html);
     }
 });
+
+it('Eine lange Unterzeile macht das Handbuch am Handy nicht breiter als den Bildschirm', function () {
+    $css = (string) file_get_contents(__DIR__ . '/../../resources/css/handbuch.css');
+    // Rasterspalten mit `1fr` wachsen mit ihrem Inhalt, minmax(0, 1fr) nicht (Foodbook 2026: 670 statt 390 px)
+    expect($css)->toMatch('/\.app \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/')
+        ->toMatch('/@media \(max-width: 800px\) \{\s*\.body \{ grid-template-columns: minmax\(0, 1fr\);/');
+});
