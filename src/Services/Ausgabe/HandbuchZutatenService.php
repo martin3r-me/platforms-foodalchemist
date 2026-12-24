@@ -39,6 +39,14 @@ class HandbuchZutatenService
         $this->daten = [];
     }
 
+    /** Geladene Rezepte und Report-Daten einer Portion freigeben; die fertigen Basisrezept-Karten bleiben. */
+    public function portionFreigeben(): void
+    {
+        $this->modelle = [];
+        $this->daten = [];
+        gc_collect_cycles();   // Eloquent-Relationen verweisen im Kreis
+    }
+
     /**
      * Lädt die Gerichte und ihren ganzen Basisrezept-Baum ebenenweise gebündelt (eine Abfrage je Relation und
      * Ebene statt je Rezept). Große Foodbooks (Foodbook 7, 68 Kapitel) brachen sonst am Zeitlimit ab.
@@ -62,7 +70,7 @@ class HandbuchZutatenService
             }
             $offen = $neu->flatMap(fn ($r) => $r->ingredients->pluck('referenced_recipe_id'))
                 ->filter()->map(fn ($id) => (int) $id)->unique()
-                ->reject(fn ($id) => array_key_exists($id, $this->modelle))->values()->all();
+                ->reject(fn ($id) => array_key_exists($id, $this->modelle) || isset($this->basis['b' . $id]))->values()->all();   // fertige Karten nicht erneut laden
         }
     }
 

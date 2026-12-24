@@ -41,6 +41,9 @@ class HandbuchService
 
     public const ERSTELLUNG_FEHLER = 'fehler';
 
+    /** So viele Gerichte werden beim Aufbau gleichzeitig geladen (Speicher). */
+    private const PORTION = 20;
+
     /** Läuft eine Erstellung länger, gilt sie als hängengeblieben und darf neu angestoßen werden (Job-Zeitlimit 30 min). */
     private const ERSTELLUNG_HAENGT_NACH_MIN = 35;
 
@@ -292,43 +295,52 @@ class HandbuchService
         $quelle = $this->quellen->lies($team, $type, $entity);
         $this->zutaten->zuruecksetzen();
 
-        // Gerichte einmalig laden: alle vorkommenden Rezept-IDs → Karten.
-        $refs = [];
+        // Je Positionskarte die erste Fundstelle; Reihenfolge = Reihenfolge im Dokument.
+        $positionen = [];
         foreach ($quelle['sections'] as $sec) {
             foreach ($sec['items'] as $it) {
-                $refs[$it['key']] = $it['recipe_id'];
+                $positionen[$it['key']] ??= $it;
             }
         }
-        // Rezeptdaten für Zutaten und Basisrezepte gebündelt vorladen statt je Rezept einzeln (große Foodbooks).
-        $this->zutaten->vorladen($team, array_values(array_unique($refs)));
-        $recipes = $refs === [] ? collect() : FoodAlchemistRecipe::visibleToTeam($team)
-            ->whereIn('id', array_values(array_unique($refs)))
-            ->with([
-                'steps.photos', 'platingSteps.photos',
-                'ingredients' => fn ($q) => $q->whereNull('deleted_at')->orderBy('position'),
-                'ingredients.gp:id,name', 'ingredients.referencedRecipe:id,name',
-                'standardPresentation.servingForm', 'standardPresentation.vessel:id,name', 'containers.container',
-            ])->get()->keyBy('id');
 
+        // In Portionen aufbauen: je Portion gebündelt laden, danach den Speicher freigeben. Alles auf einmal zu halten sprengt
+        // bei großen Foodbooks (Foodbook 7, 68 Kapitel) das Speicherlimit des Queue-Workers; behalten werden nur die fertigen Karten.
         $gerichte = [];
         $luecken = [];
-        $sections = [];
-        foreach ($quelle['sections'] as $sec) {
-            $items = [];
-            foreach ($sec['items'] as $it) {
+        foreach (array_chunk($positionen, self::PORTION, true) as $portion) {
+            $ids = array_values(array_unique(array_column($portion, 'recipe_id')));
+            $this->zutaten->vorladen($team, $ids);
+            $recipes = FoodAlchemistRecipe::visibleToTeam($team)->whereIn('id', $ids)
+                ->with([
+                    'steps.photos', 'platingSteps.photos',
+                    'ingredients' => fn ($q) => $q->whereNull('deleted_at')->orderBy('position'),
+                    'ingredients.gp:id,name', 'ingredients.referencedRecipe:id,name',
+                    'standardPresentation.servingForm', 'standardPresentation.vessel:id,name', 'containers.container',
+                ])->get()->keyBy('id');
+            foreach ($portion as $key => $it) {
                 $recipe = $recipes->get($it['recipe_id']);
                 if ($recipe === null) {
                     continue;
                 }
+                $dar = ! empty($it['presentation_id']) ? \Platform\FoodAlchemist\Models\FoodAlchemistRecipeDarreichung::visibleToTeam($team)->where('recipe_id', $recipe->id)->find($it['presentation_id']) : null;
+                $karte = $this->gerichtKarte($team, $recipe, $it['label'], true, $dar);
+                $karte['codes'] = $it['codes'];
+                $gerichte[$key] = $karte;
+                $fehlt = $this->fehlendeAbschnitte($karte);
+                if ($fehlt !== []) {
+                    $luecken[] = ['gericht' => $karte['name'], 'fehlt' => $fehlt];
+                }
+            }
+            unset($recipes, $recipe, $dar);
+            $this->zutaten->portionFreigeben();
+        }
+
+        $sections = [];
+        foreach ($quelle['sections'] as $sec) {
+            $items = [];
+            foreach ($sec['items'] as $it) {
                 if (! isset($gerichte[$it['key']])) {
-                    $dar = !empty($it['presentation_id']) ? \Platform\FoodAlchemist\Models\FoodAlchemistRecipeDarreichung::visibleToTeam($team)->where('recipe_id', $recipe->id)->find($it['presentation_id']) : null;
-                    $karte = $this->gerichtKarte($team, $recipe, $it['label'], true, $dar);
-                    $karte['codes'] = $it['codes'];
-                    $gerichte[$it['key']] = $karte;
-                    $fehlt = $this->fehlendeAbschnitte($karte);
-                    if ($fehlt !== []) {
-                        $luecken[] = ['gericht' => $karte['name'], 'fehlt' => $fehlt];
-                    }
+                    continue;
                 }
                 $items[] = ['key' => $it['key'], 'label' => $it['label'], 'indent' => $it['indent'] ?? 0]
                     + array_intersect_key($it, array_flip(['menge_pro_gast', 'einheit', 'portionen_pro_gast']));
