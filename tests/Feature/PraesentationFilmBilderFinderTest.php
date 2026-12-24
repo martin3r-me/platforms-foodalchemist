@@ -228,7 +228,13 @@ it('Selbstkosten: nur mit Schalter in der veröffentlichten Vorlage, sonst 404 u
     $auszug = new ReflectionMethod(\Platform\FoodAlchemist\Services\Ausgabe\PraesentationsKalkulation::class, 'auszug');
     $z = $auszug->invoke(null, ['pax' => 80, 'hk2' => 30.0, 'gerichte' => [], 'complete' => true, 'warnings' => [],
         'cost_breakdown' => [['label' => 'Lohn Küche (FEK)', 'amount' => 30.0, 'stage' => 'cost'], ['label' => 'davon Anrichten', 'amount' => 30.0, 'stage' => 'detail'], ['label' => 'HK2', 'amount' => 30.0, 'stage' => 'total']]])['zeilen'];
-    expect(array_column($z, 'label'))->toBe(['Lohn Küche (FEK)', 'HK2']);
+    expect(array_column($z, 'label'))->toBe(['Lohn Küche', 'HK2']);
+    // Im Link steht, was es ist, nicht wofür; die Beträge bleiben. Zwei Gemeinkosten-Zeilen behalten ihren Unterschied
+    $namen = fn (array $labels) => array_column($auszug->invoke(null, ['pax' => 80, 'hk2' => 30.0, 'gerichte' => [],
+        'cost_breakdown' => [...array_map(fn ($l) => ['label' => $l, 'amount' => 12.345, 'stage' => 'surcharge'], $labels), ['label' => 'HK2 (Vollkosten)', 'amount' => 30.0, 'stage' => 'total']]])['zeilen'], 'betrag', 'label');
+    expect($namen(['Wareneinsatz (MEK)', 'Schwund (auf Wareneinsatz)', 'Material-Gemeinkosten (Einkauf/Lager/Warenannahme)', 'Herstellkosten (HK)', 'Verwaltung & Vertrieb']))
+        ->toBe(['Wareneinsatz' => 12.35, 'Schwund' => 12.35, 'Gemeinkosten' => 12.35, 'Herstellkosten' => 12.35, 'Verwaltung & Vertrieb' => 12.35, 'HK2 (Vollkosten)' => 30.0])
+        ->and(array_keys($namen(['Material-Gemeinkosten (Einkauf)', 'Fertigungs-Gemeinkosten (Spüle)'])))->toBe(['Material-Gemeinkosten', 'Fertigungs-Gemeinkosten', 'HK2 (Vollkosten)']);
     // Kosten stehen nie im Snapshot, und nur Konzepte aus dem Finder sind abrufbar
     expect(json_encode($this->fb->fresh()->presentation_snapshot_json))->not->toContain('hk2');
     foreach (['pt-fund-9-9', 'pt-fund-0', '12', 'pt-fund-0-0%27'] as $falsch) {
