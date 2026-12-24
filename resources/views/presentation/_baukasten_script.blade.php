@@ -1,7 +1,7 @@
 // Baukasten „Angebot zusammenstellen“. Pakete bleiben ganz, einzelne Speisen gehen in halben Schritten, Baukästen fragen ihre Wahlgruppen ab.
             document.querySelectorAll('[data-pt-baukasten]').forEach(function (block) {
                 var D = JSON.parse(block.querySelector('script').textContent), w = block.querySelector('.pt-wide');
-                var pax = D.gaeste, korb = [], suche = '', bereich = '', alles = false, tags = [], uhr = null, lauf = 0;
+                var pax = D.gaeste, korb = [], suche = '', alles = false, tags = [], uhr = null, lauf = 0;
                 var euro = function (n) { return n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' }); };
                 var zahl = function (n) { return n.toLocaleString('de-DE'); };
                 var neu = function (art, text, klasse) {
@@ -37,43 +37,78 @@
                 var feld = function (text, e) { var l = neu('label', text); l.appendChild(e); felder.appendChild(l); return e; };
                 var gi = feld('Gäste', neu('input'));
                 gi.type = 'number'; gi.min = 1; gi.max = 5000; gi.inputMode = 'numeric'; gi.value = pax;
-                var orte = D.wahl.map(function (e) { return e.b; }).filter(function (b, i, a) { return b && a.indexOf(b) === i; });
-                if (D.bereich && orte.length > 1) {
-                    var bs = feld('Bereich', neu('select'));
-                    bs.appendChild(new Option('Alle Bereiche', ''));
-                    orte.forEach(function (b) { bs.appendChild(new Option(b, b)); });
-                    bs.addEventListener('change', function () { bereich = bs.value; alles = false; liste(); });
-                }
                 var si = feld('Suchen', neu('input'));
                 si.type = 'search'; si.placeholder = 'z. B. Sandwich, Kuchen, Lachs';
                 si.addEventListener('input', function () { suche = si.value.trim().toLowerCase(); alles = false; liste(); });
                 gi.addEventListener('input', function () { pax = Math.max(1, Math.min(5000, parseInt(gi.value, 10) || 1)); merke(); summe(); });
                 w.appendChild(felder);
-                D.tags.forEach(function (gr) {
-                    var zeile = neu('div', null, 'pt-finder-tags'), reihe = neu('div');
-                    zeile.setAttribute('role', 'group');
-                    zeile.setAttribute('aria-label', gr.titel);
-                    gr.tags.forEach(function (wert) {
-                        var t = { g: gr.key, wert: wert, an: false, k: neu('button', wert, 'pt-finder-tag') };
-                        t.k.addEventListener('click', function () { t.an = !t.an; alles = false; liste(); });
-                        reihe.appendChild(t.k);
+
+                // ── Filterzeile: je Gruppe ein Knopf, der seine Auswahl aufklappt (Handy: von unten). Gewähltes steht im Knopf. ──
+                var orte = D.wahl.map(function (e) { return e.b; }).filter(function (b, i, a) { return b && a.indexOf(b) === i; });
+                var filter = (D.bereich && orte.length > 1 ? [{ key: 'bereich', titel: 'Bereich', tags: orte, eins: true }] : []).concat(D.tags);
+                var leiste = neu('div', null, 'pt-bk-filter'), grund = neu('div', null, 'pt-bk-grund'), offenerFilter = null;
+                leiste.setAttribute('role', 'group');
+                leiste.setAttribute('aria-label', 'Filter');
+                grund.hidden = true;
+                var klappe = function (f) {
+                    filter.forEach(function (x) { x.feld.hidden = x !== f; x.knopf.setAttribute('aria-expanded', x === f ? 'true' : 'false'); });
+                    if (!f && offenerFilter && offenerFilter.feld.contains(document.activeElement)) { offenerFilter.knopf.focus(); }
+                    offenerFilter = f;
+                    grund.hidden = !f;
+                    if (f) {   // am rechten Rand nach links aufklappen
+                        f.feld.classList.remove('pt-bk-links');
+                        f.feld.classList.toggle('pt-bk-links', f.feld.getBoundingClientRect().right > document.documentElement.clientWidth - 12);
+                    }
+                };
+                filter.forEach(function (f, i) {
+                    var huelle = neu('div', null, 'pt-bk-filter-gruppe'), kopf = neu('div', null, 'pt-bk-filter-kopf'), optionen = neu('div', null, 'pt-bk-optionen');
+                    f.knopf = neu('button', null, 'pt-bk-filter-knopf');
+                    f.feld = neu('div', null, 'pt-bk-feld');
+                    f.feld.id = 'pt-bk-filter-' + i;
+                    f.feld.hidden = true;
+                    f.feld.setAttribute('role', 'dialog');
+                    f.feld.setAttribute('aria-label', f.titel);
+                    f.knopf.setAttribute('aria-controls', f.feld.id);
+                    f.knopf.addEventListener('click', function (e) { e.stopPropagation(); klappe(offenerFilter === f ? null : f); });
+                    f.fertig = neu('button', null, 'pt-bk-fertig');
+                    f.fertig.addEventListener('click', function () { klappe(null); });
+                    f.tags.forEach(function (wert) {
+                        var t = { g: f.key, wert: wert, an: false, k: neu('button', null, 'pt-bk-option'), n: neu('span') };
+                        t.k.append(neu('b', wert), t.n);
+                        t.k.addEventListener('click', function () {
+                            var an = !t.an;
+                            if (f.eins) { tags.forEach(function (x) { if (x.g === f.key) { x.an = false; } }); }
+                            t.an = an;
+                            alles = false;
+                            liste();
+                        });
+                        optionen.appendChild(t.k);
                         tags.push(t);
                     });
-                    zeile.append(neu('span', gr.titel), reihe);
-                    w.appendChild(zeile);
+                    kopf.appendChild(neu('b', f.titel));
+                    f.feld.append(kopf, optionen, f.fertig);
+                    huelle.append(f.knopf, f.feld);
+                    leiste.appendChild(huelle);
                 });
+                var leeren = neu('button', 'Zurücksetzen', 'pt-bk-filter-weg');
+                leeren.addEventListener('click', function () { tags.forEach(function (x) { x.an = false; }); suche = si.value = ''; alles = false; klappe(null); liste(); });
+                leiste.appendChild(leeren);
+                grund.addEventListener('click', function () { klappe(null); });
+                document.addEventListener('click', function (e) { if (offenerFilter && !leiste.contains(e.target)) { klappe(null); } });
+                document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && offenerFilter) { klappe(null); } });
+                w.append(leiste, grund);
                 var raster = neu('div', null, 'pt-bk-raster'), links = neu('div'), karte = neu('div', null, 'pt-finder-kalk pt-bk-summe');
                 karte.setAttribute('aria-live', 'polite');
                 raster.append(links, karte);
                 w.appendChild(raster);
 
                 // ── Liste ──
+                var hat = function (e, g, wert) { return g === 'bereich' ? e.b === wert : (e.tags[g] || []).indexOf(wert) >= 0; };
                 var passt = function (e, ohne) {
                     var wahl = {};
                     tags.forEach(function (t) { if (t.an && t.g !== ohne) { (wahl[t.g] = wahl[t.g] || []).push(t.wert); } });
-                    return (!bereich || e.b === bereich)
-                        && (!suche || (e.n + ' ' + e.k + ' ' + (e.s || '')).toLowerCase().indexOf(suche) >= 0)
-                        && Object.keys(wahl).every(function (g) { return wahl[g].some(function (x) { return (e.tags[g] || []).indexOf(x) >= 0; }); });
+                    return (!suche || (e.n + ' ' + e.k + ' ' + (e.s || '')).toLowerCase().indexOf(suche) >= 0)
+                        && Object.keys(wahl).every(function (g) { return wahl[g].some(function (x) { return hat(e, g, x); }); });
                 };
                 var knopf = function (text, name, tun) { var k = neu('button', text, 'pt-bk-knopf'); k.setAttribute('aria-label', text + ': ' + name); k.addEventListener('click', tun); return k; };
                 var entferne = function (x) { korb = korb.filter(function (y) { return y !== x; }); neuZeichnen(); };
@@ -112,8 +147,18 @@
                     var t = D.wahl.filter(function (e) { return passt(e); }), kapitel = null;
                     tags.forEach(function (x) {
                         x.k.setAttribute('aria-pressed', x.an ? 'true' : 'false');
-                        x.k.disabled = !x.an && !D.wahl.some(function (e) { return (e.tags[x.g] || []).indexOf(x.wert) >= 0 && passt(e, x.g); });
+                        var n = D.wahl.filter(function (e) { return hat(e, x.g, x.wert) && passt(e, x.g); }).length;
+                        x.n.textContent = zahl(n);
+                        x.k.disabled = !x.an && !n;
                     });
+                    filter.forEach(function (f) {
+                        var an = tags.filter(function (x) { return x.g === f.key && x.an; });
+                        f.knopf.textContent = an.length ? an[0].wert + (an.length > 1 ? ' +' + (an.length - 1) : '') : f.titel;
+                        f.knopf.setAttribute('aria-label', f.titel + (an.length ? ': ' + an.map(function (x) { return x.wert; }).join(', ') : ''));
+                        f.knopf.classList.toggle('pt-bk-an', an.length > 0);
+                        f.fertig.textContent = t.length + (t.length === 1 ? ' Ergebnis anzeigen' : ' Ergebnisse anzeigen');
+                    });
+                    leeren.hidden = !suche && !tags.some(function (x) { return x.an; });
                     links.textContent = '';
                     var stand = neu('p', t.length ? t.length + ' zur Auswahl' : 'Nichts gefunden. Nehmen Sie einen Filter weg oder suchen Sie anders.', 'pt-finder-stand');
                     stand.setAttribute('role', 'status');
@@ -138,11 +183,6 @@
                         var mehr = neu('button', 'Alle ' + t.length + ' anzeigen', 'pt-finder-mehr');
                         mehr.addEventListener('click', function () { alles = true; liste(); });
                         links.appendChild(mehr);
-                    }
-                    if (tags.some(function (x) { return x.an; }) || bereich || suche) {
-                        var leer = neu('button', 'Filter zurücksetzen', 'pt-finder-mehr');
-                        leer.addEventListener('click', function () { tags.forEach(function (x) { x.an = false; }); bereich = suche = si.value = ''; if (bs) { bs.value = ''; } alles = false; liste(); si.focus(); });
-                        links.appendChild(leer);
                     }
                 };
 
