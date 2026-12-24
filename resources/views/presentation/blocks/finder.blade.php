@@ -11,7 +11,7 @@
     $gaeste = is_numeric($style['gaeste'] ?? null) ? max(1, min(9999, (int) $style['gaeste'])) : \Platform\FoodAlchemist\Support\PraesentationsFinder::GAESTE;
 @endphp
 @if($funde !== [])
-    <section class="pt-finder" id="pt-finder" @if(($style['ansicht'] ?? 'block') === 'reiter') data-pt-reiter @endif @if($kalk) data-pt-finder-kalk="{{ json_encode($kalk) }}" @endif data-pt-finder="{{ json_encode($funde, JSON_UNESCAPED_UNICODE) }}" hidden>
+    <section class="pt-finder" id="pt-finder" @if(($style['ansicht'] ?? 'block') === 'reiter') data-pt-reiter="Finder" @endif @if($kalk) data-pt-finder-kalk="{{ json_encode($kalk) }}" @endif data-pt-finder="{{ json_encode($funde, JSON_UNESCAPED_UNICODE) }}" hidden>
         <div class="pt-wide">
             <h2 class="pt-finder-titel">{{ trim((string) ($style['titel'] ?? '')) ?: 'Was passt zu Ihrer Veranstaltung?' }}</h2>
             <div class="pt-finder-felder">

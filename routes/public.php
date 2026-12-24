@@ -79,6 +79,13 @@ Route::get('/p/{type}/{token}/kalkulation', [PresentationController::class, 'kal
     ->middleware(['throttle:60,1', NoCacheHeaders::class])
     ->name('foodalchemist.presentation.kalkulation');
 
+// Dasselbe für eine frei zusammengestellte Auswahl (Block „baukasten“).
+Route::get('/p/{type}/{token}/auswahl-kalkulation', [PresentationController::class, 'auswahlKalkulation'])
+    ->whereIn('type', ['foodbook', 'angebot'])
+    ->where('token', '[A-Za-z0-9-]+')
+    ->middleware(['throttle:60,1', NoCacheHeaders::class])
+    ->name('foodalchemist.presentation.auswahl_kalkulation');
+
 Route::get('/p/{type}/{token}', [PresentationController::class, 'show'])
     ->whereIn('type', ['foodbook', 'speisekarte', 'speiseplan', 'angebot', 'konfigurator'])
     ->where('token', '[A-Za-z0-9-]+')

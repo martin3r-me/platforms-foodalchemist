@@ -780,9 +780,9 @@
         .pt-leiste-legende .pt-legend { margin: 0; padding: 0; border: 0; }
         .pt-hat-leiste .pt-section, .pt-hat-leiste .pt-block[id^="pt-fund-"], .pt-hat-leiste .pt-item[id] { scroll-margin-top: 72px; }
         .pt-hat-leiste .pt-mit-spalte > .pt-bildspalte { top: 76px; }
-        .pt-mit-reiter:not(.pt-ansicht-finder) .pt-finder { display: none; }
-        .pt-ansicht-finder .pt-wrap > :not(.pt-leiste):not(.pt-finder):not(.pt-footer) { display: none; }
-        .pt-ansicht-finder .pt-finder { min-height: calc(100vh - 56px); }
+        .pt-mit-reiter .pt-wrap > [data-pt-reiter]:not(.pt-sicht-an) { display: none; }
+        .pt-ansicht-extra .pt-wrap > :not(.pt-leiste):not(.pt-sicht-an):not(.pt-footer) { display: none; }
+        .pt-ansicht-extra .pt-sicht-an { min-height: calc(100vh - 56px); }
         .pt-js .pt-allergenknopf:not(.pt-allergene-an) .pt-codes, .pt-js .pt-allergenknopf:not(.pt-allergene-an) .pt-wrap > .pt-measure:has(> .pt-legend) { display: none; }
 
         .pt-finder-treffer[aria-pressed] { width: 100%; border-inline: 0; border-bottom: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
@@ -811,6 +811,35 @@
             .pt-hat-auswahl > .pt-finder-kalk { grid-column: 2; grid-row: 1 / span 4; margin: 0; position: sticky; top: 72px; }
             .pt-hat-auswahl > .pt-finder-mehr { justify-self: start; }
         }
+        /* Baukasten „Angebot zusammenstellen“ */
+        .pt-bk-raster { display: grid; gap: 28px; margin-top: 8px; }
+        .pt-bk-raster > * { min-width: 0; }
+        .pt-bk-kapitel { margin: 24px 0 6px; font-size: 1.05rem; }
+        .pt-bk-zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--pt-line); }
+        .pt-bk-zeile b { display: block; font-weight: 600; line-height: 1.35; overflow-wrap: break-word; }
+        .pt-bk-zeile small { color: var(--pt-muted); font-size: .84rem; }
+        .pt-bk-zeile strong { color: var(--pt-primary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .pt-bk-drin { padding-inline: 14px; margin-inline: -14px; border-radius: 10px; background: color-mix(in srgb, var(--pt-primary) 7%, transparent); }
+        .pt-bk-knopf { min-height: 44px; padding: 0 18px; border: 1px solid var(--pt-primary); border-radius: 999px; background: none; color: var(--pt-primary); font: inherit; font-weight: 600; cursor: pointer; }
+        .pt-bk-knopf:disabled { opacity: .4; cursor: default; }
+        .pt-bk-menge { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+        .pt-bk-menge button { width: 44px; height: 44px; border: 1px solid var(--pt-muted); border-radius: 50%; background: var(--pt-bg); color: var(--pt-text); font: inherit; font-size: 1.2rem; cursor: pointer; }
+        .pt-bk-gruppen { grid-column: 1 / -1; display: grid; gap: 10px; margin-top: 8px; }
+        .pt-bk-gruppen label { display: grid; gap: 4px; font-weight: 600; font-size: .92rem; min-width: 0; }
+        .pt-bk-gruppen select { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--pt-muted); border-radius: 10px; background: var(--pt-bg); color: var(--pt-text); font: inherit; font-weight: 400; font-size: 16px; }
+        .pt-bk-summe { grid-column: auto; margin: 0; scroll-margin-top: 72px; }
+        .pt-bk-leeren { min-height: 44px; margin-top: 12px; padding: 0; border: 0; background: none; color: var(--pt-text); font: inherit; text-decoration: underline; cursor: pointer; }
+        .pt-bk-fuss { display: none; }
+        @media (min-width: 1100px) {
+            .pt-bk-raster { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+            .pt-bk-summe { position: sticky; top: 72px; margin-top: 22px; }
+        }
+        @media (max-width: 1099px) {
+            .pt-bk { padding-bottom: 110px; }
+            .pt-bk-fuss:not([hidden]) { position: fixed; z-index: 34; left: 12px; right: 80px; bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 50px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--pt-text); color: var(--pt-bg); font: inherit; font-size: .88rem; white-space: nowrap; cursor: pointer; box-shadow: 0 6px 22px rgba(0,0,0,.3); }
+            .pt-bk-fuss span:last-child { text-decoration: underline; }
+        }
+        @media (max-width: 560px) { .pt-bk-zeile { grid-template-columns: minmax(0, 1fr) auto; } .pt-bk-zeile > .pt-bk-knopf, .pt-bk-zeile > .pt-bk-menge { grid-column: 1 / -1; } }
         @media (max-width: 480px) { .pt-leiste { padding: 0 6px; } .pt-leiste a, .pt-leiste button { padding: 0 10px; } }
         @media print {
             .pt-leiste { display: none; }
@@ -1032,6 +1061,8 @@
             });
 
             @include('foodalchemist::presentation._leiste_script')
+
+            @include('foodalchemist::presentation._baukasten_script')
 
             // Finder: filtert die Konzepte dieser Seite nach Bereich, Budget und Tags und rechnet den Preis für die Gästezahl.
             document.querySelectorAll('[data-pt-finder]').forEach(function (f) {

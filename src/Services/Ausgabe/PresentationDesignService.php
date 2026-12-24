@@ -26,7 +26,7 @@ class PresentationDesignService
     /** Erlaubte Block-Typen (Whitelist — Renderer wählt Partial per match, kein user-Pfad). */
     public const BLOCK_TYPES = [
         'cover', 'chapter_loop', 'dish_list', 'price_summary', 'preis_aufschluesselung', 'legend', 'grid',
-        'text', 'heading', 'image', 'finder', 'spacer', 'cta',
+        'text', 'heading', 'image', 'finder', 'baukasten', 'spacer', 'cta',
         // Spec 94: Konfigurator-Schritte (nur für die Ausgabeform `konfigurator`, je genau einmal)
         'konfig_konzepte', 'konfig_tageszeit', 'konfig_addons', 'konfig_getraenke', 'konfig_zusammenfassung', 'konfig_anfrage',
     ];
@@ -35,7 +35,7 @@ class PresentationDesignService
     public const KONFIG_BLOCKS = ['konfig_konzepte', 'konfig_tageszeit', 'konfig_addons', 'konfig_getraenke', 'konfig_zusammenfassung', 'konfig_anfrage'];
 
     /** Spec 94: Blöcke, die im Konfigurator nichts bedeuten (Kapitel-, Raster- und Preisblöcke anderer Ausgaben). */
-    private const KONFIG_FREMD = ['finder', 'chapter_loop', 'dish_list', 'grid', 'price_summary', 'preis_aufschluesselung', 'legend'];
+    private const KONFIG_FREMD = ['finder', 'baukasten', 'chapter_loop', 'dish_list', 'grid', 'price_summary', 'preis_aufschluesselung', 'legend'];
 
     /**
      * Google-Fonts-Whitelist für tokens.typography (heading/body). Externe CSS-Ressourcen bleiben im Custom-CSS
@@ -111,7 +111,7 @@ class PresentationDesignService
     public static function layoutVocabDoc(): string
     {
         return 'Geordnete Blockliste: [{block_type, style{}}]. block_type ∈ '
-            . 'cover|chapter_loop|dish_list|price_summary|preis_aufschluesselung|legend|grid|text|heading|image|finder|spacer|cta|konfig_konzepte|konfig_tageszeit|konfig_getraenke|konfig_addons|konfig_zusammenfassung|konfig_anfrage. '
+            . 'cover|chapter_loop|dish_list|price_summary|preis_aufschluesselung|legend|grid|text|heading|image|finder|baukasten|spacer|cta|konfig_konzepte|konfig_tageszeit|konfig_getraenke|konfig_addons|konfig_zusammenfassung|konfig_anfrage. '
             . 'style je Typ: '
             . 'cover{align, show_cover_image:bool, show_logo:bool, kicker_text:string (Zeile über dem Titel, leer = „Kulinarisches Angebot“), show_kicker:bool (false = Zeile ganz weglassen), overlay:0-60 (% Abdunkelung des Titelbilds), cover_fit:cover|contain, cover_height:10-100 (% der Fensterhöhe; Altwerte klein|mittel|gross werden weiter verstanden), cover_height_max_px:int|null, compact:bool, film{context_file_id, path} (Film-Loop ohne Ton über dem Titelbild, hochladen per bilder.UPLOAD ziel=design_film; das Titelbild bleibt Ersatz)}; '
             . 'chapter_loop/dish_list{show_price:bool, show_codes:bool, show_dish_photos:bool, show_chapter_image:bool, dish_columns:1|2, show_kicker:bool, show_rules:bool (Trennlinien), show_block_header:bool (Konzeptname über der Liste), konzept_preis:zeile|betont|ende (Preis am Konzept/Paket: rechts in der Zeile, groß unter dem Namen oder groß nach den Gerichten), konzept_preis_label:string (leer = „pro Person“)}; '
@@ -120,6 +120,7 @@ class PresentationDesignService
             . 'chapter_loop Konzeptbilder{show_concept_images:bool (Titelbild und Galerie jedes Konzepts an seinem Block, nur Foodbook)}; '
             . 'chapter_loop Bilder rechts{bilder_rechts:bool (Kapitel- und Konzeptbilder als Spalte rechts neben den Speisen, am Handy als Streifen zum Wischen; braucht show_chapter_image bzw. show_concept_images)}; '
             . 'finder{titel:string (leer = „Was passt zu Ihrer Veranstaltung?“), gaeste:1-9999 (Vorgabe, leer = 80), show_bereich, tag_anlass, tag_moment, tag_form, tag_saison, tag_stil:bool (fehlt = an; Tags aus Eventtyp, Einsatzmomenten, Servierform, Saison und Niveau des Konzepts), ansicht:block|reiter (reiter = eigene Ansicht über eine Leiste oben), kalkulation:bool (Auswahl öffnet die Kalkulation für die Gästezahl: Verkaufspreis, MwSt., Pakete), selbstkosten:bool (dazu die vollen Selbstkosten; ACHTUNG: jeder mit dem Link sieht sie, nur für Links an die Projektleitung)} (Gäste, Bereich, Budget von bis und Tags → passende Konzepte mit Preis pro Person und Gesamtpreis; Foodbook und Angebot, nur bei Veröffentlichung mit Preisen); '
+            . 'baukasten{titel:string (leer = „Angebot zusammenstellen“), gaeste:1-9999, show_bereich, tag_anlass, tag_moment, tag_form, tag_saison, tag_stil, tag_kost:bool (fehlt = an), selbstkosten:bool (volle Selbstkosten der Auswahl; ACHTUNG: jeder mit dem Link sieht sie)} (eigener Reiter: aus Paketen und einzelnen Speisen ein Angebot bauen, Kalkulation für die Gästezahl. Konzept mit Preis = Paket, bleibt ganz; Konzept ohne Preis = Speisen mit Preis einzeln; Konzept-Positionen mit „(1 aus 5)“ im Titel = Wahlgruppe, „Alternative …“ gehört zur Gruppe davor, nicht verpflichtend = Zusatz; heißt ein Konzept „Baukasten“ ohne Wahlgruppen, sind seine Pakete einzeln buchbar); '
             . 'chapter_loop Kicker{kicker_haupt:string (leer = „Kapitel“), kicker_unter:string (leer = „Abschnitt“)}; '
             . 'chapter_loop zusätzlich{chapter_image_fit:auto|fotoband|ganz (Kapitelbild: fotoband = Bildband 16:7 beschnitten, ganz = ganzes Bild in begrenzter Höhe an der linken Textkante, auto = ganz bei transparenten PNG/WebP, sonst Fotoband), show_chapter_logo:bool (Logo je Kapitel, hochladen per bilder.UPLOAD ziel=kapitel_logo), chapter_logo_position:oben|unten}; '
             . 'image{quelle:design|angebot_1|angebot_2|angebot_3 (angebot_N = Präsentationsbild N des Angebots, via bilder.UPLOAD ziel=angebot_bild), context_file_id, path, img_fit:cover|contain|auto, img_height:klein|mittel|gross, img_width:voll|schmal|bleed}; '
@@ -127,7 +128,7 @@ class PresentationDesignService
             . 'price_summary{mode:pro_person, preis_anzeige:netto|brutto|beide}; preis_aufschluesselung{preis_anzeige:netto|brutto|beide (Summenzeilen), titel:string (leer = „Preis-Übersicht“)} — beide für Angebot und Foodbook (mitgelieferte Designs lassen sie im Foodbook weg); legend/grid{}; '
             . 'konfig_konzepte{ansicht:raster|liste, show_bild:bool, show_ab_preis:bool}; konfig_tageszeit/konfig_getraenke/konfig_addons/konfig_anfrage{titel}; konfig_zusammenfassung{show_gesamt:bool} '
             . '(Spec 94: nur Ausgabeform konfigurator, je genau einmal; fehlende werden beim Rendern ergänzt). '
-            . 'Datengebunden & interna-frei: es gibt keinen EK-/Marge-Block; Ausnahme sind die ausdrücklichen Schalter finder.selbstkosten und tokens ek_im_link.';
+            . 'Datengebunden & interna-frei: es gibt keinen EK-/Marge-Block; Ausnahme sind die ausdrücklichen Schalter finder.selbstkosten, baukasten.selbstkosten und tokens ek_im_link.';
     }
 
     /** Doku für custom_css (Stufe-2-Leinwand) — in die MCP-Schemas eingespeist. */
@@ -146,7 +147,7 @@ class PresentationDesignService
         return 'Seite: pt-page, pt-wrap, pt-footer · '
             . 'Cover: pt-hero (.has-media/.no-media/.pt-hero--ohne-titel), pt-hero-media, pt-hero-film, pt-hero-inner, pt-hero-logo, pt-kicker, pt-hero-title, pt-hero-sub, pt-hero-meta · '
             . 'Kapitel: pt-section, pt-depth-N, pt-section-head, pt-section-title, pt-section-text, pt-section-img, pt-bildspalte (-img), pt-mit-spalte · '
-            . 'Finder: pt-finder (-titel, -felder, -budget, -tags, -kalk, -stand, -liste, -treffer, -mehr), pt-gefunden · '
+            . 'Finder: pt-finder (-titel, -felder, -budget, -tags, -kalk, Baukasten: pt-bk (-raster, -zeile, -summe), -stand, -liste, -treffer, -mehr), pt-gefunden · '
             . 'Block: pt-block, pt-block--{concept_ref|text|header|position|recipe_ref}, pt-block-header, pt-block-header--{kind}, pt-block-sub · '
             . 'Text-Blöcke: pt-text-block (--angebot = Freitext im Angebot, --konzept = Text-Block aus dem Konzept), pt-text-block-title, pt-text-block-body · '
             . 'Zeilen: pt-line, pt-line--concept (Konzept mit Preis), pt-line--paket (Paket/Station, Label .pt-paket-name), pt-line--dish (Gericht, Label .pt-dish-name), '

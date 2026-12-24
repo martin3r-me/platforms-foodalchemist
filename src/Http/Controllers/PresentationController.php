@@ -46,6 +46,15 @@ class PresentationController extends Controller
         return response()->json($daten);
     }
 
+    /** Selbstkosten einer Baukasten-Auswahl (?auswahl=…&pax=…); 404, wenn die veröffentlichte Vorlage sie nicht freigibt. */
+    public function auswahlKalkulation(string $type, string $token, PraesentationsKalkulation $kalkulation): JsonResponse
+    {
+        $daten = $kalkulation->auswahl($type, $token, (string) request()->query('auswahl'), (int) request()->query('pax'));
+        abort_if($daten === null, 404);
+
+        return response()->json($daten);
+    }
+
     /**
      * Share-Card fürs Link-Vorschaubild (Open Graph): 1200×630-PNG aus dem Snapshot
      * (Cover + Verlauf + Kunde/Jahr + Titel + Logo). Rein additiv; kein Login/Team.

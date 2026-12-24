@@ -1,41 +1,42 @@
-// Leiste oben: Reiter Foodbook/Finder und der Knopf „Allergene einblenden“. Nur mit JavaScript, sonst bleibt alles ein Dokument.
-            var wrap = document.querySelector('.pt-wrap'), reiterFinder = document.querySelector('.pt-finder[data-pt-reiter]');
+// Leiste oben: Reiter (Foodbook, dazu jeder Block mit data-pt-reiter) und „Allergene einblenden“. Nur mit JavaScript, sonst bleibt alles ein Dokument.
+            var wrap = document.querySelector('.pt-wrap'), sichten = Array.prototype.slice.call(document.querySelectorAll('.pt-wrap > [data-pt-reiter]'));
             var allergene = document.body.classList.contains('pt-allergenknopf') && document.querySelector('.pt-codes');
             var zeigeAnsicht = function () {};
-            if (reiterFinder || allergene) {
+            if (sichten.length || allergene) {
                 var oben = document.createElement('div'), rest = document.createElement('div');
                 oben.className = 'pt-leiste';
                 rest.className = 'pt-leiste-rest';
                 document.body.classList.add('pt-hat-leiste');
-                if (reiterFinder) {
-                    var stelle = 0, reiter = {};
+                if (sichten.length) {
+                    var stelle = 0, reiter = {}, jetzt = 'foodbook';
                     var tabs = document.createElement('nav');
                     tabs.setAttribute('aria-label', 'Ansicht');
-                    [['foodbook', document.body.getAttribute('data-foodalchemist-presentation') === 'angebot' ? 'Angebot' : 'Foodbook'], ['finder', 'Finder']].forEach(function (r) {
-                        var a = document.createElement('a');
-                        a.href = '#pt-' + r[0];
-                        a.textContent = r[1];
-                        a.addEventListener('click', function (e) {
-                            e.preventDefault();
-                            if (document.body.classList.contains('pt-ansicht-finder') === (r[0] === 'finder')) { window.scrollTo(0, 0); return; }
-                            var ziel = r[0] === 'finder' ? 0 : stelle;
-                            zeigeAnsicht(r[0]);
-                            window.scrollTo({ top: ziel, behavior: 'instant' });
-                            if (location.protocol !== 'about:') { history.pushState(null, '', a.href); }
+                    [['foodbook', document.body.getAttribute('data-foodalchemist-presentation') === 'angebot' ? 'Angebot' : 'Foodbook']]
+                        .concat(sichten.map(function (s) { return [s.id.slice(3), s.getAttribute('data-pt-reiter')]; })).forEach(function (r) {
+                            var a = document.createElement('a');
+                            a.href = '#pt-' + r[0];
+                            a.textContent = r[1];
+                            a.addEventListener('click', function (e) {
+                                e.preventDefault();
+                                if (jetzt === r[0]) { window.scrollTo(0, 0); return; }
+                                zeigeAnsicht(r[0]);
+                                window.scrollTo({ top: r[0] === 'foodbook' ? stelle : 0, behavior: 'instant' });
+                                if (location.protocol !== 'about:') { history.pushState(null, '', a.href); }
+                            });
+                            reiter[r[0]] = a;
+                            tabs.appendChild(a);
                         });
-                        reiter[r[0]] = a;
-                        tabs.appendChild(a);
-                    });
                     oben.appendChild(tabs);
                     document.body.classList.add('pt-mit-reiter');
                     zeigeAnsicht = function (name) {
-                        var finder = name === 'finder';
-                        if (finder && !document.body.classList.contains('pt-ansicht-finder')) { stelle = window.scrollY; }
-                        document.body.classList.toggle('pt-ansicht-finder', finder);
+                        if (jetzt === 'foodbook' && name !== 'foodbook') { stelle = window.scrollY; }
+                        jetzt = name;
+                        document.body.classList.toggle('pt-ansicht-extra', name !== 'foodbook');
+                        sichten.forEach(function (s) { s.classList.toggle('pt-sicht-an', s.id === 'pt-' + name); });
                         Object.keys(reiter).forEach(function (n) { if (n === name) { reiter[n].setAttribute('aria-current', 'page'); } else { reiter[n].removeAttribute('aria-current'); } });
                     };
-                    // Zurück-Taste und direkter Aufruf mit #pt-finder
-                    var nachAdresse = function () { zeigeAnsicht(location.hash === '#pt-finder' ? 'finder' : 'foodbook'); };
+                    // Zurück-Taste und direkter Aufruf, z. B. mit #pt-finder
+                    var nachAdresse = function () { var n = location.hash.slice(4); zeigeAnsicht(location.hash.indexOf('#pt-') === 0 && reiter[n] ? n : 'foodbook'); };
                     window.addEventListener('popstate', nachAdresse);
                     nachAdresse();
                     // Kapitelmenü führt immer ins Foodbook (vor dem eigentlichen Sprung)

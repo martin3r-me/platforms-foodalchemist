@@ -47,6 +47,7 @@
                 'heading' => 'foodalchemist::presentation.blocks.heading',
                 'image' => 'foodalchemist::presentation.blocks.image',
                 'finder' => 'foodalchemist::presentation.blocks.finder',
+                'baukasten' => 'foodalchemist::presentation.blocks.baukasten',
                 'spacer' => 'foodalchemist::presentation.blocks.spacer',
                 'cta' => 'foodalchemist::presentation.blocks.cta',
                 // Spec 94: Konfigurator-Schritte (nur im Typ konfigurator, Layout erzwingt sie je einmal)

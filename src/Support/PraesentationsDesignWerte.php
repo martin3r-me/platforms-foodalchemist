@@ -36,6 +36,7 @@ final class PraesentationsDesignWerte
         'chapter_loop' => ['show_concept_images', 'show_rules', 'show_block_header', 'show_kicker', 'show_chapter_logo', 'show_kapitel_preis', 'bilder_rechts'],
         'dish_list' => ['show_rules', 'show_block_header'],
         'finder' => ['show_bereich', 'tag_anlass', 'tag_moment', 'tag_form', 'tag_saison', 'tag_stil', 'kalkulation', 'selbstkosten'],
+        'baukasten' => ['show_bereich', 'tag_anlass', 'tag_moment', 'tag_form', 'tag_saison', 'tag_stil', 'tag_kost', 'selbstkosten'],
     ];
 
     public const KICKER_MAX = 120;
@@ -60,6 +61,7 @@ final class PraesentationsDesignWerte
         'dish_list' => ['konzept_preis_label'],
         'preis_aufschluesselung' => ['titel'],
         'finder' => ['titel'],
+        'baukasten' => ['titel'],
     ];
 
     /**
@@ -101,7 +103,7 @@ final class PraesentationsDesignWerte
                 && (is_numeric($stil['film']['context_file_id'] ?? null) || is_string($stil['film']['path'] ?? null)))) {
                 $fehler[] = $pfad . 'film muss {context_file_id, path} sein (hochladen per foodalchemist.bilder.UPLOAD ziel=design_film)';
             }
-            $gaeste = $typ === 'finder' ? ($stil['gaeste'] ?? '') : '';
+            $gaeste = in_array($typ, ['finder', 'baukasten'], true) ? ($stil['gaeste'] ?? '') : '';
             if ($gaeste !== '' && filter_var($gaeste, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 9999]]) === false) {
                 $fehler[] = $pfad . 'gaeste muss eine ganze Zahl 1–9999 sein';
             }
