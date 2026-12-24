@@ -36,7 +36,7 @@ final class PraesentationsDesignWerte
         'chapter_loop' => ['show_concept_images', 'show_rules', 'show_block_header', 'show_kicker', 'show_chapter_logo', 'show_kapitel_preis', 'bilder_rechts', 'text_einleitung'],
         'dish_list' => ['show_rules', 'show_block_header'],
         'finder' => ['show_bereich', 'tag_anlass', 'tag_moment', 'tag_form', 'tag_saison', 'tag_stil', 'kalkulation', 'selbstkosten'],
-        'baukasten' => ['show_bereich', 'tag_anlass', 'tag_moment', 'tag_form', 'tag_saison', 'tag_stil', 'tag_kost', 'selbstkosten'],
+        'baukasten' => ['show_bereich', 'show_budget', 'tag_anlass', 'tag_moment', 'tag_form', 'tag_saison', 'tag_stil', 'tag_kost', 'selbstkosten'],
     ];
 
     public const KICKER_MAX = 120;

@@ -168,3 +168,15 @@ it('Ohne den Block bleibt der Snapshot frei von Wahlgruppen, ohne Preise bleibt 
     $ohne = $this->pres->buildSnapshot($this->rootTeam, $this->fb->fresh(), 'foodbook', ['design' => $this->design, 'price_display' => false]);
     expect(view('foodalchemist::presentation.show', ['snapshot' => $ohne])->render())->not->toContain('id="pt-baukasten"');
 });
+
+it('Budget je Gast steht in der Filterzeile und lässt sich in der Vorlage abschalten', function () {
+    $menue = ($this->konzept)('Menü');
+    $this->makeConceptSlot($menue, ['recipe_id' => ($this->gericht)('Suppe', 20.0)->id, 'position' => 1]);
+    ($this->insBuch)('Lunch', ['type' => 'concept_ref', 'concept_id' => $menue->id]);
+    $daten = function (array $style): array {
+        preg_match('/data-pt-baukasten[^>]*>\s*<script[^>]*>(.*?)<\/script>/s', view('foodalchemist::presentation.show', ['snapshot' => ($this->snap)($style)])->render(), $m);
+
+        return json_decode($m[1], true);
+    };
+    expect($daten([])['budget'])->toBeTrue()->and($daten(['show_budget' => false])['budget'])->toBeFalse();
+});

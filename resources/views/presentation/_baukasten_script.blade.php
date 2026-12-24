@@ -1,7 +1,7 @@
 // Baukasten „Angebot zusammenstellen“. Pakete bleiben ganz, einzelne Speisen gehen in halben Schritten, Baukästen fragen ihre Wahlgruppen ab.
             document.querySelectorAll('[data-pt-baukasten]').forEach(function (block) {
                 var D = JSON.parse(block.querySelector('script').textContent), w = block.querySelector('.pt-wide');
-                var pax = D.gaeste, korb = [], suche = '', alles = false, tags = [], uhr = null, lauf = 0;
+                var pax = D.gaeste, ab = null, bis = null, korb = [], suche = '', alles = false, tags = [], uhr = null, lauf = 0;
                 var euro = function (n) { return n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' }); };
                 var zahl = function (n) { return n.toLocaleString('de-DE'); };
                 var neu = function (art, text, klasse) {
@@ -21,10 +21,10 @@
 
                 // Auswahl übersteht das Neuladen der Seite, bleibt aber in diesem Browser-Fenster
                 var ablage = 'pt-baukasten:' + location.pathname;
-                var merke = function () { try { sessionStorage.setItem(ablage, JSON.stringify({ pax: pax, korb: korb })); } catch (x) { /* gesperrter Speicher: nur ohne Merken */ } };
+                var merke = function () { try { sessionStorage.setItem(ablage, JSON.stringify({ pax: pax, von: ab, bis: bis, korb: korb })); } catch (x) { /* gesperrter Speicher: nur ohne Merken */ } };
                 try {
                     var alt = JSON.parse(sessionStorage.getItem(ablage) || 'null');
-                    if (alt) { pax = alt.pax; korb = alt.korb.filter(function (x) { return von[x.id]; }); }
+                    if (alt) { pax = alt.pax; if (D.budget) { ab = alt.von || null; bis = alt.bis || null; } korb = alt.korb.filter(function (x) { return von[x.id]; }); }
                 } catch (x) { korb = []; }
 
                 var imKorb = function (id) { return korb.filter(function (x) { return x.id === id; })[0]; };
@@ -39,6 +39,21 @@
                     return (e.g || []).reduce(function (s, g) { return s + (g.z ? 0 : Math.max(0, g.n - g.w.filter(function (o) { return x.wahl.indexOf(o[0]) >= 0; }).length)); }, 0);
                 };
                 var hinweis = function (x) { var n = fehlt(x); return 'Noch ' + n + (von[x.id].art === 'module' ? (n === 1 ? ' Paket' : ' Pakete') : (n === 1 ? ' Speise' : ' Speisen')) + ' wählen, dann zählt der Preis.'; };
+                // Budget je Gast (Verkauf netto) für das ganze Angebot: die Liste zeigt nur, was noch hineinpasst
+                var grenzen = function () { return ab !== null && bis !== null && ab > bis ? [bis, ab] : [ab, bis]; };
+                var jeGast = function () { return korb.reduce(function (s, x) { return s + (fehlt(x) ? 0 : preis(x)); }, 0); };
+                var rest = function () { return Math.round((grenzen()[1] - jeGast()) * 100) / 100; };
+                var kurz = function (n) { return n.toLocaleString('de-DE', { minimumFractionDigits: n % 1 ? 2 : 0 }); };
+                var budgetText = function () {
+                    var g = grenzen();
+                    return g[0] === null && g[1] === null ? '' : (g[0] === null ? 'bis ' : g[1] === null ? 'ab ' : kurz(g[0]) + '–') + kurz(g[1] === null ? g[0] : g[1]) + ' €';
+                };
+                var budgetStand = function (n) {
+                    var g = grenzen();
+                    if (g[1] !== null && n > g[1] + .004) { return euro(n - g[1]) + ' über dem Budget (' + budgetText() + ' je Gast)'; }
+                    if (g[0] !== null && n < g[0] - .004) { return 'Noch ' + euro(g[0] - n) + ' je Gast bis zum Budget (' + budgetText() + ')'; }
+                    return 'Im Budget (' + budgetText() + ' je Gast)' + (g[1] !== null && g[1] - n > .004 ? ', noch ' + euro(g[1] - n) + ' frei' : '');
+                };
                 var anfangsWahl = function (e) { if (e.regel === 'frei') { return []; }  var a = []; (e.g || []).forEach(function (g) { if (!g.z) { g.w.slice(0, g.n).forEach(function (o) { a.push(o[0]); }); } }); return a; };
 
                 // ── Kopf ──
@@ -55,7 +70,7 @@
 
                 // ── Filterzeile: je Gruppe ein Knopf, der seine Auswahl aufklappt (Handy: von unten). Gewähltes steht im Knopf. ──
                 var orte = D.wahl.map(function (e) { return e.b; }).filter(function (b, i, a) { return b && a.indexOf(b) === i; });
-                var filter = (D.bereich && orte.length > 1 ? [{ key: 'bereich', titel: 'Bereich', tags: orte, eins: true }] : []).concat(D.tags);
+                var filter = (D.bereich && orte.length > 1 ? [{ key: 'bereich', titel: 'Bereich', tags: orte, eins: true }] : []).concat(D.budget ? [{ key: 'budget', titel: 'Budget', tags: [], budget: true }] : [], D.tags);
                 var leiste = neu('div', null, 'pt-bk-filter'), grund = neu('div', null, 'pt-bk-grund'), offenerFilter = null;
                 leiste.setAttribute('role', 'group');
                 leiste.setAttribute('aria-label', 'Filter');
@@ -82,6 +97,25 @@
                     f.knopf.addEventListener('click', function (e) { e.stopPropagation(); klappe(offenerFilter === f ? null : f); });
                     f.fertig = neu('button', null, 'pt-bk-fertig');
                     f.fertig.addEventListener('click', function () { klappe(null); });
+                    if (f.budget) {
+                        optionen.className = 'pt-bk-budget';
+                        f.eingaben = ['von', 'bis'].map(function (name) {
+                            var l = neu('label', name), i = neu('input');
+                            i.type = 'number'; i.min = 0; i.max = 9999; i.step = 'any'; i.inputMode = 'decimal'; i.placeholder = '€';
+                            i.setAttribute('aria-label', 'Budget je Gast ' + name + ', in Euro');
+                            i.value = (name === 'von' ? ab : bis) || '';
+                            i.addEventListener('input', function () {
+                                var n = parseFloat(i.value) > 0 ? parseFloat(i.value) : null;
+                                if (name === 'von') { ab = n; } else { bis = n; }
+                                alles = false;
+                                neuZeichnen();
+                            });
+                            l.appendChild(i);
+                            optionen.appendChild(l);
+                            return i;
+                        });
+                        optionen.appendChild(neu('p', 'Euro je Gast, netto, für das ganze Angebot. Die Liste zeigt, was noch hineinpasst.'));
+                    }
                     f.tags.forEach(function (wert) {
                         var t = { g: f.key, wert: wert, an: false, k: neu('button', null, 'pt-bk-option'), n: neu('span') };
                         t.k.append(neu('b', wert), t.n);
@@ -101,7 +135,7 @@
                     leiste.appendChild(huelle);
                 });
                 var leeren = neu('button', 'Zurücksetzen', 'pt-bk-filter-weg');
-                leeren.addEventListener('click', function () { tags.forEach(function (x) { x.an = false; }); suche = si.value = ''; alles = false; klappe(null); liste(); });
+                leeren.addEventListener('click', function () { tags.forEach(function (x) { x.an = false; }); ab = bis = null; filter.forEach(function (f) { (f.eingaben || []).forEach(function (i) { i.value = ''; }); }); suche = si.value = ''; alles = false; klappe(null); neuZeichnen(); });
                 leiste.appendChild(leeren);
                 grund.addEventListener('click', function () { klappe(null); });
                 document.addEventListener('click', function (e) { if (offenerFilter && !leiste.contains(e.target)) { klappe(null); } });
@@ -115,6 +149,7 @@
                 // ── Liste ──
                 var hat = function (e, g, wert) { return g === 'bereich' ? e.b === wert : (e.tags[g] || []).indexOf(wert) >= 0; };
                 var passt = function (e, ohne) {
+                    if (grenzen()[1] !== null && !imKorb(e.id) && e.p > rest() + .004) { return false; }
                     var wahl = {};
                     tags.forEach(function (t) { if (t.an && t.g !== ohne) { (wahl[t.g] = wahl[t.g] || []).push(t.wert); } });
                     return (!suche || (e.n + ' ' + e.k + ' ' + (e.s || '')).toLowerCase().indexOf(suche) >= 0)
@@ -229,14 +264,15 @@
                     });
                     filter.forEach(function (f) {
                         var an = tags.filter(function (x) { return x.g === f.key && x.an; });
-                        f.knopf.textContent = an.length ? an[0].wert + (an.length > 1 ? ' +' + (an.length - 1) : '') : f.titel;
-                        f.knopf.setAttribute('aria-label', f.titel + (an.length ? ': ' + an.map(function (x) { return x.wert; }).join(', ') : ''));
-                        f.knopf.classList.toggle('pt-bk-an', an.length > 0);
+                        var b = f.budget && budgetText();
+                        f.knopf.textContent = b ? b : an.length ? an[0].wert + (an.length > 1 ? ' +' + (an.length - 1) : '') : f.titel;
+                        f.knopf.setAttribute('aria-label', f.titel + (b ? ': ' + b + ' je Gast' : an.length ? ': ' + an.map(function (x) { return x.wert; }).join(', ') : ''));
+                        f.knopf.classList.toggle('pt-bk-an', !!b || an.length > 0);
                         f.fertig.textContent = t.length + (t.length === 1 ? ' Ergebnis anzeigen' : ' Ergebnisse anzeigen');
                     });
-                    leeren.hidden = !suche && !tags.some(function (x) { return x.an; });
+                    leeren.hidden = !suche && !budgetText() && !tags.some(function (x) { return x.an; });
                     links.textContent = '';
-                    var stand = neu('p', t.length ? t.length + ' zur Auswahl' : 'Nichts gefunden. Nehmen Sie einen Filter weg oder suchen Sie anders.', 'pt-finder-stand');
+                    var stand = neu('p', t.length ? t.length + ' zur Auswahl' + (grenzen()[1] !== null && korb.length && rest() > 0 ? ', passend zu den restlichen ' + euro(rest()) : '') : 'Nichts gefunden. Nehmen Sie einen Filter weg' + (grenzen()[1] !== null ? ', erhöhen Sie das Budget' : '') + ' oder suchen Sie anders.', 'pt-finder-stand');
                     stand.setAttribute('role', 'status');
                     links.appendChild(stand);
                     (alles ? t : t.slice(0, 30)).forEach(function (e) {
@@ -309,6 +345,7 @@
                     zeilen.push(['Verkauf netto', netto, 'pt-kalk-summe']);
                     if (D.mwst) { var st = Math.round(netto * D.mwst) / 100; zeilen.push(['zzgl. ' + zahl(D.mwst) + ' % MwSt.', st], ['Verkauf brutto', netto + st, 'pt-kalk-summe']); }
                     karte.append(neu('h3', 'Ihr Angebot: ' + euro(netto / pax) + ' je Gast'), neu('p', 'Kalkulation für ' + zahl(pax) + (pax === 1 ? ' Gast' : ' Gäste')));
+                    if (budgetText()) { karte.appendChild(neu('p', budgetStand(netto / pax), 'pt-bk-budgetstand' + (grenzen()[1] !== null && netto / pax > grenzen()[1] + .004 ? ' pt-bk-drueber' : ''))); }
                     offenText();
                     karte.appendChild(tabelle('Auswahl', zeilen));
                     if (D.intern) {

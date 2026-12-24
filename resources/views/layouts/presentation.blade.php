@@ -858,6 +858,12 @@
         .pt-bk-feld { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: 300px; max-height: min(420px, 60vh); overflow-y: auto; padding: 8px; border-radius: 16px; background: var(--pt-bg); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 16px 40px rgba(0,0,0,.18); }
         .pt-bk-feld.pt-bk-links { left: auto; right: 0; }
         .pt-bk-filter-kopf, .pt-bk-fertig { display: none; }
+        .pt-bk-budget { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 8px; }
+        .pt-bk-budget label { display: grid; gap: 6px; font-weight: 600; font-size: .92rem; min-width: 0; }
+        .pt-bk-budget input { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--pt-muted); border-radius: 10px; background: var(--pt-bg); color: var(--pt-text); font: inherit; font-weight: 400; font-size: 16px; }
+        .pt-bk-budget p { grid-column: 1 / -1; margin: 0; color: var(--pt-muted); font-size: .88rem; line-height: 1.45; }
+        .pt-bk .pt-bk-budgetstand { margin: 6px 0 0; font-weight: 600; }
+        .pt-bk .pt-bk-drueber { color: var(--pt-primary); }
         .pt-bk-option { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 10px; background: none; color: var(--pt-text); font: inherit; text-align: left; cursor: pointer; }
         .pt-bk-option::before { content: ""; box-sizing: border-box; flex: none; width: 20px; height: 20px; border: 2px solid var(--pt-muted); border-radius: 6px; }
         .pt-bk-option[aria-pressed="true"]::before { border-color: var(--pt-primary); background: var(--pt-primary); }
