@@ -13,6 +13,7 @@ use Platform\FoodAlchemist\Models\FoodAlchemistSpeisekarte;
 use Platform\FoodAlchemist\Models\FoodAlchemistSpeiseplan;
 use Platform\FoodAlchemist\Support\KapitelPreis;
 use Platform\FoodAlchemist\Support\PraesentationsEkLink;
+use Platform\FoodAlchemist\Support\PraesentationsFinder;
 use Platform\FoodAlchemist\Support\PraesentationsPreise;
 use Platform\FoodAlchemist\Support\PreisKennungen;
 use Platform\FoodAlchemist\Support\PraesentationsBilder;
@@ -373,7 +374,7 @@ class PresentationService
     {
         $this->mitEk = $mitEk && in_array($type, [self::TYPE_FOODBOOK, self::TYPE_ANGEBOT], true);
         try {
-            $snap = $this->baueSnapshot($team, $entity, $type, $settings);
+            $snap = PraesentationsFinder::mitTags($this->baueSnapshot($team, $entity, $type, $settings));
         } finally {
             $vorher = $this->mitEk;
             $this->mitEk = false;
@@ -980,7 +981,7 @@ class PresentationService
             'fonts' => app(PresentationFontService::class)->fuerTokens($team, $tokens),
         ];
 
-        return $this->hydrateImages($snapshot);
+        return $this->hydrateImages(PraesentationsFinder::mitTags($snapshot));
     }
 
     /**

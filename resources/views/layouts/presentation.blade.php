@@ -738,8 +738,21 @@
         .pt-finder { background: var(--pt-surface); padding: clamp(28px, 5vw, 56px) 0; }
         .pt-finder-titel { font-size: calc(clamp(1.5rem, 3vw, 2.2rem) * var(--pt-h-faktor)); margin: 0 0 18px; }
         .pt-finder-felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 14px; }
-        .pt-finder-felder label { display: grid; gap: 4px; font-weight: 600; font-size: .92rem; }
+        .pt-finder-felder label, .pt-finder-budget { display: grid; gap: 4px; font-weight: 600; font-size: .92rem; }
         .pt-finder-felder input, .pt-finder-felder select { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--pt-muted); border-radius: 10px; background: var(--pt-bg); color: var(--pt-text); font: inherit; font-weight: 400; font-size: 16px; }
+        .pt-finder-budget { grid-template-columns: 1fr 1fr; column-gap: 8px; }
+        .pt-finder-budget > span { grid-column: 1 / -1; }
+        .pt-finder-tags { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 12px; align-items: center; margin-top: 12px; }
+        .pt-finder-tags > span { font-weight: 600; font-size: .92rem; }
+        .pt-finder-tags > div { display: flex; flex-wrap: wrap; gap: 8px; }
+        .pt-finder-tag { flex: none; min-height: 40px; padding: 0 16px; border: 1px solid var(--pt-muted); border-radius: 999px; background: var(--pt-bg); color: var(--pt-text); font: inherit; font-size: .92rem; white-space: nowrap; cursor: pointer; }
+        .pt-finder-tag[aria-pressed="true"] { background: var(--pt-primary); border-color: var(--pt-primary); color: var(--pt-on-primary); }
+        .pt-finder-tag:disabled { opacity: .4; cursor: default; }
+        @media (max-width: 720px) {
+            .pt-finder-tags { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+            .pt-finder-tags > div { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--pt-rand) * -1); padding: 3px var(--pt-rand); }
+            .pt-finder-tag { min-height: 44px; }
+        }
         .pt-finder-stand { margin: 22px 0 10px; font-weight: 600; }
         .pt-finder-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); column-gap: 36px; }
         .pt-finder-treffer { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-content: center; min-height: 64px; padding: 12px 0; border-top: 1px solid var(--pt-line); color: inherit; text-decoration: none; }
@@ -748,7 +761,7 @@
         .pt-finder-treffer small { color: var(--pt-muted); font-size: .84rem; }
         .pt-finder-treffer small:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
         @media (hover: hover) { .pt-finder-treffer:hover b { color: var(--pt-primary); } }
-        .pt-finder-mehr { min-height: 48px; margin-top: 16px; padding: 0 22px; border: 1px solid var(--pt-primary); border-radius: 999px; background: none; color: var(--pt-primary); font: inherit; font-weight: 600; cursor: pointer; }
+        .pt-finder-mehr { min-height: 48px; margin: 16px 8px 0 0; padding: 0 22px; border: 1px solid var(--pt-primary); border-radius: 999px; background: none; color: var(--pt-primary); font: inherit; font-weight: 600; cursor: pointer; }
         .pt-finder-mehr[hidden] { display: none; }
         .pt-block[id^="pt-fund-"] { scroll-margin-top: 24px; }
         .pt-block.pt-gefunden { outline: 2px solid var(--pt-primary); outline-offset: 12px; border-radius: 4px; }
@@ -970,15 +983,35 @@
                 if (p) { p.catch(function () {}); }
             });
 
-            // Finder: filtert die Konzepte dieser Seite nach Bereich und Budget und rechnet den Preis für die Gästezahl.
+            // Finder: filtert die Konzepte dieser Seite nach Bereich, Budget und Tags und rechnet den Preis für die Gästezahl.
             document.querySelectorAll('[data-pt-finder]').forEach(function (f) {
                 var alle = JSON.parse(f.getAttribute('data-pt-finder')).filter(function (e) { return document.getElementById(e.ziel); });
                 if (!alle.length) { return; }
                 var feld = function (n) { return f.querySelector('[data-pt-finder-' + n + ']'); };
-                var gaeste = feld('gaeste'), bereich = feld('bereich'), budget = feld('budget'), stand = feld('stand'), liste = feld('liste'), mehr = document.createElement('button');
-                mehr.type = 'button';
-                mehr.className = 'pt-finder-mehr';
-                liste.after(mehr);
+                var gaeste = feld('gaeste'), bereich = feld('bereich'), von = feld('von'), bis = feld('bis'), stand = feld('stand'), liste = feld('liste');
+                var tags = [];   // { g: Gruppe, wert, k: Knopf, an }
+                var kasten = feld('tags');
+                JSON.parse(kasten.getAttribute('data-pt-finder-tags')).forEach(function (gr) {
+                    var zeile = document.createElement('div'), titel = document.createElement('span'), reihe = document.createElement('div');
+                    zeile.className = 'pt-finder-tags';
+                    zeile.setAttribute('role', 'group');
+                    zeile.setAttribute('aria-label', gr.titel);
+                    titel.textContent = gr.titel;
+                    gr.tags.forEach(function (wert) {
+                        var t = { g: gr.key, wert: wert, an: false, k: document.createElement('button') };
+                        t.k.type = 'button';
+                        t.k.className = 'pt-finder-tag';
+                        t.k.textContent = wert;
+                        t.k.addEventListener('click', function () { t.an = !t.an; offen = false; zeige(); });
+                        reihe.appendChild(t.k);
+                        tags.push(t);
+                    });
+                    zeile.append(titel, reihe);
+                    kasten.appendChild(zeile);
+                });
+                var knopf = function (text) { var k = document.createElement('button'); k.type = 'button'; k.className = 'pt-finder-mehr'; k.textContent = text; return k; };
+                var mehr = knopf(''), leeren = knopf('Auswahl zurücksetzen');
+                liste.after(mehr, leeren);
                 var offen = false;
                 var euro = function (n) { return n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' }); };
                 var teil = function (ziel, art, text) { var e = document.createElement(art); e.textContent = text; ziel.appendChild(e); };
@@ -990,11 +1023,24 @@
                     if (kapitel) { kapitel.classList.add('pt-in'); }
                     if (location.protocol === 'about:') { e.preventDefault(); t.scrollIntoView(); }   // Vorschau im Editor (srcdoc)
                 };
+                // Innerhalb einer Tag-Gruppe reicht ein Treffer, über die Gruppen hinweg müssen alle passen.
+                var passt = function (e, ohne) {
+                    var wahl = {};
+                    tags.forEach(function (t) { if (t.an && t.g !== ohne) { (wahl[t.g] = wahl[t.g] || []).push(t.wert); } });
+                    return (!von.value || e.pp >= +von.value) && (!bis.value || e.pp <= +bis.value) && (!bereich || !bereich.value || e.bereich === bereich.value)
+                        && Object.keys(wahl).every(function (g) { return wahl[g].some(function (w) { return (e.tags[g] || []).indexOf(w) >= 0; }); });
+                };
                 var zeige = function () {
-                    var g = Math.max(1, Math.min(9999, parseInt(gaeste.value, 10) || 1)), b = parseFloat(budget.value);
-                    var treffer = alle.filter(function (e) { return (!b || e.pp <= b) && (!bereich || !bereich.value || e.bereich === bereich.value); });
-                    if (b) { treffer.sort(function (x, y) { return y.pp - x.pp; }); }   // mit Budget: was es am besten nutzt, zuerst
-                    stand.textContent = !treffer.length ? 'Nichts gefunden. Mit mehr Budget oder einem anderen Bereich klappt es.'
+                    var g = Math.max(1, Math.min(9999, parseInt(gaeste.value, 10) || 1));
+                    var treffer = alle.filter(function (e) { return passt(e); });
+                    if (bis.value) { treffer.sort(function (x, y) { return y.pp - x.pp; }); }   // mit Obergrenze: was das Budget am besten nutzt, zuerst
+                    else if (von.value) { treffer.sort(function (x, y) { return x.pp - y.pp; }); }
+                    tags.forEach(function (t) {   // Tags ohne Treffer in der jetzigen Auswahl sperren
+                        t.k.setAttribute('aria-pressed', t.an ? 'true' : 'false');
+                        t.k.disabled = !t.an && !alle.some(function (e) { return (e.tags[t.g] || []).indexOf(t.wert) >= 0 && passt(e, t.g); });
+                    });
+                    leeren.hidden = !von.value && !bis.value && !(bereich && bereich.value) && !tags.some(function (t) { return t.an; });
+                    stand.textContent = !treffer.length ? 'Nichts gefunden. Nehmen Sie einen Filter weg oder erweitern Sie das Budget.'
                         : treffer.length + (treffer.length === 1 ? ' Angebot' : ' Angebote') + ' für ' + g + (g === 1 ? ' Gast' : ' Gäste');
                     liste.textContent = '';
                     (offen ? treffer : treffer.slice(0, 9)).forEach(function (e) {
@@ -1011,7 +1057,21 @@
                     mehr.hidden = offen || treffer.length <= 9;
                     mehr.textContent = 'Alle ' + treffer.length + ' anzeigen';
                 };
-                [gaeste, bereich, budget].forEach(function (x) { if (x) { x.addEventListener('input', function () { offen = false; zeige(); }); } });
+                [gaeste, bereich, von, bis].forEach(function (x) {
+                    if (!x) { return; }
+                    x.addEventListener('input', function () {
+                        if (von.value && bis.value && +von.value >= +bis.value) { (x === von ? bis : von).value = ''; }
+                        offen = false;
+                        zeige();
+                    });
+                });
+                leeren.addEventListener('click', function () {
+                    [bereich, von, bis].forEach(function (x) { if (x) { x.value = ''; } });
+                    tags.forEach(function (t) { t.an = false; });
+                    offen = false;
+                    zeige();
+                    gaeste.focus();
+                });
                 mehr.addEventListener('click', function () { offen = true; zeige(); });
                 f.hidden = false;
                 zeige();

@@ -281,6 +281,9 @@ class PraesentationsDesigns extends Component
         $this->ungespeichert = true;
     }
 
+    /** Finder: Bereich und Tag-Gruppen sind an, solange nichts anderes gespeichert ist. */
+    private const FINDER_SCHALTER = ['show_bereich' => true, 'tag_anlass' => true, 'tag_moment' => true, 'tag_form' => true, 'tag_saison' => true, 'tag_stil' => true];
+
     /** Standard-Style je Block-Typ beim Hinzufügen. */
     private const BLOCK_DEFAULTS = [
         'cover' => ['align' => 'center', 'show_cover_image' => true, 'show_logo' => true, 'show_kicker' => true],
@@ -293,7 +296,7 @@ class PraesentationsDesigns extends Component
         'text' => ['text' => ''],
         'heading' => ['text' => ''],
         'image' => ['context_file_id' => null, 'path' => null, 'alt' => ''],
-        'finder' => ['titel' => '', 'gaeste' => 80],
+        'finder' => ['titel' => '', 'gaeste' => 80] + self::FINDER_SCHALTER,
         'spacer' => ['height' => 24],
         'cta' => [],
         // Spec 94: Konfigurator-Schritte
@@ -339,6 +342,7 @@ class PraesentationsDesigns extends Component
         'cover' => ['show_kicker' => true],
         'chapter_loop' => ['show_rules' => true, 'show_block_header' => true, 'show_kicker' => true, 'chapter_image_fit' => 'auto', 'show_chapter_logo' => true, 'chapter_logo_position' => 'unten', 'kapitel_auswahl' => 'alle'],
         'dish_list' => ['show_rules' => true, 'show_block_header' => true],
+        'finder' => self::FINDER_SCHALTER,
     ];
 
     private function mitStandards(array $layout): array

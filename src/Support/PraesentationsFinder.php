@@ -2,18 +2,95 @@
 
 namespace Platform\FoodAlchemist\Support;
 
+use Platform\FoodAlchemist\Models\FoodAlchemistConcept;
+
 /**
  * Finder-Block der Präsentation: Gäste, Bereich und Budget → passende Konzepte des Dokuments (2026-12-24).
  *
  * Arbeitet nur mit dem, was der Snapshot ohnehin zeigt (Kundenpreis pro Person). Ohne Preisanzeige gibt es keine Treffer, der
  * Block bleibt dann leer. Einzelgerichte, Pauschalen und Konzepte mit Einzelpreisen haben keinen Preis pro Person und fehlen.
+ *
+ * Tags (Anlass, Tageszeit, Servierform, Saison, Stil) stammen aus den Feldern des Konzepts. Sie frieren beim Veröffentlichen
+ * als reine Namen mit ein, und nur, wenn das Design einen Finder hat.
  */
 final class PraesentationsFinder
 {
     public const GAESTE = 80;
 
     /** Budget-Stufen in € pro Person; angeboten werden nur die, die etwas eingrenzen. */
-    private const STUFEN = [10, 15, 20, 25, 30, 35, 40, 50, 60, 80, 100, 150, 200];
+    private const STUFEN = [10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 100, 120, 150, 200];
+
+    /** Tag-Gruppen: Schlüssel → Überschrift beim Gast. Je Gruppe abschaltbar im Block (style.tag_<schlüssel>, fehlt = an). */
+    public const GRUPPEN = ['anlass' => 'Anlass', 'moment' => 'Tageszeit', 'form' => 'Serviert als', 'saison' => 'Saison', 'stil' => 'Stil'];
+
+    /** Reihenfolge der Tags, wo sie eine natürliche hat; alles andere folgt nach Häufigkeit. */
+    private const REIHENFOLGE = [
+        'moment' => ['Frühstück', 'Vormittagspause', 'Lunch', 'Nachmittagspause', 'Apéro/Empfang', 'Dinner'],
+        'saison' => ['Frühling', 'Sommer', 'Herbst', 'Winter'],
+        'stil' => ['Klassisch', 'Gehoben'],
+    ];
+
+    /** Snapshot mit Finder: Tags der Konzepte an ihre Blöcke hängen (Konzept-Id aus den Preis-Kennungen, sie bleibt intern). */
+    public static function mitTags(array $snapshot): array
+    {
+        if (! self::imLayout($snapshot['resolved_design']['layout'] ?? [])) {
+            return $snapshot;
+        }
+        $ids = [];
+        foreach ($snapshot['preis_kennungen'] ?? [] as $pfad => $kennung) {
+            if (preg_match('/^s(\d+)\.b(\d+)$/', (string) $pfad, $p) && preg_match('/:c(\d+)$/', (string) $kennung, $c)) {
+                $ids[(int) $c[1]][] = [(int) $p[1], (int) $p[2]];
+            }
+        }
+        $konzepte = $ids === [] ? [] : FoodAlchemistConcept::query()->whereIn('id', array_keys($ids))
+            ->with(['eventType', 'serviceMoments', 'servingForm', 'seasons'])->get();
+        foreach ($konzepte as $k) {
+            $tags = array_filter([
+                'anlass' => self::namen([$k->eventType?->name]),
+                'moment' => self::namen($k->serviceMoments->pluck('name')->all()),
+                'form' => self::namen([$k->servingForm?->label]),
+                'saison' => array_values(array_diff(self::namen($k->seasons->pluck('name')->all()), ['Ganzjährig'])),   // ganzjährig grenzt nichts ein
+                'stil' => self::namen([$k->level]),
+            ]);
+            foreach ($tags === [] ? [] : $ids[(int) $k->id] as [$si, $bi]) {
+                if (isset($snapshot['content']['sections'][$si]['blocks'][$bi])) {
+                    $snapshot['content']['sections'][$si]['blocks'][$bi]['tags'] = $tags;
+                }
+            }
+        }
+
+        return $snapshot;
+    }
+
+    /**
+     * Tag-Gruppen zum Anzeigen: nur eingeschaltete, und nur wenn sie etwas unterscheiden (mindestens zwei Tags).
+     *
+     * @return array<string, list<string>>
+     */
+    public static function gruppen(array $eintraege, array $style): array
+    {
+        $out = [];
+        foreach (array_keys(self::GRUPPEN) as $g) {
+            if (! ($style['tag_' . $g] ?? true)) {
+                continue;
+            }
+            $zahl = array_count_values(array_merge(...array_map(fn ($e) => $e['tags'][$g] ?? [], $eintraege)));
+            arsort($zahl);
+            $vorn = array_values(array_intersect(self::REIHENFOLGE[$g] ?? [], array_map('strval', array_keys($zahl))));
+            $alle = array_merge($vorn, array_values(array_diff(array_map('strval', array_keys($zahl)), $vorn)));
+            if (count($alle) > 1) {
+                $out[$g] = $alle;
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return list<string> */
+    private static function namen(array $werte): array
+    {
+        return array_values(array_unique(array_filter(array_map(fn ($w) => mb_strtoupper(mb_substr(trim((string) $w), 0, 1)) . mb_substr(trim((string) $w), 1), $werte))));
+    }
 
     /** Zeigt das Layout einen Finder? Nur dann bekommen die Konzepte Sprungziele. */
     public static function imLayout(array $layout): bool
@@ -37,7 +114,7 @@ final class PraesentationsFinder
 
     /**
      * @param  array  $sections  bereits geankert
-     * @return list<array{ziel:string, name:string, bereich:string, pp:float, vorlaeufig:bool}>
+     * @return list<array{ziel:string, name:string, bereich:string, pp:float, vorlaeufig:bool, tags:array<string, list<string>>}>
      */
     public static function eintraege(array $sections): array
     {
@@ -52,19 +129,26 @@ final class PraesentationsFinder
                     continue;
                 }
                 $out[] = ['ziel' => $b['fund'], 'name' => (string) $b['label'], 'bereich' => $bereich,
-                    'pp' => round((float) $b['price']['pp'], 2), 'vorlaeufig' => ! empty($b['price']['vorlaeufig'])];
+                    'pp' => round((float) $b['price']['pp'], 2), 'vorlaeufig' => ! empty($b['price']['vorlaeufig']), 'tags' => $b['tags'] ?? []];
             }
         }
 
         return $out;
     }
 
-    /** @return list<int> Stufen, die mindestens ein Konzept treffen und mindestens eines ausschließen */
+    /**
+     * Budget von … bis: nur Stufen, die mindestens ein Konzept treffen und mindestens eines ausschließen.
+     *
+     * @return array{von: list<int>, bis: list<int>}
+     */
     public static function stufen(array $eintraege): array
     {
-        $preise = array_column($eintraege, 'pp');
+        $preise = array_column($eintraege, 'pp') ?: [0];
 
-        return $preise === [] ? [] : array_values(array_filter(self::STUFEN, fn ($s) => $s >= min($preise) && $s < max($preise)));
+        return [
+            'von' => array_values(array_filter(self::STUFEN, fn ($s) => $s > min($preise) && $s <= max($preise))),
+            'bis' => array_values(array_filter(self::STUFEN, fn ($s) => $s >= min($preise) && $s < max($preise))),
+        ];
     }
 
     private static function passt(array $b): bool

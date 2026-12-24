@@ -46,6 +46,7 @@ beforeEach(function () {
 
         return view('foodalchemist::presentation.show', ['snapshot' => $aendern ? $aendern($snap) : $snap])->render();
     };
+    $this->gruppen = fn (string $html) => preg_match('/data-pt-finder-tags="([^"]*)"/', $html, $m) ? array_column(json_decode(html_entity_decode($m[1]), true), 'tags', 'key') : [];
     $this->funde = function (string $html): array {
         return preg_match('/data-pt-finder="([^"]*)"/', $html, $m) ? json_decode(html_entity_decode($m[1]), true) : [];
     };
@@ -143,8 +144,8 @@ it('Finder: Einzelgericht, Pauschale und Konzept ohne Preis zählen nicht; Budge
     $e = PraesentationsFinder::eintraege($s);
 
     expect(array_column($e, 'pp'))->toBe([18.0, 40.0])
-        ->and(PraesentationsFinder::stufen($e))->toBe([20, 25, 30, 35])
-        ->and(PraesentationsFinder::stufen([]))->toBe([]);
+        ->and(PraesentationsFinder::stufen($e))->toBe(['von' => [20, 25, 30, 35, 40], 'bis' => [20, 25, 30, 35]])
+        ->and(PraesentationsFinder::stufen([]))->toBe(['von' => [], 'bis' => []]);
 });
 
 it('Werte werden geprüft und sind für MCP dokumentiert', function () {
@@ -165,4 +166,37 @@ it('Duplizieren übernimmt alles: Aufbau, Werte, eigenes CSS und „Gilt für“
 
     $felder = ['base_slug', 'output_types', 'layout_json', 'tokens_json', 'custom_css'];
     expect($k->id)->not->toBe($o->id)->and($k->fresh()->only($felder))->toBe($o->fresh()->only($felder));
+});
+
+it('Finder-Tags: kommen aus den Konzeptfeldern, frieren als Namen ein und lassen sich je Gruppe abschalten', function () {
+    [$lunch, $dinner] = \Platform\FoodAlchemist\Models\FoodAlchemistConcept::whereIn('name', ['Menü Lunch', 'Menü Dinner'])->orderByDesc('name')->get()->all();
+    $moment = fn (string $n) => \Platform\FoodAlchemist\Models\FoodAlchemistEinsatzmoment::create(['team_id' => $this->rootTeam->id, 'name' => $n]);
+    $lunch->update(['level' => 'klassisch']);
+    $dinner->update(['level' => 'gehoben']);
+    $abend = $moment('Dinner');
+    $lunch->serviceMoments()->attach($moment('Lunch'));
+    $dinner->serviceMoments()->attach($abend);
+    $saison = \Platform\FoodAlchemist\Models\FoodAlchemistSaison::create(['team_id' => $this->rootTeam->id, 'name' => 'ganzjährig']);
+    $dinner->seasons()->attach($saison);
+
+    $loop = ['block_type' => 'chapter_loop', 'style' => []];
+    $html = ($this->html)([['block_type' => 'finder', 'style' => []], $loop]);
+    expect(array_column(($this->funde)($html), 'tags'))->toBe([['moment' => ['Lunch'], 'stil' => ['Klassisch']], ['moment' => ['Dinner'], 'stil' => ['Gehoben']]])
+        ->and(($this->gruppen)($html))->toBe(['moment' => ['Lunch', 'Dinner'], 'stil' => ['Klassisch', 'Gehoben']])   // eine Gruppe ohne Auswahl entfällt
+        ->and($html)->not->toContain('Ganzjährig');
+    expect(($this->gruppen)(($this->html)([['block_type' => 'finder', 'style' => ['tag_stil' => false]], $loop])))->toHaveKeys(['moment'])->not->toHaveKey('stil');
+    $snap = $this->pres->buildSnapshot($this->rootTeam, $this->fb->fresh(), 'foodbook', ['design' => 'editorial']);
+    expect(json_encode($snap['content']))->not->toContain('"tags"');   // ohne Finder bleibt der Snapshot wie bisher
+});
+
+it('Einzelgericht mit Preisbasis „pauschal“ zeigt seinen Preis statt 0,00 €; ältere Links bleiben, wie sie sind', function () {
+    $block = ['kind' => 'recipe_ref', 'label' => 'Gulaschsuppe', 'price' => ['pp' => 0.0, 'pauschal' => 4.5, 'unit' => 'position'], 'items' => []];
+    $loop = [['block_type' => 'chapter_loop', 'style' => ['konzept_preis' => 'betont']]];
+    $mit = fn (int $schema) => ($this->html)($loop, function (array $s) use ($block, $schema) {
+        $s['schema_version'] = $schema;
+        $s['content']['sections'][0]['blocks'] = [$block];
+
+        return $s;
+    });
+    expect($mit(2))->toContain('<span class="pt-line-price">4,50 €')->not->toContain('0,00 €')->and($mit(1))->toContain('0,00 €');
 });
