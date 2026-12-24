@@ -103,15 +103,8 @@
                     ziel.textContent = '';
                     ziel.appendChild(tabelle(k.zeilen.map(function (z) { return [z.stufe === 'total' ? 'Selbstkosten (Vollkosten)' : z.label, z.betrag, stufen[z.stufe]]; })
                         .concat([['Verkauf netto', verkauf], [verkauf >= k.selbstkosten ? 'Gewinn nach Vollkosten' : 'Verlust nach Vollkosten', verkauf - k.selbstkosten, 'pt-kalk-summe']]), 'Selbstkosten'));
-                    if (k.service) { ziel.appendChild(neu('p', 'Service vor Ort ist nicht enthalten: ' + euro(k.service.betrag) + ' (' + zahl(k.service.stunden) + ' Stunden), als eigene Position anbieten.')); }
-                    if (!k.vollstaendig) { ziel.appendChild(neu('p', 'Die Daten sind noch nicht vollständig, siehe Hinweise zur Rechnung.')); }
                     if (k.gerichte.length) {
                         ziel.appendChild(klappliste('Selbstkosten je Gericht (' + k.gerichte.length + ')', tabelle(k.gerichte.map(function (g) { return [g.name, g.betrag]; }), 'Gericht')));
-                    }
-                    if (k.hinweise.length) {
-                        var ul = neu('ul');
-                        k.hinweise.forEach(function (h) { ul.appendChild(neu('li', h)); });
-                        ziel.appendChild(klappliste('Hinweise zur Rechnung (' + k.hinweise.length + ')', ul));
                     }
                 };
                 var hole = function (ziel, verkauf) {

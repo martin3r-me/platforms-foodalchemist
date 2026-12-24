@@ -46,7 +46,8 @@ class PraesentationsKalkulation
             fn () => self::auszug($this->costing->costConcept($team, $concept, $pax, $outlet)));
     }
 
-    /** Lohn bleibt EINE Zeile, ohne „davon“-Aufschlüsselung (Dominique 24.12.2026). Nur Summen, Kostenzeilen und Hinweise; keine Rezepturen, Mengen oder Lieferanten. */
+    /** Lohn bleibt EINE Zeile, ohne „davon“-Aufschlüsselung (Dominique 24.12.2026). Nur Summen und Kostenzeilen; keine Rezepturen, Mengen oder Lieferanten.
+     * Fehlende Daten meldet ein Signal ({@see \Platform\FoodAlchemist\Services\Pruefung\KalkulationLueckenService}), nicht der Link. */
     private static function auszug(array $k): array
     {
         return [
@@ -54,10 +55,7 @@ class PraesentationsKalkulation
             'selbstkosten' => round((float) $k['hk2'], 2),
             'zeilen' => array_values(array_map(fn ($z) => ['label' => (string) $z['label'], 'betrag' => round((float) $z['amount'], 2), 'stufe' => (string) $z['stage']],
                 array_filter($k['cost_breakdown'], fn ($z) => ! in_array($z['stage'] ?? '', ['separat', 'detail'], true) && (($z['stage'] ?? '') === 'total' || abs((float) $z['amount']) >= 0.005)))),
-            'service' => isset($k['service_separat']['vollkosten_eur']) ? ['betrag' => (float) $k['service_separat']['vollkosten_eur'], 'stunden' => (float) $k['service_separat']['personenstunden']] : null,
             'gerichte' => array_values(array_map(fn ($g) => ['name' => (string) $g['gericht'], 'portionen' => $g['portionen'], 'betrag' => (float) $g['hk2']], $k['gerichte'])),
-            'vollstaendig' => (bool) $k['complete'],
-            'hinweise' => array_values($k['warnings']),
         ];
     }
 }

@@ -80,7 +80,7 @@ class ReviewQueue extends Component
             SignalTyp::PreisAnomalie, SignalTyp::PreisSprungMargeImpact, SignalTyp::VeraltetePreise,
             SignalTyp::LaEingestellt, SignalTyp::LaPreisFehlt,
             SignalTyp::MargeUnterZiel, SignalTyp::WareneinsatzUeberZiel, SignalTyp::WareneinsatzIstAbweichung,
-            SignalTyp::EkKetteUnvollstaendig, SignalTyp::VkAnpassungEmpfohlen, SignalTyp::VertragsfristFaellig,
+            SignalTyp::EkKetteUnvollstaendig, SignalTyp::KalkulationLuecken, SignalTyp::VkAnpassungEmpfohlen, SignalTyp::VertragsfristFaellig,
             SignalTyp::SortimentsLuecke => 'preise',
             SignalTyp::RezeptAllergenUnbelastbar, SignalTyp::NaehrwertPlausi, SignalTyp::NaehrwertPruefen, SignalTyp::ZertifikatLaeuftAb, SignalTyp::GpAllergenWiderspruch => 'deklaration',
             SignalTyp::DatenqualitaetGpLa, SignalTyp::KonformitaetGp, SignalTyp::KonformitaetLa,

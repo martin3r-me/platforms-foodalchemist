@@ -74,6 +74,7 @@ class SignalDetektorService
             + app(\Platform\FoodAlchemist\Services\Pairing\PairingSignale::class)->alle($team)   // Spec 60 · P8
             + $this->naehrwertPlausi($team)
             + app(\Platform\FoodAlchemist\Services\Naehrwerte\NaehrwertSignalService::class)->laufen($team)   // Nährwert-Prüfung je Artikel (nur Modus scharf, gedrosselt)
+            + $this->kalkulationLuecken($team)   // Links mit Selbstkosten: Prüfung läuft als Job
             + $this->markenNachlauf($team)   // Plan GP-Stamm 3g (nur Master-Team)
             + $this->kiAuftraegeOffen($team)   // #1002: unbeantwortete/abgelaufene KI-Aufträge des externen Wegs
             + app(\Platform\FoodAlchemist\Services\Trends\TrendAutomatikSignale::class)->laufen($team)   // Spec 93 C: Trendradar (Automatik, Quellen, Pinnwand-Vorschlag)
@@ -657,6 +658,20 @@ class SignalDetektorService
     private const KI_AUFTRAG_WARTE_STUNDEN = 2;
 
     private const KI_AUFTRAG_TAGE = 7;
+
+    /** Links mit Selbstkosten täglich nachprüfen; das Signal selbst entsteht im Job ({@see KalkulationLueckenService}). */
+    public function kalkulationLuecken(Team $team): int
+    {
+        foreach (KalkulationLueckenService::dokumente() as $type => $klasse) {
+            foreach ($klasse::query()->where('team_id', $team->id)->where('presentation_enabled', true)->pluck('id') as $id) {
+                if (app(KalkulationLueckenService::class)->konzepte($type, (int) $id) !== []) {
+                    \Platform\FoodAlchemist\Jobs\KalkulationLueckenJob::dispatch($type, (int) $id);
+                }
+            }
+        }
+
+        return 0;
+    }
 
     /**
      * Marken-Nachlauf (Plan GP-Stamm 3g): Summen-Signale im Master-Team — unbekannte Kürzel an Rezeptur-GPs ohne Marke und Lieferanten mit Rolle

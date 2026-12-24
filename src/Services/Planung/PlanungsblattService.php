@@ -902,7 +902,9 @@ class PlanungsblattService
         $gp = [];
         foreach ($gpGram as $gpId => $d) {
             $model = $gpModelle[$gpId];
-            $euroProG = $this->recompute->preisProGrammPublic($model, $team);
+            $euroProG = $this->recompute->preisProGrammPublic($model, $team)
+                // Platzhalter ohne Preis (Leitungswasser) kosten 0 €, wie im Rezept-EK: keine Preislücke.
+                ?? ($model->is_platzhalter || $model->requires_la === false ? 0.0 : null);
             $gp[$gpId] = [
                 'gp_id' => $gpId,
                 'name' => $model->name,

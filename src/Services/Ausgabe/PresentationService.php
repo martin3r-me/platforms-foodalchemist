@@ -95,6 +95,9 @@ class PresentationService
             'presentation_snapshot_json' => $snapshot,
             'presentation_settings_json' => $this->cleanSettings($settings, $type) + ['design' => $design],
         ])->save();
+        if (PraesentationsFinder::selbstkosten($snapshot['resolved_design']['layout'])) {
+            \Platform\FoodAlchemist\Jobs\KalkulationLueckenJob::dispatch($type, (int) $entity->getKey());   // fehlende Kalkulationsdaten als Signal
+        }
 
         return [
             'token' => $token,

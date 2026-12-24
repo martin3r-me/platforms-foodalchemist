@@ -89,6 +89,10 @@ class OrderCostingService
         $explodedMek = collect($sheet['gp_bedarf'])->sum(fn (array $gp) => (float) ($gp['ek_eur'] ?? 0));
         $mekComplete = collect($sheet['gp_bedarf'])->every(fn (array $gp) => (bool) ($gp['ek_bekannt'] ?? false));
         $warnings = $sheet['warnungen'];
+        $ohnePreis = collect($sheet['gp_bedarf'])->reject(fn (array $gp) => (bool) ($gp['ek_bekannt'] ?? false))->map(fn (array $gp) => $gp['name'] ?? $gp['gp'] ?? '#' . ($gp['gp_id'] ?? '?'))->unique()->values();
+        if ($ohnePreis->isNotEmpty()) {   // sonst hieß es nur „unvollständig“, ohne zu sagen warum
+            $warnings[] = 'Einkaufspreis fehlt: ' . $ohnePreis->implode('; ') . '.';
+        }
         // Katalog und Auftrag müssen dieselbe Positionsbasis enthalten. Mindestmengen und
         // volle Zukauf-Gebinde können den realen Bedarf erhöhen, aber niemals unter den bereits je
         // Darreichung ausgewiesenen Katalog-MEK drücken. Der Floor verhindert, dass
