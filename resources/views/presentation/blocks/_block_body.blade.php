@@ -36,7 +36,9 @@
   Bestehende Klassen (pt-line, pt-item, pt-indent-N, pt-line-label …) bleiben für alte Designs erhalten.
 --}}
 @php($bKind = preg_replace('/[^a-z0-9_-]/', '', strtolower((string) ($b['kind'] ?? ''))))
-<div class="pt-block{{ $bKind !== '' ? ' pt-block--' . $bKind : '' }}{{ $showLinien ? '' : ' pt-ohne-linien' }}">
+@php($konzeptBilder = ($style['show_concept_images'] ?? false) ? array_values(array_filter($b['images'] ?? [], fn ($bild) => ! empty($bild['url']))) : [])
+@php($spalteRechts = $konzeptBilder !== [] && ! empty($style['bilder_rechts']))
+<div @if(! empty($b['fund']))id="{{ $b['fund'] }}" @endif class="pt-block{{ $spalteRechts ? ' pt-mit-spalte' : '' }}{{ $bKind !== '' ? ' pt-block--' . $bKind : '' }}{{ $showLinien ? '' : ' pt-ohne-linien' }}">
     @if(!empty($b['is_header']))
         <h3 class="pt-block-header pt-block-header--header">{{ $b['label'] }}@if($showCodes && !empty($b['codes']))<span class="pt-codes">{{ implode(' ', array_map('strval', $b['codes'])) }}</span>@endif</h3>
     @elseif($bKind === 'text')
@@ -58,8 +60,9 @@
     @endif
 
     @if(!empty($b['subtitle']))<p class="pt-block-sub">{{ $b['subtitle'] }}</p>@endif
-    @php($konzeptBilder = ($style['show_concept_images'] ?? false) ? array_values(array_filter($b['images'] ?? [], fn ($bild) => ! empty($bild['url']))) : [])
-    @if($konzeptBilder !== [])
+    @if($spalteRechts)
+        @include('foodalchemist::presentation.blocks._bildspalte', ['bilder' => $konzeptBilder])
+    @elseif($konzeptBilder !== [])
         <div class="pt-concept-images" data-count="{{ count($konzeptBilder) }}">
             @foreach($konzeptBilder as $bild)
                 <img class="pt-concept-img pt-zoomable" src="{{ $bild['url'] }}" alt="" loading="lazy" @if(($ausschnitt = \Platform\FoodAlchemist\Support\BildAusschnitt::css($bild)) !== '')style="{{ $ausschnitt }}"@endif>

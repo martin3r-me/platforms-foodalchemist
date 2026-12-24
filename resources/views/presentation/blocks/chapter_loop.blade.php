@@ -11,6 +11,7 @@
     $bildArt = in_array($style['chapter_image_fit'] ?? 'auto', ['fotoband', 'ganz'], true) ? $style['chapter_image_fit'] : 'auto';
     $ganz = fn (array $bild) => $bildArt === 'ganz' || ($bildArt === 'auto' && ! empty($bild['transparent']));
     $zeigeLogo = (bool) ($style['show_chapter_logo'] ?? true);
+    $bilderRechts = (bool) ($style['bilder_rechts'] ?? false);   // Bilder als rechte Spalte neben den Speisen (Handy: Streifen zum Wischen)
     $logoOben = ($style['chapter_logo_position'] ?? 'unten') === 'oben';
 @endphp
 @foreach($sections as $si => $s)
@@ -26,6 +27,11 @@
         if (($style['show_concept_images'] ?? false) && ! empty($s['images_vom_konzept']) && array_filter($s['blocks'] ?? [], fn ($b) => ! empty($b['images']))) { $bandImgs = []; }
         $cols = min(max((int) ($style['dish_columns'] ?? 1), 1), 2);
         // Split-Kopf: genau ein Bild + Hauptkapitel → Kopf & Bild nebeneinander (asymmetrisch).
+        // Bilder rechts: Kapitelbilder neben dem ganzen Kapitel. Hat das Kapitel zusätzlich Konzeptbilder, gehört die rechte
+        // Spalte den Konzepten (_block_body) und das Kapitelbild bleibt wie gewohnt im Kopf.
+        $konzeptBilderDa = ($style['show_concept_images'] ?? false) && array_filter($s['blocks'] ?? [], fn ($b) => array_filter($b['images'] ?? [], fn ($bild) => ! empty($bild['url'])));
+        $spalte = $bilderRechts && ! $konzeptBilderDa ? array_slice($bandImgs, 0, 6) : [];
+        if ($spalte !== []) { $bandImgs = []; }
         $split = $depth === 0 && count($bandImgs) === 1;
         // Kicker form-abhängig: Speisekarte = à la carte, kein Label. Speiseplan hat keine Sektionen.
         $ptType = $snap['type'] ?? 'foodbook';
@@ -38,7 +44,7 @@
         $logoUrl = $zeigeLogo ? ($s['logo']['url'] ?? null) : null;
     @endphp
     <section id="{{ $secId }}" class="pt-section pt-depth-{{ $depth }} pt-reveal" data-pt-section data-pt-title="{{ $s['title'] ?? '' }}">
-        <div class="pt-wide">
+        <div class="pt-wide{{ $spalte !== [] ? ' pt-mit-spalte' : '' }}">
             <div class="pt-section-grid {{ $split ? 'pt-section-grid--split' : '' }}">
                 <div class="pt-section-head">
                     @if($logoUrl && $logoOben)<img class="pt-section-logo pt-section-logo--oben" src="{{ $logoUrl }}" alt="">@endif
@@ -58,6 +64,7 @@
                 @endif
             </div>
 
+            @if($spalte !== [])@include('foodalchemist::presentation.blocks._bildspalte', ['bilder' => $spalte])@endif
             @php $bandStyle = ($tokens['band_style'] ?? 'grid'); @endphp
             @if(!$split && count($bandImgs) > 1 && $bandStyle === 'rondell')
                 <div class="pt-rondell" data-pt-rondell>

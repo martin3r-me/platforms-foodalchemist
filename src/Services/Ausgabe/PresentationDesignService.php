@@ -26,7 +26,7 @@ class PresentationDesignService
     /** Erlaubte Block-Typen (Whitelist — Renderer wählt Partial per match, kein user-Pfad). */
     public const BLOCK_TYPES = [
         'cover', 'chapter_loop', 'dish_list', 'price_summary', 'preis_aufschluesselung', 'legend', 'grid',
-        'text', 'heading', 'image', 'spacer', 'cta',
+        'text', 'heading', 'image', 'finder', 'spacer', 'cta',
         // Spec 94: Konfigurator-Schritte (nur für die Ausgabeform `konfigurator`, je genau einmal)
         'konfig_konzepte', 'konfig_tageszeit', 'konfig_addons', 'konfig_getraenke', 'konfig_zusammenfassung', 'konfig_anfrage',
     ];
@@ -35,7 +35,7 @@ class PresentationDesignService
     public const KONFIG_BLOCKS = ['konfig_konzepte', 'konfig_tageszeit', 'konfig_addons', 'konfig_getraenke', 'konfig_zusammenfassung', 'konfig_anfrage'];
 
     /** Spec 94: Blöcke, die im Konfigurator nichts bedeuten (Kapitel-, Raster- und Preisblöcke anderer Ausgaben). */
-    private const KONFIG_FREMD = ['chapter_loop', 'dish_list', 'grid', 'price_summary', 'preis_aufschluesselung', 'legend'];
+    private const KONFIG_FREMD = ['finder', 'chapter_loop', 'dish_list', 'grid', 'price_summary', 'preis_aufschluesselung', 'legend'];
 
     /**
      * Google-Fonts-Whitelist für tokens.typography (heading/body). Externe CSS-Ressourcen bleiben im Custom-CSS
@@ -110,13 +110,15 @@ class PresentationDesignService
     public static function layoutVocabDoc(): string
     {
         return 'Geordnete Blockliste: [{block_type, style{}}]. block_type ∈ '
-            . 'cover|chapter_loop|dish_list|price_summary|preis_aufschluesselung|legend|grid|text|heading|image|spacer|cta|konfig_konzepte|konfig_tageszeit|konfig_getraenke|konfig_addons|konfig_zusammenfassung|konfig_anfrage. '
+            . 'cover|chapter_loop|dish_list|price_summary|preis_aufschluesselung|legend|grid|text|heading|image|finder|spacer|cta|konfig_konzepte|konfig_tageszeit|konfig_getraenke|konfig_addons|konfig_zusammenfassung|konfig_anfrage. '
             . 'style je Typ: '
-            . 'cover{align, show_cover_image:bool, show_logo:bool, kicker_text:string (Zeile über dem Titel, leer = „Kulinarisches Angebot“), show_kicker:bool (false = Zeile ganz weglassen), overlay:0-60 (% Abdunkelung des Titelbilds), cover_fit:cover|contain, cover_height:10-100 (% der Fensterhöhe; Altwerte klein|mittel|gross werden weiter verstanden), cover_height_max_px:int|null, compact:bool}; '
+            . 'cover{align, show_cover_image:bool, show_logo:bool, kicker_text:string (Zeile über dem Titel, leer = „Kulinarisches Angebot“), show_kicker:bool (false = Zeile ganz weglassen), overlay:0-60 (% Abdunkelung des Titelbilds), cover_fit:cover|contain, cover_height:10-100 (% der Fensterhöhe; Altwerte klein|mittel|gross werden weiter verstanden), cover_height_max_px:int|null, compact:bool, film{context_file_id, path} (Film-Loop ohne Ton über dem Titelbild, hochladen per bilder.UPLOAD ziel=design_film; das Titelbild bleibt Ersatz)}; '
             . 'chapter_loop/dish_list{show_price:bool, show_codes:bool, show_dish_photos:bool, show_chapter_image:bool, dish_columns:1|2, show_kicker:bool, show_rules:bool (Trennlinien), show_block_header:bool (Konzeptname über der Liste), konzept_preis:zeile|betont|ende (Preis am Konzept/Paket: rechts in der Zeile, groß unter dem Namen oder groß nach den Gerichten), konzept_preis_label:string (leer = „pro Person“)}; '
             . 'chapter_loop Kapitel-Auswahl{kapitel_auswahl:alle|bereich|rest, kapitel_von:1-99, kapitel_bis:1-99|leer (= bis zum letzten) — gezählt werden Hauptkapitel ab 1 samt Unterkapiteln; rest = alle Kapitel, die kein Bereichs-Block zeigt; so lassen sich einzelne Kapitel zwischen andere Blöcke setzen, für Foodbook, Angebot und Speisekarte}; '
             . 'chapter_loop Preis je Kapitel{show_kapitel_preis:bool (VK netto pro Person im Kapitelkopf, Format mit Alternativen = Spanne; Foodbook und Angebot), kapitel_preis_label:string (leer = „pro Person“)}; '
             . 'chapter_loop Konzeptbilder{show_concept_images:bool (Titelbild und Galerie jedes Konzepts an seinem Block, nur Foodbook)}; '
+            . 'chapter_loop Bilder rechts{bilder_rechts:bool (Kapitel- und Konzeptbilder als Spalte rechts neben den Speisen, am Handy als Streifen zum Wischen; braucht show_chapter_image bzw. show_concept_images)}; '
+            . 'finder{titel:string (leer = „Was passt zu Ihrer Veranstaltung?“), gaeste:1-9999 (Vorgabe, leer = 80)} (Gäste, Bereich und Budget → passende Konzepte mit Preis pro Person und Gesamtpreis; Foodbook und Angebot, nur bei Veröffentlichung mit Preisen); '
             . 'chapter_loop Kicker{kicker_haupt:string (leer = „Kapitel“), kicker_unter:string (leer = „Abschnitt“)}; '
             . 'chapter_loop zusätzlich{chapter_image_fit:auto|fotoband|ganz (Kapitelbild: fotoband = Bildband 16:7 beschnitten, ganz = ganzes Bild in begrenzter Höhe an der linken Textkante, auto = ganz bei transparenten PNG/WebP, sonst Fotoband), show_chapter_logo:bool (Logo je Kapitel, hochladen per bilder.UPLOAD ziel=kapitel_logo), chapter_logo_position:oben|unten}; '
             . 'image{quelle:design|angebot_1|angebot_2|angebot_3 (angebot_N = Präsentationsbild N des Angebots, via bilder.UPLOAD ziel=angebot_bild), context_file_id, path, img_fit:cover|contain|auto, img_height:klein|mittel|gross, img_width:voll|schmal|bleed}; '
@@ -141,8 +143,9 @@ class PresentationDesignService
     public static function cssKlassenDoc(): string
     {
         return 'Seite: pt-page, pt-wrap, pt-footer · '
-            . 'Cover: pt-hero (.has-media/.no-media/.pt-hero--ohne-titel), pt-hero-media, pt-hero-inner, pt-hero-logo, pt-kicker, pt-hero-title, pt-hero-sub, pt-hero-meta · '
-            . 'Kapitel: pt-section, pt-depth-N, pt-section-head, pt-section-title, pt-section-text, pt-section-img · '
+            . 'Cover: pt-hero (.has-media/.no-media/.pt-hero--ohne-titel), pt-hero-media, pt-hero-film, pt-film-knopf, pt-hero-inner, pt-hero-logo, pt-kicker, pt-hero-title, pt-hero-sub, pt-hero-meta · '
+            . 'Kapitel: pt-section, pt-depth-N, pt-section-head, pt-section-title, pt-section-text, pt-section-img, pt-bildspalte (-img), pt-mit-spalte · '
+            . 'Finder: pt-finder (-titel, -felder, -stand, -liste, -treffer, -mehr), pt-gefunden · '
             . 'Block: pt-block, pt-block--{concept_ref|text|header|position|recipe_ref}, pt-block-header, pt-block-header--{kind}, pt-block-sub · '
             . 'Text-Blöcke: pt-text-block (--angebot = Freitext im Angebot, --konzept = Text-Block aus dem Konzept), pt-text-block-title, pt-text-block-body · '
             . 'Zeilen: pt-line, pt-line--concept (Konzept mit Preis), pt-line--paket (Paket/Station, Label .pt-paket-name), pt-line--dish (Gericht, Label .pt-dish-name), '
@@ -519,6 +522,12 @@ class PresentationDesignService
         );
 
         return ['context_file_id' => $media['context_file_id'] ?? null, 'path' => $media['path'] ?? null];
+    }
+
+    /** Film-Loop für die Titelseite ablegen (Prüfung: FilmUpload). Identifier wie bei storeBlockImage. */
+    public function storeBlockFilm(Team $team, UploadedFile $file): array
+    {
+        return app(FoodAlchemistMediaService::class)->storeFile($file, $team, 'foodalchemist.presentation_design', 0, 'foodalchemist/presentation_design');
     }
 
     /**

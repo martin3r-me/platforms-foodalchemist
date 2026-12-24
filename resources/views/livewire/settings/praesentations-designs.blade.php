@@ -208,6 +208,7 @@
                             @if($bt === 'chapter_loop')
                                 <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_chapter_image">Kapitel-Bilder zeigen</x-fa::checkbox>
                                 <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_concept_images" data-fa-konzept-bilder>Bilder der Konzepte zeigen</x-fa::checkbox>
+                                <x-fa::checkbox class="{{ $hakenZeile }}" title="Auf breiten Bildschirmen stehen die Kapitel- und Konzeptbilder rechts und bleiben beim Lesen sichtbar. Am Handy werden sie ein Streifen zum Wischen." wire:model.live="layout.{{ $i }}.style.bilder_rechts" data-fa-bilder-rechts>Bilder rechts neben den Speisen</x-fa::checkbox>
                                 <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_kapitel_preis" data-fa-kapitel-preis>Preis je Kapitel im Kapitelkopf</x-fa::checkbox>
                             @endif
                             <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_rules">Trennlinien zwischen den Gerichten</x-fa::checkbox>
@@ -249,6 +250,17 @@
                             <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_logo">Logo zeigen</x-fa::checkbox>
                             <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_kicker">Kleine Zeile über dem Titel zeigen</x-fa::checkbox>
                         </div>
+                        <x-fa::field label="Film-Loop" for="design-film" error="filmUpload" data-fa-film
+                            hint="MP4 oder WebM, höchstens 14 MB, am besten unter 5 MB und 5 bis 15 Sekunden. Läuft ohne Ton in Schleife über dem Titelbild. Das Titelbild bleibt für Druck und langsame Verbindungen.">
+                            <div class="flex items-center gap-3 flex-wrap">
+                                @if(! empty($sb['style']['film']))
+                                    <x-fa::signal tone="ok" icon="heroicon-m-film">Film hinterlegt</x-fa::signal>
+                                    <x-fa::button size="sm" variant="danger" icon="heroicon-m-trash" wire:click="filmEntfernen({{ $i }})">Film entfernen</x-fa::button>
+                                @endif
+                                <x-fa::upload id="design-film" wire:model="filmUpload" accept="video/mp4,video/webm" class="min-w-0" />
+                                <x-fa::signal tone="info" icon="heroicon-m-arrow-path" wire:loading wire:target="filmUpload">Wird hochgeladen</x-fa::signal>
+                            </div>
+                        </x-fa::field>
                         <x-fa::field label="Zeile über dem Titel" for="design-cover-kicker" hint="Zum Beispiel Anlass, Datum oder Gästezahl. Leer heißt „Kulinarisches Angebot“.">
                             <x-fa::input id="design-cover-kicker" wire:model.live.debounce.400ms="layout.{{ $i }}.style.kicker_text" placeholder="Kulinarisches Angebot" />
                         </x-fa::field>
@@ -316,6 +328,14 @@
                         <x-fa::choice name="layout.{{ $i }}.style.img_fit" label="Darstellung" :options="['cover' => 'Füllen (Ausschnitt)', 'contain' => 'Ganz zeigen', 'auto' => 'Natürliche Höhe']" />
                         <x-fa::choice name="layout.{{ $i }}.style.img_height" label="Höhe" :options="['klein' => 'Klein (Panorama)', 'mittel' => 'Mittel', 'gross' => 'Groß']" />
                         <x-fa::choice name="layout.{{ $i }}.style.img_width" label="Breite" :options="['voll' => 'Breit', 'schmal' => 'Schmal (Lesebreite)', 'bleed' => 'Randlos']" />
+                    @elseif($bt === 'finder')
+                        <x-fa::field label="Überschrift" for="design-finder-titel">
+                            <x-fa::input id="design-finder-titel" wire:model.live.debounce.400ms="layout.{{ $i }}.style.titel" placeholder="Was passt zu Ihrer Veranstaltung?" />
+                        </x-fa::field>
+                        <x-fa::field label="Gäste zu Beginn" for="design-finder-gaeste">
+                            <x-fa::input id="design-finder-gaeste" type="number" min="1" max="9999" wire:model.blur="layout.{{ $i }}.style.gaeste" numeric placeholder="80" class="max-w-[8rem]" />
+                        </x-fa::field>
+                        <p class="{{ $hilfe }}">Der Gast wählt Gästezahl, Bereich und Budget und sieht passende Konzepte mit Preis pro Person und Gesamtpreis. Gilt für Foodbook und Angebot, sobald sie mit Preisen veröffentlicht werden. Einzelgerichte und Konzepte mit Einzelpreisen erscheinen nicht.</p>
                     @elseif($bt === 'spacer')
                         <x-fa::field label="Höhe in Pixel" for="design-spacer-hoehe">
                             <x-fa::input id="design-spacer-hoehe" type="number" min="0" wire:model.blur="layout.{{ $i }}.style.height" numeric class="max-w-[8rem]" />

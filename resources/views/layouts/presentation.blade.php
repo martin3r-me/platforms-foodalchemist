@@ -716,6 +716,51 @@
         .pt-section-logo--unten { margin: calc(var(--pt-gap) * 1.2) 0 0; }
         .pt-text-zentriert .pt-section-logo { margin-inline: auto; }
         @media (max-width: 600px) { .pt-section-img--ganz { max-height: 200px; } .pt-section-logo { max-height: 44px; } }
+
+        /* ── Film-Loop, Bilder rechts, Finder (2026-12-24) ── */
+        .pt-hero-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .pt-hero--fit-contain .pt-hero-film { object-fit: contain; }
+        .pt-film-knopf { position: absolute; z-index: 2; left: 16px; top: 16px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0,0,0,.45); cursor: pointer; }
+        .pt-film-knopf::before { content: ""; position: absolute; left: 17px; top: 15px; width: 4px; height: 14px; background: #fff; box-shadow: 7px 0 0 #fff; }
+        .pt-film-knopf.pt-steht::before { left: 18px; width: 0; height: 0; background: none; box-shadow: none; border-left: 12px solid #fff; border-block: 7px solid transparent; }
+
+        .pt-bildspalte { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: var(--pt-gap) 0; }
+        .pt-bildspalte-img { flex: none; width: min(78%, 320px); aspect-ratio: 4/3; object-fit: cover; border-radius: 6px; scroll-snap-align: start; }
+        .pt-bildspalte[data-count="1"] .pt-bildspalte-img { width: 100%; }
+        @media (min-width: 1100px) {
+            .pt-wrap:has(.pt-bildspalte) { overflow-x: clip; }   /* hidden macht den Rahmen zum Scroll-Container, dann bleibt die Spalte nicht stehen */
+            .pt-mit-spalte { display: grid; grid-template-columns: minmax(0, 1fr) clamp(240px, 27%, 380px); column-gap: clamp(32px, 4vw, 64px); align-items: start; }
+            .pt-mit-spalte > * { grid-column: 1; }
+            .pt-blocks:has(> .pt-mit-spalte) { max-width: none; grid-template-columns: minmax(0, 1fr); }   /* Konzeptbilder bis an den rechten Rand */
+            .pt-blocks:has(> .pt-mit-spalte) > :not(.pt-mit-spalte) { max-width: var(--pt-zeilen); }
+            .pt-mit-spalte > .pt-bildspalte { grid-column: 2; grid-row: 1 / span 400; position: sticky; top: 32px; display: grid; grid-template-columns: 1fr 1fr; overflow: visible; margin: 0; }
+            .pt-bildspalte .pt-bildspalte-img { width: 100%; }
+            .pt-bildspalte-img:first-child, .pt-bildspalte-img:last-child:nth-child(even) { grid-column: 1 / -1; }
+        }
+
+        .pt-finder { background: var(--pt-surface); padding: clamp(28px, 5vw, 56px) 0; }
+        .pt-finder-titel { font-size: calc(clamp(1.5rem, 3vw, 2.2rem) * var(--pt-h-faktor)); margin: 0 0 18px; }
+        .pt-finder-felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 14px; }
+        .pt-finder-felder label { display: grid; gap: 4px; font-weight: 600; font-size: .92rem; }
+        .pt-finder-felder input, .pt-finder-felder select { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--pt-muted); border-radius: 10px; background: var(--pt-bg); color: var(--pt-text); font: inherit; font-weight: 400; font-size: 16px; }
+        .pt-finder-stand { margin: 22px 0 10px; font-weight: 600; }
+        .pt-finder-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); column-gap: 36px; }
+        .pt-finder-treffer { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-content: center; min-height: 64px; padding: 12px 0; border-top: 1px solid var(--pt-line); color: inherit; text-decoration: none; }
+        .pt-finder-treffer b { font-weight: 600; line-height: 1.3; overflow-wrap: break-word; }
+        .pt-finder-treffer strong { color: var(--pt-primary); white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+        .pt-finder-treffer small { color: var(--pt-muted); font-size: .84rem; }
+        .pt-finder-treffer small:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        @media (hover: hover) { .pt-finder-treffer:hover b { color: var(--pt-primary); } }
+        .pt-finder-mehr { min-height: 48px; margin-top: 16px; padding: 0 22px; border: 1px solid var(--pt-primary); border-radius: 999px; background: none; color: var(--pt-primary); font: inherit; font-weight: 600; cursor: pointer; }
+        .pt-finder-mehr[hidden] { display: none; }
+        .pt-block[id^="pt-fund-"] { scroll-margin-top: 24px; }
+        .pt-block.pt-gefunden { outline: 2px solid var(--pt-primary); outline-offset: 12px; border-radius: 4px; }
+        @media print {
+            .pt-hero-film, .pt-film-knopf, .pt-finder { display: none; }
+            .pt-bildspalte { flex-wrap: wrap; overflow: visible; }
+            .pt-bildspalte .pt-bildspalte-img { width: 31%; }
+            .pt-block.pt-gefunden { outline: 0; }
+        }
     </style>
     @php $customCss = $snapshot['resolved_design']['custom_css'] ?? null; @endphp
     @if(!empty($customCss))
@@ -914,6 +959,75 @@
                 var next = r.querySelector('[data-pt-rondell-next]');
                 if (prev) { prev.addEventListener('click', function () { track.scrollBy({ left: -step(), behavior: 'smooth' }); }); }
                 if (next) { next.addEventListener('click', function () { track.scrollBy({ left: step(), behavior: 'smooth' }); }); }
+            });
+
+            // Film-Loop im Titel: läuft nur, wenn der Gast Bewegung nicht abgeschaltet hat und nicht Daten spart. Immer anhaltbar.
+            document.querySelectorAll('[data-pt-film]').forEach(function (film) {
+                var knopf = document.createElement('button');
+                knopf.type = 'button';
+                knopf.className = 'pt-film-knopf';
+                film.closest('.pt-hero').appendChild(knopf);
+                var zeige = function () {
+                    knopf.classList.toggle('pt-steht', film.paused);
+                    knopf.setAttribute('aria-label', film.paused ? 'Film abspielen' : 'Film anhalten');
+                };
+                var los = function () { var p = film.play(); if (p) { p.catch(zeige); } };
+                film.muted = true;   // manche Browser prüfen die Eigenschaft, nicht das Attribut
+                film.addEventListener('play', zeige);
+                film.addEventListener('pause', zeige);
+                var weg = function () { film.remove(); knopf.remove(); };   // Titelbild darunter bleibt
+                film.addEventListener('error', weg);
+                if (film.error) { weg(); return; }   // schon beim Laden der Seite gescheitert
+                knopf.addEventListener('click', function () { if (film.paused) { los(); } else { film.pause(); } });
+                zeige();
+                if (!ruhig && !(navigator.connection && navigator.connection.saveData)) { los(); }
+            });
+
+            // Finder: filtert die Konzepte dieser Seite nach Bereich und Budget und rechnet den Preis für die Gästezahl.
+            document.querySelectorAll('[data-pt-finder]').forEach(function (f) {
+                var alle = JSON.parse(f.getAttribute('data-pt-finder')).filter(function (e) { return document.getElementById(e.ziel); });
+                if (!alle.length) { return; }
+                var feld = function (n) { return f.querySelector('[data-pt-finder-' + n + ']'); };
+                var gaeste = feld('gaeste'), bereich = feld('bereich'), budget = feld('budget'), stand = feld('stand'), liste = feld('liste'), mehr = document.createElement('button');
+                mehr.type = 'button';
+                mehr.className = 'pt-finder-mehr';
+                liste.after(mehr);
+                var offen = false;
+                var euro = function (n) { return n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' }); };
+                var teil = function (ziel, art, text) { var e = document.createElement(art); e.textContent = text; ziel.appendChild(e); };
+                var springe = function (e) {
+                    var t = document.getElementById(this.getAttribute('href').slice(1));
+                    document.querySelectorAll('.pt-gefunden').forEach(function (x) { x.classList.remove('pt-gefunden'); });
+                    t.classList.add('pt-gefunden');
+                    var kapitel = t.closest('.pt-reveal');
+                    if (kapitel) { kapitel.classList.add('pt-in'); }
+                    if (location.protocol === 'about:') { e.preventDefault(); t.scrollIntoView(); }   // Vorschau im Editor (srcdoc)
+                };
+                var zeige = function () {
+                    var g = Math.max(1, Math.min(9999, parseInt(gaeste.value, 10) || 1)), b = parseFloat(budget.value);
+                    var treffer = alle.filter(function (e) { return (!b || e.pp <= b) && (!bereich || !bereich.value || e.bereich === bereich.value); });
+                    if (b) { treffer.sort(function (x, y) { return y.pp - x.pp; }); }   // mit Budget: was es am besten nutzt, zuerst
+                    stand.textContent = !treffer.length ? 'Nichts gefunden. Mit mehr Budget oder einem anderen Bereich klappt es.'
+                        : treffer.length + (treffer.length === 1 ? ' Angebot' : ' Angebote') + ' für ' + g + (g === 1 ? ' Gast' : ' Gäste');
+                    liste.textContent = '';
+                    (offen ? treffer : treffer.slice(0, 9)).forEach(function (e) {
+                        var a = document.createElement('a');
+                        a.className = 'pt-finder-treffer';
+                        a.href = '#' + e.ziel;
+                        teil(a, 'b', e.name);
+                        teil(a, 'strong', euro(e.pp));
+                        teil(a, 'small', e.bereich);
+                        teil(a, 'small', euro(Math.round(e.pp * 100) * g / 100) + (e.vorlaeufig ? ' gesamt, vorläufig' : ' gesamt'));
+                        a.addEventListener('click', springe);
+                        liste.appendChild(a);
+                    });
+                    mehr.hidden = offen || treffer.length <= 9;
+                    mehr.textContent = 'Alle ' + treffer.length + ' anzeigen';
+                };
+                [gaeste, bereich, budget].forEach(function (x) { if (x) { x.addEventListener('input', function () { offen = false; zeige(); }); } });
+                mehr.addEventListener('click', function () { offen = true; zeige(); });
+                f.hidden = false;
+                zeige();
             });
 
             // Lightbox

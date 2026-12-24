@@ -18,6 +18,10 @@
         if (($tokens['nav_umfang'] ?? 'kapitel') === 'pakete') {
             $content['sections'] = \Platform\FoodAlchemist\Support\PraesentationsPaketAnker::ankern($content['sections'] ?? []);
         }
+        // Finder: Konzepte mit Preis pro Person bekommen ein Sprungziel (nur wenn das Design den Block hat).
+        if (\Platform\FoodAlchemist\Support\PraesentationsFinder::imLayout($layout)) {
+            $content['sections'] = \Platform\FoodAlchemist\Support\PraesentationsFinder::ankern($content['sections'] ?? []);
+        }
         // Kapitel-Auswahl: welche Kapitel ein Bereichs-Block zeigt — „übrige Kapitel“ lassen sie aus.
         $kapitelVergeben = \Platform\FoodAlchemist\Support\KapitelAuswahl::vergeben($layout, $content['sections'] ?? []);
     @endphp
@@ -42,6 +46,7 @@
                 'text' => 'foodalchemist::presentation.blocks.text',
                 'heading' => 'foodalchemist::presentation.blocks.heading',
                 'image' => 'foodalchemist::presentation.blocks.image',
+                'finder' => 'foodalchemist::presentation.blocks.finder',
                 'spacer' => 'foodalchemist::presentation.blocks.spacer',
                 'cta' => 'foodalchemist::presentation.blocks.cta',
                 // Spec 94: Konfigurator-Schritte (nur im Typ konfigurator, Layout erzwingt sie je einmal)
