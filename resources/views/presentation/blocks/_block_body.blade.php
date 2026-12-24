@@ -56,6 +56,14 @@
     @endif
 
     @if(!empty($b['subtitle']))<p class="pt-block-sub">{{ $b['subtitle'] }}</p>@endif
+    @php($konzeptBilder = ($style['show_concept_images'] ?? false) ? array_values(array_filter($b['images'] ?? [], fn ($bild) => ! empty($bild['url']))) : [])
+    @if($konzeptBilder !== [])
+        <div class="pt-concept-images" data-count="{{ count($konzeptBilder) }}">
+            @foreach($konzeptBilder as $bild)
+                <img class="pt-concept-img pt-zoomable" src="{{ $bild['url'] }}" alt="" loading="lazy" @if(($ausschnitt = \Platform\FoodAlchemist\Support\BildAusschnitt::css($bild)) !== '')style="{{ $ausschnitt }}"@endif>
+            @endforeach
+        </div>
+    @endif
 
     @foreach(($b['items'] ?? []) as $it)
         @php($ind = min((int) ($it['indent'] ?? 0), 2))
@@ -77,7 +85,7 @@
             @php($lineKind = $iKind === 'paket' ? 'paket' : 'dish')
             <div @if(!empty($it['anker']))id="{{ $it['anker'] }}" @endif class="pt-line pt-item pt-line--{{ $lineKind }} pt-indent-{{ $ind }} @if($showFotos && !empty($it['image']['url'])) pt-item--foto @endif">
                 @if($showFotos && !empty($it['image']['url']))
-                    <img class="pt-item-foto pt-zoomable" src="{{ $it['image']['url'] }}" alt="" loading="lazy">
+                    <img class="pt-item-foto pt-zoomable" src="{{ $it['image']['url'] }}" alt="" loading="lazy" @if(($ausschnitt = \Platform\FoodAlchemist\Support\BildAusschnitt::css($it['image'])) !== '')style="{{ $ausschnitt }}"@endif>
                 @endif
                 <span class="pt-line-label {{ $lineKind === 'paket' ? 'pt-paket-name' : 'pt-dish-name' }}">{{ $it['label'] }}@if($showCodes && !empty($it['codes']))<span class="pt-codes">{{ implode(' ', array_map('strval', $it['codes'])) }}</span>@endif@if(!empty($it['subtitle']))<span class="pt-item-sub"> — {{ $it['subtitle'] }}</span>@endif</span>
                 @if($showPrice && ($it['price'] ?? null) !== null)

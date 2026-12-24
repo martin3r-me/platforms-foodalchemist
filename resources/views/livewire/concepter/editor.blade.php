@@ -185,17 +185,18 @@
 
                     {{-- Spec 43 (Bild-Epic): Titelbild + kleine Galerie fürs Kapitel-Band in der Präsentation --}}
                     <x-fa::section title="Bilder für die Präsentation" icon="heroicon-o-photo"
-                        description="Das Titelbild wird zum Kapitel-Band der Präsentation. Ein eigenes Kapitel-Bild ersetzt es dort." data-concept-image>
+                        description="Erscheint im Foodbook am Konzept oder als Kapitelbild, je nach Design. Klick ins Bild wählt den Ausschnitt, der immer sichtbar bleibt." data-concept-image>
                         <div class="flex flex-col gap-1.5">
                             <span class="{{ $feldLabel }}">Titelbild</span>
                             <div class="flex items-center gap-3 flex-wrap">
                                 @if($conceptImageUrl)
-                                    <img src="{{ $conceptImageUrl }}" alt="Titelbild" class="h-14 w-24 object-cover rounded-[var(--fa-radius-control)] border border-[var(--fa-line)]">
+                                    <x-fa::bild-fokus :url="$conceptImageUrl" ziel="konzept_bild" :bild-id="$concept->id" :fokus="$conceptImageFokus" wire:key="cfokus-{{ md5((string) $concept->image_path) }}" />
                                     <x-fa::button size="sm" variant="ghost" icon="heroicon-m-trash" wire:click="conceptImageEntfernen" data-concept-image-remove>Titelbild entfernen</x-fa::button>
                                 @endif
                                 <x-fa::upload wire:model="conceptImageUpload" accept="image/*" data-concept-image-upload="" />
                                 <span wire:loading wire:target="conceptImageUpload" class="{{ $hinweis }}">Wird hochgeladen …</span>
                             </div>
+                            @if($bildFokusFehler)<x-fa::signal tone="crit">{{ $bildFokusFehler }}</x-fa::signal>@endif
                             @if($conceptImageFehler)<x-fa::signal tone="crit">{{ $conceptImageFehler }}</x-fa::signal>@endif
                             @error('conceptImageUpload')<x-fa::signal tone="crit">{{ $message }}</x-fa::signal>@enderror
                         </div>
@@ -206,7 +207,7 @@
                             <div class="flex items-center gap-3 flex-wrap">
                                 @foreach($conceptGallery as $gi)
                                     <div class="relative" wire:key="cgal-{{ $gi['id'] }}">
-                                        <img src="{{ $gi['url'] }}" alt="Galeriebild" class="h-14 w-24 object-cover rounded-[var(--fa-radius-control)] border border-[var(--fa-line)]">
+                                        <x-fa::bild-fokus :url="$gi['url']" ziel="konzept_galerie" :bild-id="$gi['id']" :fokus="$gi['fokus']" />
                                         <button type="button" wire:click="galerieBildEntfernen({{ $gi['id'] }})"
                                             class="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-[var(--fa-surface)] border border-[var(--fa-crit-line)] text-[var(--fa-crit)] hover:bg-[var(--fa-crit-soft)] flex items-center justify-center"
                                             title="Bild entfernen" aria-label="Bild entfernen" data-gallery-remove>@svg('heroicon-m-x-mark', 'w-3.5 h-3.5')</button>

@@ -127,7 +127,10 @@ class FoodAlchemistMediaService
             $tmp = tempnam(sys_get_temp_dir(), 'fa-bild-');
             file_put_contents($tmp, $bytes);
             try {
-                return $this->storeImage(new UploadedFile($tmp, $name, $mime, null, true), $ziel, $contextType, $contextId, $folder);
+                $neu = $this->storeImage(new UploadedFile($tmp, $name, $mime, null, true), $ziel, $contextType, $contextId, $folder);
+                app(BildFokusService::class)->kopiere($contextFileId, $legacyPath, $neu['context_file_id'] ?? null, $neu['path'] ?? null, $ziel);   // Bildausschnitt wandert mit
+
+                return $neu;
             } finally {
                 @unlink($tmp);
             }

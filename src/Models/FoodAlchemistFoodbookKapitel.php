@@ -56,6 +56,7 @@ class FoodAlchemistFoodbookKapitel extends Model
         'target_food_cost_pct' => 'decimal:2',
         // Anlage-Stand (Kapitel-Go, E7.3)
         'is_struktur' => 'boolean',
+        'hidden_for_customers' => 'boolean',   // nicht in Kundenansicht, Menü und Kundenpreis; Küchen-Handbuch und interne Sicht zeigen es
         'released_at' => 'datetime',
         'release_result' => 'array',
     ];

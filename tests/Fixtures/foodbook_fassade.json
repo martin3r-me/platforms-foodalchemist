@@ -16,7 +16,7 @@
         "deleteBlock": "(Platform\\Core\\Models\\Team $team, int $blockId): void",
         "deleteKapitel": "(Platform\\Core\\Models\\Team $team, int $id): void",
         "detail": "(Platform\\Core\\Models\\Team $team, int $id): ?Platform\\FoodAlchemist\\Models\\FoodAlchemistFoodbook",
-        "dokumentDaten": "(Platform\\Core\\Models\\Team $team, Platform\\FoodAlchemist\\Models\\FoodAlchemistFoodbook $fb, bool $intern = false, array $kapitelFilter = array (\n), bool $mitKaskade = false, ?Platform\\FoodAlchemist\\Models\\FoodAlchemistOutlet $outlet = NULL, bool $mitHandbuchMengen = false, bool $mitTexten = false): array",
+        "dokumentDaten": "(Platform\\Core\\Models\\Team $team, Platform\\FoodAlchemist\\Models\\FoodAlchemistFoodbook $fb, bool $intern = false, array $kapitelFilter = array (\n), bool $mitKaskade = false, ?Platform\\FoodAlchemist\\Models\\FoodAlchemistOutlet $outlet = NULL, bool $mitHandbuchMengen = false, bool $mitTexten = false, ?bool $mitAusgeblendeten = NULL): array",
         "dupliziere": "(Platform\\Core\\Models\\Team $team, int $id): Platform\\FoodAlchemist\\Models\\FoodAlchemistFoodbook",
         "foodbookWareneinsatzAmpel": "(Platform\\Core\\Models\\Team $team, Platform\\FoodAlchemist\\Models\\FoodAlchemistFoodbook $fb, ?Platform\\FoodAlchemist\\Models\\FoodAlchemistOutlet $outlet = NULL): array",
         "formatKandidaten": "(Platform\\Core\\Models\\Team $team, Platform\\FoodAlchemist\\Models\\FoodAlchemistFoodbook $fb, string $suche, int $limit = 20): Illuminate\\Support\\Collection",

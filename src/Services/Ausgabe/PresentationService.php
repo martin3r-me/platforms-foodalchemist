@@ -38,7 +38,8 @@ class PresentationService
     public const TYPE_ANGEBOT = 'angebot';
     public const TYPE_KONFIGURATOR = 'konfigurator';   // Spec 94
 
-    public const SCHEMA_VERSION = 1;
+    /** 2 (24.12.2026): Menü nur mit gezeigten Kapiteln, Titelseite ohne einzelnen Punkt. Links mit 1 behalten ihr Aussehen. */
+    public const SCHEMA_VERSION = 2;
 
     public function __construct(
         private PresentationDesignService $designs,
@@ -431,7 +432,7 @@ class PresentationService
         $speiseplanLayout = ($tokens['speiseplan_layout'] ?? 'grid') === 'liste' ? 'liste' : 'grid';
         $resolvedDesign = [
             'source' => $designSource,
-            'layout' => $this->adaptLayoutForType($type, $this->designs->resolveLayout($designSource, $team), $speiseplanLayout),
+            'layout' => $this->ohneSummenImFoodbook($type, $designSource, $this->adaptLayoutForType($type, $this->designs->resolveLayout($designSource, $team), $speiseplanLayout)),
             'tokens' => $tokens,
             'custom_css' => $this->designs->resolveCss($designSource, $team),
             // Eigene Team-Schriften (typography = "team:<Familie>") als eingefrorene Datei-Identifier.
@@ -446,8 +447,8 @@ class PresentationService
             'meta' => $content['meta'],
             'freigabe' => is_array($settings['freigabe'] ?? null) ? $settings['freigabe'] : null,
             'settings' => $clean,
-            'branding' => $branding,
-            'content' => $content['body'],
+            'branding' => app(\Platform\FoodAlchemist\Services\Plattform\BildFokusService::class)->anreichern($branding),   // Bildausschnitt friert mit ein
+            'content' => app(\Platform\FoodAlchemist\Services\Plattform\BildFokusService::class)->anreichern($content['body']),
             'resolved_design' => $resolvedDesign,
         ];
     }
@@ -644,7 +645,7 @@ class PresentationService
     {
         // mitKaskade=false → Kaskaden-Leak (EK/Lieferant) entsteht gar nicht erst.
         // mitTexten (2026-11-19): Text-Bausteine des Konzepts („serviert im Schraubglas“) kamen im Foodbook-Link nie an — im Angebot schon.
-        $dok = app(\Platform\FoodAlchemist\Services\Foodbook\FoodbookDokumentQuelle::class)->dokumentDaten($team, $fb, $this->mitEk, [], false, $outlet, false, true);   // 98 · 3.3 S4-0k
+        $dok = app(\Platform\FoodAlchemist\Services\Foodbook\FoodbookDokumentQuelle::class)->dokumentDaten($team, $fb, $this->mitEk, [], false, $outlet, false, true, false);   // 98 · 3.3 S4-0k
 
         $showPrice = (bool) $settings['price_display'];
         $showDecl = (bool) $settings['declaration'];
@@ -672,45 +673,9 @@ class PresentationService
             }
         }
 
-        // Bild-Epic: Kapitel-Band-Bilder je Kapitel-ID. VORRANG: Kapitel-Bild + Kapitel-Galerie;
-        // ist am Kapitel NICHTS hinterlegt → Fallback aufs Concept (Titelbild + Concept-Galerie,
-        // erstes concept_ref-Konzept). $fb->chapters kommt voll aus dokumentDaten; Galerien nachladen.
+        // Kapitel-Band-Bilder (Kapitel vor Konzept) und Bilder je Konzept, siehe FoodbookBilder.
         $fb->loadMissing(['chapters.images', 'chapters.blocks.concept.images']);
-        $chapImg = [];       // primär (Rückwärtskompat: section.image)
-        $chapImages = [];    // Liste (section.images): Primärbild + Galerie, gedeckelt
-        foreach ($fb->chapters as $c) {
-            // 1) Kapitel-eigenes Bildmaterial (Einzel-Bild + Kapitel-Galerie)
-            $liste = [];
-            if ($c->image_context_file_id || $c->image_path) {
-                $liste[] = ['context_file_id' => $c->image_context_file_id, 'path' => $c->image_path];
-            }
-            foreach ($c->images ?? [] as $ci) {
-                if ($ci->context_file_id || $ci->path) {
-                    $liste[] = ['context_file_id' => $ci->context_file_id, 'path' => $ci->path];
-                }
-            }
-            // 2) Fallback: erstes Konzept mit Bildmaterial (Titelbild + Concept-Galerie)
-            if ($liste === []) {
-                foreach ($c->blocks as $b) {
-                    if ($b->type !== 'concept_ref' || $b->concept === null) {
-                        continue;
-                    }
-                    if ($b->concept->image_context_file_id || $b->concept->image_path) {
-                        $liste[] = ['context_file_id' => $b->concept->image_context_file_id, 'path' => $b->concept->image_path];
-                    }
-                    foreach ($b->concept->images ?? [] as $gi) {
-                        if ($gi->context_file_id || $gi->path) {
-                            $liste[] = ['context_file_id' => $gi->context_file_id, 'path' => $gi->path];
-                        }
-                    }
-                    if ($liste !== []) {
-                        break; // erstes Konzept mit Bildmaterial gewinnt
-                    }
-                }
-            }
-            $chapImg[(int) $c->id] = $liste[0] ?? null;
-            $chapImages[(int) $c->id] = array_slice($liste, 0, 6);   // Band zeigt max. 6
-        }
+        $bilder = \Platform\FoodAlchemist\Support\FoodbookBilder::fuer($fb, $dok['kapitel']);
 
         // Gericht-Zeilen → Kunden-Items (gilt für Kapitel-Blöcke UND Format-Editionen).
         $mitEk = $this->mitEk;
@@ -756,10 +721,11 @@ class PresentationService
                         'unit' => $b['preis_einheit'] ?? null, 'vorlaeufig' => (bool) ($b['preis_vorlaeufig'] ?? false),
                     ] : null,
                     'codes' => $showDecl ? array_values((array) ($b['codes'] ?? [])) : [],
-                    'items' => $items($b['gerichte'] ?? []),
+                    'items' => $items($b['gerichte'] ?? []), 'concept_id' => $b['concept_id'] ?? null,
                 ] + ($this->mitEk && $showPrice && ! $perItem && isset($b['ek_pp']) ? ['ek' => ['pp' => (float) $b['ek_pp']]] : []);
             }
             $ankerId = (int) str_replace('k', '', (string) ($k['anker'] ?? ''));
+            $blocks = $bilder->anBloecke($ankerId, $blocks);   // ersetzt die interne Konzept-Id durch die Bilder
             $sections[] = [
                 // consumer_title bereits in dokumentDaten aufgelöst (title = consumer_title ?: title);
                 // title_intern wird bewusst NICHT übernommen.
@@ -767,8 +733,7 @@ class PresentationService
                 'text' => $k['text'] ?? null,
                 'depth' => (int) ($k['depth'] ?? 0),
                 'anker' => (string) ($k['anker'] ?? ''),
-                'image' => $chapImg[$ankerId] ?? null,
-                'images' => $chapImages[$ankerId] ?? [],
+                ...$bilder->band($ankerId),   // image, images, images_vom_konzept
                 'blocks' => $blocks,
                 // Preis je Kapitel (VK netto pro Person, Format = Spanne der Alternativen); nur bei Preisanzeige.
                 'preis' => $showPrice ? KapitelPreis::ausKapitel($k, (bool) ($k['ist_format'] ?? false)) : null,
@@ -1244,6 +1209,19 @@ class PresentationService
         return $out;
     }
 
+    /**
+     * Mitgelieferte Designs zeigen im Foodbook keine Preissumme: ein Foodbook ist eine Auswahl, die Summe aller Kapitel ist
+     * kein Preis (Dominique 24.12.2026). Eigene Designs entscheiden selbst über die Preis-Blöcke.
+     */
+    private function ohneSummenImFoodbook(string $type, string $designSource, array $layout): array
+    {
+        if ($type !== self::TYPE_FOODBOOK || str_starts_with($designSource, 'design:')) {
+            return $layout;
+        }
+
+        return array_values(array_filter($layout, fn ($b) => ! in_array($b['block_type'] ?? '', ['price_summary', 'preis_aufschluesselung'], true)));
+    }
+
     // ── Bilder: Identifier → frisch signierte URL ──────────────────────────
 
     /**
@@ -1279,8 +1257,11 @@ class PresentationService
             if (is_array($logo) && (($logo['context_file_id'] ?? null) || ($logo['path'] ?? null))) {
                 $snapshot['content']['sections'][$i]['logo']['url'] = $this->media->url($logo['context_file_id'] ?? null, $logo['path'] ?? null);
             }
-            // Gericht-Fotos je Item (Identifier → frische URL).
+            // Konzeptbilder je Block und Gericht-Fotos je Item (Identifier → frische URL).
             foreach ($sec['blocks'] ?? [] as $bi => $blk) {
+                foreach ($blk['images'] ?? [] as $gi => $bild) {
+                    $snapshot['content']['sections'][$i]['blocks'][$bi]['images'][$gi]['url'] = $this->media->url($bild['context_file_id'] ?? null, $bild['path'] ?? null);
+                }
                 foreach ($blk['items'] ?? [] as $ii => $it) {
                     $img = $it['image'] ?? null;
                     if (is_array($img) && (($img['context_file_id'] ?? null) || ($img['path'] ?? null))) {

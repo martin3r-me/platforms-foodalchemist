@@ -357,6 +357,7 @@ class LeitstelleService
                 'fortschritt_auto' => $fortschrittAuto,
                 'format' => $format,
                 'is_struktur' => (bool) $k->is_struktur,
+                'hidden_for_customers' => (bool) $k->hidden_for_customers,
                 'pricing_mode' => $k->pricing_mode !== null ? (string) $k->pricing_mode : null,
                 'aggregat' => $agg,
                 'wareneinsatz' => $we,

@@ -62,9 +62,13 @@
     $navPakete = ($tokens['nav_umfang'] ?? 'kapitel') === 'pakete';
     if ($nav !== 'none') {
         $navSecs = $snapshot['content']['sections'] ?? [];
+        // Nur Kapitel, die das Design wirklich zeigt (Kapitel-Auswahl): ausgeblendete führten sonst ins Leere.
+        // Links von vor Schema 2 behalten ihr Menü (bereits veröffentlicht).
+        $navGezeigt = ($snapshot['schema_version'] ?? 1) >= 2
+            ? \Platform\FoodAlchemist\Support\KapitelAuswahl::gezeigt($snapshot['resolved_design']['layout'] ?? [], $navSecs) : $navSecs;
         foreach (($navPakete ? \Platform\FoodAlchemist\Support\PraesentationsPaketAnker::ankern($navSecs) : $navSecs) as $i => $sec) {
             $t = trim((string) ($sec['title'] ?? ''));
-            if ($t === '') { continue; }
+            if ($t === '' || ! isset($navGezeigt[$i])) { continue; }
             $tiefe = min((int) ($sec['depth'] ?? 0), 2);
             $navItems[] = ['id' => ! empty($sec['anker']) ? $sec['anker'] : 'pt-sec-' . $i, 'title' => $t, 'depth' => $tiefe];
             foreach ($navPakete ? \Platform\FoodAlchemist\Support\PraesentationsPaketAnker::unterpunkte($sec) : [] as $p) {
@@ -417,6 +421,10 @@
         .pt-section-img { width: 100%; border-radius: 6px; margin: var(--pt-gap) 0 0; aspect-ratio: 16/7; object-fit: cover; }
         .pt-section-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--pt-gap); margin: var(--pt-gap) 0 0; }
         .pt-section-img--multi { margin: 0; aspect-ratio: 4/3; }
+        /* Bilder am Konzept (Design-Schalter): ein Bild als Band, mehrere nebeneinander */
+        .pt-concept-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin: 10px 0 14px; }
+        .pt-concept-img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 6px; }
+        .pt-concept-images[data-count="1"] .pt-concept-img { aspect-ratio: 16/9; }
         /* Rondell / Karussell (Band-Anzeige-Variante) */
         /* Das Karussell läuft bis zum Fensterrand (Bilder dürfen rechts angeschnitten „hereinschauen“),
            das erste Bild steht trotzdem auf der Raster-Kante. --pt-seite = sichtbare Breite (ohne Seitenleiste). */

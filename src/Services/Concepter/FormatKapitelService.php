@@ -42,7 +42,7 @@ class FormatKapitelService
             if ($fs->type === 'concept' && $fs->concept !== null) {
                 $ed = $fs->concept;
                 $editionen[] = [
-                    'typ' => 'concept',
+                    'typ' => 'concept', 'concept_id' => (int) $ed->id,
                     'name' => $ed->consumer_name ?: $ed->name,
                     'claim' => $ed->claim ?: null,
                     'text' => trim((string) $ed->description) ?: null,
@@ -124,7 +124,7 @@ class FormatKapitelService
                 'is_header' => false, 'per_item_price' => $einzel,
                 'price' => ($showPrice && ! $einzel && ($ed['preis_pp'] ?? null) !== null)
                     ? ['pp' => (float) $ed['preis_pp'], 'pauschal' => 0.0, 'unit' => 'gast', 'vorlaeufig' => (bool) ($ed['preis_vorlaeufig'] ?? false)] : null,
-                'codes' => [], 'items' => $items($ed['gerichte'] ?? []),
+                'codes' => [], 'items' => $items($ed['gerichte'] ?? []), 'concept_id' => $ed['concept_id'] ?? null,   // intern, PresentationService ersetzt sie durch die Bilder
             ] + ($mitEk && $showPrice && ! $einzel && ($ed['ek_pp'] ?? null) !== null ? ['ek' => ['pp' => (float) $ed['ek_pp']]] : []);
         }
 

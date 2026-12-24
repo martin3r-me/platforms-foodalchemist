@@ -38,9 +38,10 @@ final class FoodbookDokument
      * @param  list<int>  $kapitelFilter  #3: leer = alle Kapitel; sonst nur diese Kapitel-IDs. Ein
      *                                     selektiertes Kapitel, dessen Eltern rausgefiltert wurde,
      *                                     wird auf die oberste Ebene gehoben (sonst nie erreicht).
+     * @param  ?bool  $mitAusgeblendeten  für Kunden ausgeblendete Kapitel mitführen; null = interne Sicht und Küchen-Handbuch ja, Kundensicht nein.
      * @param  bool  $mitKaskade  #3: zusätzlich den Produktions-Baum je Gericht anhängen (EK nur intern).
      */
-    public function dokumentDaten(Team $team, FoodAlchemistFoodbook $fb, bool $intern = false, array $kapitelFilter = [], bool $mitKaskade = false, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null, bool $mitHandbuchMengen = false, bool $mitTexten = false): array
+    public function dokumentDaten(Team $team, FoodAlchemistFoodbook $fb, bool $intern = false, array $kapitelFilter = [], bool $mitKaskade = false, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null, bool $mitHandbuchMengen = false, bool $mitTexten = false, ?bool $mitAusgeblendeten = null): array
     {
         $fb->loadMissing([
             'chapters' => fn ($q) => $q->orderBy('position'),
@@ -64,7 +65,9 @@ final class FoodbookDokument
         $pax = $fb->personen;
 
         // #3: Kapitel-Filter — nur ausgewählte Kapitel rendern; rausgefilterte Eltern hochziehen.
-        $chapters = $fb->chapters;
+        $mitAusgeblendeten ??= $intern || $mitHandbuchMengen;
+        $chapters = $mitAusgeblendeten ? $fb->chapters : self::fuerKunden($fb->chapters);
+        $kundenKapitel = $chapters;
         if ($kapitelFilter !== []) {
             $erlaubt = array_flip(array_map('intval', $kapitelFilter));
             $chapters = $chapters->filter(fn ($k) => isset($erlaubt[(int) $k->id]))->values();
@@ -76,7 +79,7 @@ final class FoodbookDokument
         $wording = app(WordingResolver::class);
 
         $rows = [];
-        $walk = function ($parentId, int $depth) use (&$walk, $byParent, &$rows, $team, $pax, $wording, $intern, $outlet, $mitHandbuchMengen, $mitTexten) {
+        $walk = function ($parentId, int $depth) use (&$walk, $byParent, &$rows, $team, $pax, $wording, $intern, $outlet, $mitHandbuchMengen, $mitTexten, $mitAusgeblendeten) {
             foreach ($byParent[$parentId] ?? [] as $k) {
                 // B (2026-08-31): LEBENDES Format-Kapitel — Identität + Editionen LIVE aus dem Format
                 // rendern (statt der Kapitel-Blöcke). Editionen = format_slots (type=concept) → Concept
@@ -143,10 +146,11 @@ final class FoodbookDokument
                         // stattdessen zeigt jede Gericht-Zeile ihren eigenen Preis (aus gerichtZeilen).
                         'einzelpreise' => $b->type === 'concept_ref' && $b->concept !== null && $b->concept->istEinzelpreis(),
                         // #5b: Einzelgericht-Block trägt seine Rezept-ID → per-Gericht-Codes am Block-Label.
+                        'concept_id' => $b->type === 'concept_ref' && $b->concept_id !== null ? (int) $b->concept_id : null,   // für die Konzeptbilder der Präsentation
                         'recipe_id' => $b->type === 'recipe_ref' ? ($b->recipe_id !== null ? (int) $b->recipe_id : null) : null,
                         'codes' => []] + ($intern ? ['ek_pp' => (float) $bp['ek_pp']] : []);   // EK je Baustein NUR intern (EK-Schalter, Kalkulations-Print)
                 }
-                $agg = $this->aggregat->kapitelAggregat($team, $k, $pax, $outlet);
+                $agg = $this->aggregat->kapitelAggregat($team, $k, $pax, $outlet, ! $mitAusgeblendeten);
                 $row = [
                     'title' => $k->consumer_title ?: $k->title,
                     'title_intern' => $k->title,           // interner Titel für die Projektleitung-Sicht
@@ -255,7 +259,7 @@ final class FoodbookDokument
             'fb' => $fb,
             'intern' => $intern,
             'kapitel' => $rows,
-            'gesamt' => $this->aggregat->gesamt($team, $fb, $outlet),
+            'gesamt' => $this->aggregat->gesamt($team, $fb, $outlet, ! $mitAusgeblendeten),
             // #5b: §-Kennzeichnungs-Legende (nur real vorkommende Allergene/Zusatzstoffe) — ganz unten im Dokument.
             'legende' => $legende,
             // CRM-only: Kontaktperson separat.
@@ -269,7 +273,7 @@ final class FoodbookDokument
             // #3: Produktions-Kaskaden-Anhang (leer, wenn nicht angefordert).
             'kaskaden' => $kaskaden,
             // #3: volle Kapitel-Liste (ungefiltert) + aktiver Filter — für den Kapitel-Picker im Dokument.
-            'alle_kapitel' => $fb->chapters->map(fn ($k) => ['id' => (int) $k->id, 'title' => $k->consumer_title ?: $k->title])->values()->all(),
+            'alle_kapitel' => $kundenKapitel->map(fn ($k) => ['id' => (int) $k->id, 'title' => $k->consumer_title ?: $k->title])->values()->all(),
             'aktive_kapitel' => array_map('intval', $kapitelFilter),
         ];
     }
@@ -488,4 +492,20 @@ final class FoodbookDokument
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────
+
+    /** Kapitel der Kundensicht: ohne ausgeblendete Kapitel und deren Unterkapitel. */
+    private static function fuerKunden(\Illuminate\Support\Collection $kapitel): \Illuminate\Support\Collection
+    {
+        $weg = $kapitel->filter(fn ($k) => $k->hidden_for_customers)->mapWithKeys(fn ($k) => [(int) $k->id => true])->all();
+        do {
+            $vorher = count($weg);
+            foreach ($kapitel as $k) {
+                if ($k->parent_id !== null && isset($weg[(int) $k->parent_id])) {
+                    $weg[(int) $k->id] = true;
+                }
+            }
+        } while (count($weg) > $vorher);
+
+        return $weg === [] ? $kapitel : $kapitel->reject(fn ($k) => isset($weg[(int) $k->id]))->values();
+    }
 }
