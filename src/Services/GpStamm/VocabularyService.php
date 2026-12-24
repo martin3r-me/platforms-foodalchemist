@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Platform\Core\Models\Team;
+use Platform\FoodAlchemist\Exceptions\GeerbtNurLesenException;
+use Platform\FoodAlchemist\Exceptions\KategorieDubletteException;
 use Platform\FoodAlchemist\Models\FoodAlchemistDishClass;
 use Platform\FoodAlchemist\Models\FoodAlchemistDishMainGroup;
 use Platform\FoodAlchemist\Models\FoodAlchemistGp;
@@ -14,6 +16,7 @@ use Platform\FoodAlchemist\Models\FoodAlchemistRecipeCategory;
 use Platform\FoodAlchemist\Models\FoodAlchemistRecipeMainGroup;
 use Platform\FoodAlchemist\Models\FoodAlchemistVocabEinheit;
 use Platform\FoodAlchemist\Models\FoodAlchemistWarengruppeSubkategorie;
+use Platform\FoodAlchemist\Support\Text;
 use RuntimeException;
 
 /**
@@ -442,6 +445,10 @@ class VocabularyService
         ]);
     }
 
+    /**
+     * Kategorie unter einer sichtbaren Hauptgruppe. Unter einer globalen Hauptgruppe legt das Master-Team global an (team_id NULL),
+     * alle anderen Teams legen eigene Zeilen an. Ohne `sort_order` ans Ende der Hauptgruppe.
+     */
     public function createRecipeCategory(Team $team, int $mainGroupId, array $input): FoodAlchemistRecipeCategory
     {
         $hg = FoodAlchemistRecipeMainGroup::visibleToTeam($team)->findOrFail($mainGroupId);
@@ -449,15 +456,37 @@ class VocabularyService
         if ($label === '') {
             throw new RuntimeException('Kategorie braucht eine Bezeichnung.');
         }
+        $this->pruefeKategorieDublette($team, $hg->id, $label);
 
         return FoodAlchemistRecipeCategory::create([
-            'team_id' => $team->id,
+            'team_id' => $hg->team_id === null && \Platform\FoodAlchemist\Support\MasterTeam::istMaster($team) ? null : $team->id,
             'main_group_id' => $hg->id,
-            'code' => Str::slug($label, '_'),
+            'code' => mb_substr(Str::slug($label, '_') ?: 'kategorie', 0, 64),
             'label' => $label,
             'technik' => ($input['technik'] ?? '') ?: null,
-            'sort_order' => (int) ($input['sort_order'] ?? 999),
+            'sort_order' => (int) ($input['sort_order']
+                ?? (int) FoodAlchemistRecipeCategory::visibleToTeam($team)->where('main_group_id', $hg->id)->max('sort_order') + 1),
         ]);
+    }
+
+    /**
+     * Gleicher Name in derselben Hauptgruppe = Dublette; Groß/klein, Umlaute und Satzzeichen zählen nicht. Geprüft wird, was das Team
+     * sieht, dazu eigene gelöschte Zeilen mit exakt diesem Namen (der Unique-Index kennt sie noch).
+     */
+    private function pruefeKategorieDublette(Team $team, int $mainGroupId, string $label, ?int $ausser = null): void
+    {
+        $norm = fn (string $l) => Text::falte($l, Text::WOERTER) ?: mb_strtolower(trim($l));
+        $treffer = FoodAlchemistRecipeCategory::visibleToTeam($team)->where('main_group_id', $mainGroupId)
+            ->when($ausser, fn ($q) => $q->whereKeyNot($ausser))
+            ->get(['id', 'label'])->first(fn ($k) => $norm($k->label) === $norm($label));
+        if ($treffer !== null) {
+            throw new KategorieDubletteException((int) $treffer->id, "Kategorie „{$treffer->label}“ (ID {$treffer->id}) gibt es in dieser Hauptgruppe schon.");
+        }
+        $geloescht = FoodAlchemistRecipeCategory::onlyTrashed()->where('team_id', $team->id)
+            ->where('main_group_id', $mainGroupId)->where('label', $label)->first(['id']);
+        if ($geloescht !== null) {
+            throw new KategorieDubletteException((int) $geloescht->id, "Eine gelöschte Kategorie „{$label}“ (ID {$geloescht->id}) belegt diesen Namen noch.");
+        }
     }
 
     /**
@@ -553,15 +582,18 @@ class VocabularyService
         $klasse->delete();
     }
 
+    /** Nur übergebene Felder ändern sich; `code` bleibt stabil. */
     public function updateRecipeCategory(Team $team, int $id, array $input): FoodAlchemistRecipeCategory
     {
         $kat = FoodAlchemistRecipeCategory::visibleToTeam($team)->findOrFail($id);
-        if (! $kat->isOwnedBy($team)) {
-            throw new RuntimeException('Geerbte Kategorie — Pflege nur durch das Besitzer-Team (D1).');
+        GeerbtNurLesenException::wennNichtEigen($kat, $team, 'Kategorie');
+        $label = trim((string) ($input['label'] ?? '')) ?: $kat->label;
+        if ($label !== $kat->label) {
+            $this->pruefeKategorieDublette($team, (int) $kat->main_group_id, $label, (int) $kat->id);
         }
         $kat->update([
-            'label' => ($input['label'] ?? '') ?: $kat->label,
-            'technik' => ($input['technik'] ?? '') ?: null,
+            'label' => $label,
+            'technik' => array_key_exists('technik', $input) ? ($input['technik'] ?: null) : $kat->technik,
             'sort_order' => (int) ($input['sort_order'] ?? $kat->sort_order),
         ]);
 
@@ -609,6 +641,66 @@ class VocabularyService
     public function reorderRecipeCategories(Team $team, array $ids): void
     {
         $this->applyReorder(FoodAlchemistRecipeCategory::class, $team, $ids);
+    }
+
+    /**
+     * Strenge Fassung für MCP: `$ids` = ALLE pflegbaren Kategorien der Hauptgruppe in Zielreihenfolge, sonst Fehler statt stillem
+     * Überspringen. Geerbte Kategorien bleiben unberührt und stehen vor den eigenen.
+     *
+     * @param  list<int>  $ids
+     */
+    public function sortiereRezeptKategorien(Team $team, int $mainGroupId, array $ids): void
+    {
+        $hg = FoodAlchemistRecipeMainGroup::visibleToTeam($team)->findOrFail($mainGroupId);
+        $alle = FoodAlchemistRecipeCategory::visibleToTeam($team)->where('main_group_id', $hg->id)->get()->keyBy('id');
+        if (count($ids) !== count(array_unique($ids))) {
+            throw new RuntimeException('ids enthält eine Kategorie doppelt.');
+        }
+        if ($unbekannt = array_diff($ids, $alle->keys()->all())) {
+            throw new RuntimeException('Nicht in dieser Hauptgruppe: '.implode(', ', $unbekannt).'.');
+        }
+        foreach ($ids as $id) {
+            GeerbtNurLesenException::wennNichtEigen($alle[$id], $team, "Kategorie {$id}");
+        }
+        [$eigene, $geerbt] = $alle->partition(fn ($k) => $k->isOwnedBy($team));
+        if ($fehlt = array_diff($eigene->keys()->all(), $ids)) {
+            throw new RuntimeException('ids muss alle pflegbaren Kategorien der Hauptgruppe enthalten; es fehlen: '.implode(', ', $fehlt).'.');
+        }
+        $start = $geerbt->isEmpty() ? 0 : (int) $geerbt->max('sort_order') + 1;
+        DB::transaction(function () use ($ids, $alle, $start) {
+            foreach (array_values($ids) as $i => $id) {
+                $alle[$id]->update(['sort_order' => $start + $i]);
+            }
+        });
+    }
+
+    /**
+     * Alle sichtbaren Hauptgruppen mit ihren Kategorien, auch leere. Gezählt werden nur Basisrezepte, die das Team sieht.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function rezeptTaxonomie(Team $team, ?int $mainGroupId = null): array
+    {
+        $anzahl = \Platform\FoodAlchemist\Models\FoodAlchemistRecipe::visibleToTeam($team)->basis()->whereNotNull('category_id')
+            ->toBase()->selectRaw('category_id, COUNT(*) AS n')->groupBy('category_id')->pluck('n', 'category_id');
+        $kategorien = FoodAlchemistRecipeCategory::visibleToTeam($team)
+            ->when($mainGroupId, fn ($q) => $q->where('main_group_id', $mainGroupId))
+            ->orderBy('sort_order')->orderBy('label')->get()->groupBy('main_group_id');
+
+        return FoodAlchemistRecipeMainGroup::visibleToTeam($team)->when($mainGroupId, fn ($q) => $q->whereKey($mainGroupId))
+            ->orderBy('sort_order')->orderBy('code')->get()
+            ->map(function ($hg) use ($team, $anzahl, $kategorien) {
+                $kats = $kategorien->get($hg->id, collect())->map(fn ($k) => [
+                    'id' => (int) $k->id, 'label' => $k->label, 'technik' => $k->technik, 'sort_order' => (int) $k->sort_order,
+                    'anzahl_rezepte' => (int) ($anzahl[$k->id] ?? 0), 'global' => $k->team_id === null, 'pflegbar' => $k->isOwnedBy($team),
+                ])->values()->all();
+
+                return [
+                    'id' => (int) $hg->id, 'code' => $hg->code, 'label' => $hg->label, 'bereich' => $hg->bereich, 'sort_order' => (int) $hg->sort_order,
+                    'anzahl_rezepte' => array_sum(array_column($kats, 'anzahl_rezepte')), 'global' => $hg->team_id === null,
+                    'pflegbar' => $hg->isOwnedBy($team), 'kategorien' => $kats,
+                ];
+            })->values()->all();
     }
 
     /** Speisen-Hauptgruppen (VK-Taxonomie) in die übergebene ID-Reihenfolge bringen. */
