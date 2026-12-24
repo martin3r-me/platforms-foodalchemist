@@ -720,9 +720,6 @@
         /* ── Film-Loop, Bilder rechts, Finder (2026-12-24) ── */
         .pt-hero-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
         .pt-hero--fit-contain .pt-hero-film { object-fit: contain; }
-        .pt-film-knopf { position: absolute; z-index: 2; left: 16px; top: 16px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0,0,0,.45); cursor: pointer; }
-        .pt-film-knopf::before { content: ""; position: absolute; left: 17px; top: 15px; width: 4px; height: 14px; background: #fff; box-shadow: 7px 0 0 #fff; }
-        .pt-film-knopf.pt-steht::before { left: 18px; width: 0; height: 0; background: none; box-shadow: none; border-left: 12px solid #fff; border-block: 7px solid transparent; }
 
         .pt-bildspalte { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: var(--pt-gap) 0; }
         .pt-bildspalte-img { flex: none; width: min(78%, 320px); aspect-ratio: 4/3; object-fit: cover; border-radius: 6px; scroll-snap-align: start; }
@@ -756,7 +753,7 @@
         .pt-block[id^="pt-fund-"] { scroll-margin-top: 24px; }
         .pt-block.pt-gefunden { outline: 2px solid var(--pt-primary); outline-offset: 12px; border-radius: 4px; }
         @media print {
-            .pt-hero-film, .pt-film-knopf, .pt-finder { display: none; }
+            .pt-hero-film, .pt-finder { display: none; }
             .pt-bildspalte { flex-wrap: wrap; overflow: visible; }
             .pt-bildspalte .pt-bildspalte-img { width: 31%; }
             .pt-block.pt-gefunden { outline: 0; }
@@ -961,26 +958,16 @@
                 if (next) { next.addEventListener('click', function () { track.scrollBy({ left: step(), behavior: 'smooth' }); }); }
             });
 
-            // Film-Loop im Titel: läuft nur, wenn der Gast Bewegung nicht abgeschaltet hat und nicht Daten spart. Immer anhaltbar.
+            // Film-Loop im Titel: läuft nur, wenn der Gast Bewegung nicht abgeschaltet hat und nicht Daten spart, sonst steht das
+            // Titelbild. Bewusst ohne Abspielknopf (Dominique 24.12.2026).
             document.querySelectorAll('[data-pt-film]').forEach(function (film) {
-                var knopf = document.createElement('button');
-                knopf.type = 'button';
-                knopf.className = 'pt-film-knopf';
-                film.closest('.pt-hero').appendChild(knopf);
-                var zeige = function () {
-                    knopf.classList.toggle('pt-steht', film.paused);
-                    knopf.setAttribute('aria-label', film.paused ? 'Film abspielen' : 'Film anhalten');
-                };
-                var los = function () { var p = film.play(); if (p) { p.catch(zeige); } };
-                film.muted = true;   // manche Browser prüfen die Eigenschaft, nicht das Attribut
-                film.addEventListener('play', zeige);
-                film.addEventListener('pause', zeige);
-                var weg = function () { film.remove(); knopf.remove(); };   // Titelbild darunter bleibt
+                var weg = function () { film.remove(); };   // Titelbild darunter bleibt
+                if (film.error || (ruhig && film.poster) || (navigator.connection && navigator.connection.saveData && film.poster)) { weg(); return; }
                 film.addEventListener('error', weg);
-                if (film.error) { weg(); return; }   // schon beim Laden der Seite gescheitert
-                knopf.addEventListener('click', function () { if (film.paused) { los(); } else { film.pause(); } });
-                zeige();
-                if (!ruhig && !(navigator.connection && navigator.connection.saveData)) { los(); }
+                film.muted = true;   // manche Browser prüfen die Eigenschaft, nicht das Attribut
+                if (ruhig) { return; }
+                var p = film.play();
+                if (p) { p.catch(function () {}); }
             });
 
             // Finder: filtert die Konzepte dieser Seite nach Bereich und Budget und rechnet den Preis für die Gästezahl.
