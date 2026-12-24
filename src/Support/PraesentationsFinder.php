@@ -21,7 +21,7 @@ final class PraesentationsFinder
     private const STUFEN = [10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 100, 120, 150, 200];
 
     /** Tag-Gruppen: Schlüssel → Überschrift beim Gast. Je Gruppe abschaltbar im Block (style.tag_<schlüssel>, fehlt = an). */
-    public const GRUPPEN = ['anlass' => 'Anlass', 'moment' => 'Tageszeit', 'form' => 'Serviert als', 'saison' => 'Saison', 'stil' => 'Stil'];
+    public const GRUPPEN = ['anlass' => 'Anlass', 'moment' => 'Tageszeit', 'form' => 'Serviert als', 'saison' => 'Saison', 'stil' => 'Stil', 'kost' => 'Ernährung'];
 
     /** Reihenfolge der Tags, wo sie eine natürliche hat; alles andere folgt nach Häufigkeit. */
     private const REIHENFOLGE = [
@@ -31,10 +31,11 @@ final class PraesentationsFinder
     ];
 
     /** Trägt die Vorlage den Schalter „Selbstkosten im Link“ (nur zusammen mit der Kalkulation)? */
-    public static function selbstkosten(array $layout): bool
+    public static function selbstkosten(array $layout, array $bloecke = ['finder', 'baukasten']): bool
     {
         foreach ($layout as $b) {
-            if (($b['block_type'] ?? '') === 'finder' && ! empty($b['style']['kalkulation']) && ! empty($b['style']['selbstkosten'])) {
+            $typ = $b['block_type'] ?? '';
+            if (in_array($typ, $bloecke, true) && ($typ === 'baukasten' || ! empty($b['style']['kalkulation'])) && ! empty($b['style']['selbstkosten'])) {
                 return true;
             }
         }
@@ -68,7 +69,8 @@ final class PraesentationsFinder
     /** Snapshot mit Finder: Tags der Konzepte an ihre Blöcke hängen (Konzept-Id aus den Preis-Kennungen, sie bleibt intern). */
     public static function mitTags(array $snapshot): array
     {
-        if (! self::imLayout($snapshot['resolved_design']['layout'] ?? [])) {
+        $layout = $snapshot['resolved_design']['layout'] ?? [];
+        if (! self::imLayout($layout) && ! PraesentationsBaukasten::imLayout($layout)) {
             return $snapshot;
         }
         $ids = [];

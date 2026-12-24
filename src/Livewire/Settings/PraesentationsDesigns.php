@@ -297,6 +297,7 @@ class PraesentationsDesigns extends Component
         'heading' => ['text' => ''],
         'image' => ['context_file_id' => null, 'path' => null, 'alt' => ''],
         'finder' => ['titel' => '', 'gaeste' => 80, 'ansicht' => 'reiter', 'kalkulation' => false, 'selbstkosten' => false] + self::FINDER_SCHALTER,
+        'baukasten' => ['titel' => '', 'gaeste' => 80, 'selbstkosten' => false, 'tag_kost' => true] + self::FINDER_SCHALTER,
         'spacer' => ['height' => 24],
         'cta' => [],
         // Spec 94: Konfigurator-Schritte
@@ -311,7 +312,7 @@ class PraesentationsDesigns extends Component
     public const BLOCK_LABELS = [
         'cover' => 'Titelseite', 'chapter_loop' => 'Alle Kapitel', 'dish_list' => 'Gerichteliste',
         'price_summary' => 'Preis je Person', 'preis_aufschluesselung' => 'Preis-Aufschlüsselung (Angebot)', 'legend' => 'Legende (LMIV)', 'grid' => 'Wochenraster',
-        'text' => 'Text', 'heading' => 'Überschrift', 'image' => 'Bild', 'finder' => 'Finder (Gäste und Budget)', 'spacer' => 'Abstand', 'cta' => 'Kontakt-Aufruf',
+        'text' => 'Text', 'heading' => 'Überschrift', 'image' => 'Bild', 'finder' => 'Finder (Gäste und Budget)', 'baukasten' => 'Angebot zusammenstellen', 'spacer' => 'Abstand', 'cta' => 'Kontakt-Aufruf',
         'konfig_konzepte' => 'Konfigurator: Konzepte', 'konfig_tageszeit' => 'Konfigurator: Tageszeit', 'konfig_addons' => 'Konfigurator: Add-ons', 'konfig_getraenke' => 'Konfigurator: Getränke',
         'konfig_zusammenfassung' => 'Konfigurator: Preis und Gäste', 'konfig_anfrage' => 'Konfigurator: Anfrage',
     ];
@@ -343,6 +344,7 @@ class PraesentationsDesigns extends Component
         'chapter_loop' => ['show_rules' => true, 'show_block_header' => true, 'show_kicker' => true, 'chapter_image_fit' => 'auto', 'show_chapter_logo' => true, 'chapter_logo_position' => 'unten', 'kapitel_auswahl' => 'alle'],
         'dish_list' => ['show_rules' => true, 'show_block_header' => true],
         'finder' => self::FINDER_SCHALTER + ['ansicht' => 'block'],
+        'baukasten' => self::FINDER_SCHALTER + ['tag_kost' => true],
     ];
 
     private function mitStandards(array $layout): array

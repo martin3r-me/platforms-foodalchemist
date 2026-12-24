@@ -86,6 +86,25 @@ class OrderCostingService
     {
         $pax = max(0, $pax);
         $sheet = $this->planning->produktionsblatt($team, ['concept_id' => $concept->id, 'persons' => max(1, $pax), 'ohne_optionale' => true]);
+
+        return $this->rechne($team, $sheet, $this->concepts->preisCockpit($concept, $outlet, $team), $pax, $outlet, $serviceEinsatzStd);
+    }
+
+    /**
+     * Frei zusammengestellte Auswahl (Baukasten im Link): mehrere Ziele zusammen gerechnet, gemeinsame Basisrezepte und Gebinde
+     * zählen einmal. Den Verkaufspreis kennt der Aufrufer; die Katalog-Prüfung entfällt.
+     *
+     * @param  list<array<string, mixed>>  $ziele  wie PlanungsblattService::produktionsblattFuerZiele
+     * @return array<string,mixed>
+     */
+    public function costAuswahl(Team $team, array $ziele, int $pax, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null): array
+    {
+        return $this->rechne($team, $this->planning->produktionsblattFuerZiele($team, $ziele), ['ek_per_person' => 0.0, 'price_per_person' => 0.0], max(1, $pax), $outlet, null);
+    }
+
+    /** @return array<string,mixed> */
+    private function rechne(Team $team, array $sheet, array $catalogCockpit, int $pax, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet, ?float $serviceEinsatzStd): array
+    {
         $explodedMek = collect($sheet['gp_bedarf'])->sum(fn (array $gp) => (float) ($gp['ek_eur'] ?? 0));
         $mekComplete = collect($sheet['gp_bedarf'])->every(fn (array $gp) => (bool) ($gp['ek_bekannt'] ?? false));
         $warnings = $sheet['warnungen'];
@@ -97,7 +116,6 @@ class OrderCostingService
         // volle Zukauf-Gebinde können den realen Bedarf erhöhen, aber niemals unter den bereits je
         // Darreichung ausgewiesenen Katalog-MEK drücken. Der Floor verhindert, dass
         // eine unvollständige Explosion eine scheinbar profitable Empfehlung erzeugt.
-        $catalogCockpit = $this->concepts->preisCockpit($concept, $outlet, $team);
         $catalogMekPerPerson = (float) ($catalogCockpit['ek_per_person'] ?? 0);
         $catalogMekTotal = $catalogMekPerPerson * $pax;
         $mek = max($explodedMek, $catalogMekTotal);

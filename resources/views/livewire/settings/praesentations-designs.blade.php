@@ -328,17 +328,21 @@
                         <x-fa::choice name="layout.{{ $i }}.style.img_fit" label="Darstellung" :options="['cover' => 'Füllen (Ausschnitt)', 'contain' => 'Ganz zeigen', 'auto' => 'Natürliche Höhe']" />
                         <x-fa::choice name="layout.{{ $i }}.style.img_height" label="Höhe" :options="['klein' => 'Klein (Panorama)', 'mittel' => 'Mittel', 'gross' => 'Groß']" />
                         <x-fa::choice name="layout.{{ $i }}.style.img_width" label="Breite" :options="['voll' => 'Breit', 'schmal' => 'Schmal (Lesebreite)', 'bleed' => 'Randlos']" />
-                    @elseif($bt === 'finder')
+                    @elseif(in_array($bt, ['finder', 'baukasten'], true))
                         <x-fa::field label="Überschrift" for="design-finder-titel">
-                            <x-fa::input id="design-finder-titel" wire:model.live.debounce.400ms="layout.{{ $i }}.style.titel" placeholder="Was passt zu Ihrer Veranstaltung?" />
+                            <x-fa::input id="design-finder-titel" wire:model.live.debounce.400ms="layout.{{ $i }}.style.titel" placeholder="{{ $bt === 'finder' ? 'Was passt zu Ihrer Veranstaltung?' : 'Angebot zusammenstellen' }}" />
                         </x-fa::field>
                         <x-fa::field label="Gäste zu Beginn" for="design-finder-gaeste">
                             <x-fa::input id="design-finder-gaeste" type="number" min="1" max="9999" wire:model.blur="layout.{{ $i }}.style.gaeste" numeric placeholder="80" class="max-w-[8rem]" />
                         </x-fa::field>
-                        <x-fa::choice name="layout.{{ $i }}.style.ansicht" label="Wo der Finder steht" :options="['reiter' => 'Eigener Reiter oben', 'block' => 'Im Dokument']" />
+                        @if($bt === 'finder')
+                            <x-fa::choice name="layout.{{ $i }}.style.ansicht" label="Wo der Finder steht" :options="['reiter' => 'Eigener Reiter oben', 'block' => 'Im Dokument']" />
+                        @endif
                         <div class="flex flex-col gap-2" data-fa-finder-kalkulation>
-                            <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.kalkulation">Kalkulation zur Auswahl öffnen</x-fa::checkbox>
-                            @if($sb['style']['kalkulation'] ?? false)
+                            @if($bt === 'finder')
+                                <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.kalkulation">Kalkulation zur Auswahl öffnen</x-fa::checkbox>
+                            @endif
+                            @if($bt === 'baukasten' || ($sb['style']['kalkulation'] ?? false))
                                 <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.selbstkosten" data-fa-finder-selbstkosten>Selbstkosten im Link zeigen</x-fa::checkbox>
                                 @if($sb['style']['selbstkosten'] ?? false)
                                     <x-fa::notice tone="warn" title="Nur für Links an die Projektleitung">Jeder mit dem Link sieht Wareneinsatz, Lohn, Zuschläge und Deckung. Für Endkunden eine Vorlage ohne diesen Haken nehmen. Wirkt nach dem nächsten Veröffentlichen.</x-fa::notice>
@@ -347,12 +351,16 @@
                         </div>
                         <div class="flex flex-col gap-2" data-fa-finder-tags>
                             <span class="fa-t-label">Womit der Gast filtert</span>
-                            @foreach(['show_bereich' => 'Bereich (Kapitel)', 'tag_anlass' => 'Anlass (Eventtyp)', 'tag_moment' => 'Tageszeit (Einsatzmoment)', 'tag_form' => 'Serviert als (Servierform)', 'tag_saison' => 'Saison', 'tag_stil' => 'Stil (Niveau)'] as $schalter => $text)
+                            @foreach(['show_bereich' => 'Bereich (Kapitel)', 'tag_anlass' => 'Anlass (Eventtyp)', 'tag_moment' => 'Tageszeit (Einsatzmoment)', 'tag_form' => 'Serviert als (Servierform)', 'tag_saison' => 'Saison', 'tag_stil' => 'Stil (Niveau)'] + ($bt === 'baukasten' ? ['tag_kost' => 'Ernährung (vegan, vegetarisch laut Name)'] : []) as $schalter => $text)
                                 <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.{{ $schalter }}">{{ $text }}</x-fa::checkbox>
                             @endforeach
                             <p class="{{ $hilfe }}">Die Tags pflegst du am Konzept. Eine Gruppe erscheint, sobald die Konzepte sich darin unterscheiden.</p>
                         </div>
-                        <p class="{{ $hilfe }}">Der Gast wählt Gästezahl, Budget und Tags und sieht passende Konzepte mit Preis pro Person und Gesamtpreis. Gilt für Foodbook und Angebot, sobald sie mit Preisen veröffentlicht werden. Einzelgerichte und Konzepte mit Einzelpreisen erscheinen nicht.</p>
+                        @if($bt === 'finder')
+                            <p class="{{ $hilfe }}">Der Gast wählt Gästezahl, Budget und Tags und sieht passende Konzepte mit Preis pro Person und Gesamtpreis. Gilt für Foodbook und Angebot, sobald sie mit Preisen veröffentlicht werden. Einzelgerichte und Konzepte mit Einzelpreisen erscheinen nicht.</p>
+                        @else
+                            <p class="{{ $hilfe }}">Eigener Reiter oben. Konzepte mit Preis bleiben als Paket zusammen, Speisen mit eigenem Preis sind einzeln wählbar. Wahlgruppen entstehen aus dem Titel der Konzept-Position, zum Beispiel „Hauptgang Fleisch (1 aus 15)“; „Alternative: …“ gehört zur Gruppe davor. Gilt für Foodbook und Angebot, sobald sie mit Preisen veröffentlicht werden.</p>
+                        @endif
                     @elseif($bt === 'spacer')
                         <x-fa::field label="Höhe in Pixel" for="design-spacer-hoehe">
                             <x-fa::input id="design-spacer-hoehe" type="number" min="0" wire:model.blur="layout.{{ $i }}.style.height" numeric class="max-w-[8rem]" />

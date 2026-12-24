@@ -195,6 +195,22 @@ class PlanungsblattService
                 foreach ($this->konzeptTops($concept, $personen, $warnungen, [], ! empty($ziel['ohne_optionale'])) as $t) {
                     $tops[] = $t;
                 }
+            } elseif (! empty($ziel['slot_id'])) {
+                // Eine einzelne Konzept-Position (Baukasten im Link): Menge und Darreichung wie im Konzept
+                $slot = \Platform\FoodAlchemist\Models\FoodAlchemistConceptSlot::query()->with(['concept', 'dish', 'unit'])
+                    ->whereIn('concept_id', FoodAlchemistConcept::visibleToTeam($team)->select('id'))->find((int) $ziel['slot_id']);
+                if ($slot?->dish === null) {
+                    $warnungen[] = "Position #{$ziel['slot_id']} nicht sichtbar/vorhanden — übersprungen.";
+
+                    continue;
+                }
+                $personen = max(1, (int) ($ziel['persons'] ?? 0));
+                $skalierung ??= ['modus' => 'personen', 'wert' => $personen];
+                $zielLabels[] = "{$slot->dish->name} ({$personen} P.)";
+                $top = $this->positionTop($slot->dish, $slot->quantity, $slot->unit, $this->darreichungen->fuerSlot($slot), $personen, $warnungen);
+                if ($top !== null) {
+                    $tops[] = $top;
+                }
             } elseif (! empty($ziel['recipe_id'])) {
                 $recipe = FoodAlchemistRecipe::visibleToTeam($team)->find((int) $ziel['recipe_id']);
                 if ($recipe === null) {
