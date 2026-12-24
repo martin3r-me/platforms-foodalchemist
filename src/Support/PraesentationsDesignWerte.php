@@ -27,6 +27,9 @@ final class PraesentationsDesignWerte
         'konzept_text' => ['normal', 'kursiv', 'kursiv_leise'],   // 2026-11-19: Hinweistexte im Konzept („serviert im Schraubglas“)
     ];
 
+    /** tokens_json-Schalter (bool). */
+    public const TOKEN_SCHALTER = ['nav_aufklappen'];   // Kapitelbaum: Unterkapitel aufklappen (2026-12-24), fehlt = aus
+
     /** Schalter (bool) je Block-Typ. */
     public const SCHALTER = [
         'cover' => ['show_kicker'],
@@ -64,6 +67,11 @@ final class PraesentationsDesignWerte
         $fehler = [];
         foreach (self::TOKENS as $key => $erlaubt) {
             self::wahl($tokens[$key] ?? null, $erlaubt, 'tokens_json.' . $key, $fehler);
+        }
+        foreach (self::TOKEN_SCHALTER as $key) {
+            if (! in_array($tokens[$key] ?? null, [null, true, false, 0, 1], true)) {
+                $fehler[] = 'tokens_json.' . $key . ' muss true oder false sein';
+            }
         }
         $typo = is_array($tokens['typography'] ?? null) ? $tokens['typography'] : [];
         foreach (self::TYPOGRAFIE as $key => $erlaubt) {

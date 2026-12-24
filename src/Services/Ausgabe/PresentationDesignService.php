@@ -99,6 +99,7 @@ class PresentationDesignService
             . 'page_width:schmal|normal|breit (980/1180/1440 px, eine gemeinsame Kante für alle Blöcke); text_width:schmal|normal|breit (Lesebreite 58/68/80 Zeichen); text_align:links|zentriert; '
             . 'spacing:compact|comfortable|roomy; '
             . 'nav:none|anchor|sidebar (Sprungmenü/Sidebar); nav_umfang:kapitel|pakete (Menü nur mit Kapiteln oder auch mit den Paketen je Kapitel); '
+            . 'nav_aufklappen:bool (Standard false; true = im Menü stehen zuerst nur die Hauptkapitel, das geöffnete klappt Unterkapitel bzw. Pakete aus; wirkt bei nav anchor und sidebar); '
             . 'lightbox:bool (Bilder klickbar vergrößern); ek_im_link:bool (Foodbook/Angebot: Knopf „EK einblenden“ im veröffentlichten Link, jeder mit Link kann umschalten); '
             . 'band_style:grid|rondell (Kapitel-Bild-Band als Raster oder Karussell); '
             . 'speiseplan_layout:grid|liste (nur Speiseplan: Wochen-Tabelle oder Tag-Liste); '
@@ -147,7 +148,7 @@ class PresentationDesignService
             . 'Zeilen: pt-line, pt-line--concept (Konzept mit Preis), pt-line--paket (Paket/Station, Label .pt-paket-name), pt-line--dish (Gericht, Label .pt-dish-name), '
             . 'pt-item, pt-indent-0|1|2, pt-line-label, pt-line-dots, pt-line-price, pt-item-sub, pt-subheader (Gang-Überschrift im Konzept), pt-codes, pt-item-foto · '
             . 'Preis: pt-price-summary, pt-price-big, pt-price-label, pt-section-price (-wert|-label = Preis je Kapitel), '
-            . 'pt-concept-price (--oben|--ende, -wert|-label = hervorgehobener Konzeptpreis), pt-preis-tabelle (--ohne-summe), pt-preis-tabelle-titel, pt-preis-zeile, pt-preis-kopf, pt-preis-titel, pt-preis-pax, pt-preis-pp, pt-preis-summe, pt-preis-gesamt, pt-preis-mwst, pt-preis-brutto · Sonstiges: pt-legend, pt-cta-btn, pt-grid, pt-cover-img, pt-logo.';
+            . 'pt-concept-price (--oben|--ende, -wert|-label = hervorgehobener Konzeptpreis), pt-preis-tabelle (--ohne-summe), pt-preis-tabelle-titel, pt-preis-zeile, pt-preis-kopf, pt-preis-titel, pt-preis-pax, pt-preis-pp, pt-preis-summe, pt-preis-gesamt, pt-preis-mwst, pt-preis-brutto · Menü: pt-sidebar, pt-sidebar-nav, pt-toc-panel, pt-burger, Einträge .pt-d0|1|2, mit nav_aufklappen dazu pt-nav-gruppe (.pt-aktiv/.pt-offen), pt-nav-kopf, pt-nav-falt, pt-nav-pfeil · Sonstiges: pt-legend, pt-cta-btn, pt-grid, pt-cover-img, pt-logo.';
     }
 
     /**

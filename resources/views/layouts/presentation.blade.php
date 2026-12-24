@@ -60,19 +60,22 @@
     $navItems = [];
     // Design-Wahl „Kapitel mit Paketen“ (nav_umfang=pakete, 2026-11-20): Pakete eines Kapitels als Unterpunkte.
     $navPakete = ($tokens['nav_umfang'] ?? 'kapitel') === 'pakete';
+    // Kapitelbaum (24.12.2026): nur Hauptkapitel sichtbar, das geöffnete klappt seine Unterkapitel aus. Standard aus.
+    $navAufklappen = ! empty($tokens['nav_aufklappen']);
     if ($nav !== 'none') {
         $navSecs = $snapshot['content']['sections'] ?? [];
         // Nur Kapitel, die das Design wirklich zeigt (Kapitel-Auswahl): ausgeblendete führten sonst ins Leere.
         // Links von vor Schema 2 behalten ihr Menü (bereits veröffentlicht).
         $navGezeigt = ($snapshot['schema_version'] ?? 1) >= 2
             ? \Platform\FoodAlchemist\Support\KapitelAuswahl::gezeigt($snapshot['resolved_design']['layout'] ?? [], $navSecs) : $navSecs;
+        $navGruppe = \Platform\FoodAlchemist\Support\KapitelAuswahl::nummern($navSecs);   // Hauptkapitel, zu dem ein Eintrag gehört
         foreach (($navPakete ? \Platform\FoodAlchemist\Support\PraesentationsPaketAnker::ankern($navSecs) : $navSecs) as $i => $sec) {
             $t = trim((string) ($sec['title'] ?? ''));
             if ($t === '' || ! isset($navGezeigt[$i])) { continue; }
             $tiefe = min((int) ($sec['depth'] ?? 0), 2);
-            $navItems[] = ['id' => ! empty($sec['anker']) ? $sec['anker'] : 'pt-sec-' . $i, 'title' => $t, 'depth' => $tiefe];
+            $navItems[] = ['id' => ! empty($sec['anker']) ? $sec['anker'] : 'pt-sec-' . $i, 'title' => $t, 'depth' => $tiefe, 'gruppe' => $navGruppe[$i]];
             foreach ($navPakete ? \Platform\FoodAlchemist\Support\PraesentationsPaketAnker::unterpunkte($sec) : [] as $p) {
-                $navItems[] = $p + ['depth' => min($tiefe + 1, 2)];
+                $navItems[] = $p + ['depth' => min($tiefe + 1, 2), 'gruppe' => $navGruppe[$i]];
             }
         }
     }
@@ -605,11 +608,19 @@
         /* Sidebar mobil = Off-Canvas-Drawer + Burger */
         @media (max-width: 1023px) {
             .pt-nav-sidebar .pt-burger { display: flex; }
-            .pt-nav-sidebar .pt-sidebar { display: flex; flex-direction: column; position: fixed; top: 0; left: 0; width: min(84vw, 320px); height: 100vh; padding: 68px 20px 28px; background: var(--pt-bg); border-right: 1px solid var(--pt-line); overflow-y: auto; z-index: 60; transform: translateX(-100%); transition: transform .28s ease; box-shadow: 0 0 40px rgba(0,0,0,.18); }
-            body.pt-drawer-open .pt-sidebar { transform: none; }
+            .pt-nav-sidebar .pt-sidebar { display: flex; flex-direction: column; position: fixed; top: 0; left: 0; width: min(84vw, 320px); height: 100vh; padding: 28px 20px calc(92px + env(safe-area-inset-bottom)); visibility: hidden; background: var(--pt-bg); border-right: 1px solid var(--pt-line); overflow-y: auto; z-index: 60; transform: translateX(-100%); transition: transform .28s ease, visibility .28s; box-shadow: 0 0 40px rgba(0,0,0,.18); }
+            body.pt-drawer-open .pt-sidebar { transform: none; visibility: visible; }
+            /* Der schwebende Menüknopf verdeckt sonst die letzte Zeile */
+            .pt-nav-sidebar .pt-wrap { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+            /* Ohne JavaScript lässt sich die Leiste nicht öffnen: dann steht sie oben auf der Seite */
+            html:not(.pt-js) .pt-nav-sidebar .pt-sidebar { position: static; width: auto; height: auto; transform: none; visibility: visible; box-shadow: none; padding-bottom: 28px; }
+            html:not(.pt-js) .pt-nav-sidebar .pt-burger { display: none; }
             body.pt-drawer-open .pt-scrim { display: block; }
         }
-        .pt-burger { position: fixed; top: 14px; left: 14px; z-index: 70; width: 42px; height: 42px; border-radius: 10px; border: 1px solid var(--pt-line); background: var(--pt-bg); color: var(--pt-text); cursor: pointer; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 4px 14px rgba(0,0,0,.1); }
+        .pt-burger { position: fixed; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 70; width: 50px; height: 50px; border-radius: 999px; border: 1px solid var(--pt-line); background: var(--pt-bg); color: var(--pt-text); cursor: pointer; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 4px 14px rgba(0,0,0,.1); }
+        /* Offen zeigt der Knopf ein Kreuz */
+        .pt-drawer-open .pt-burger { font-size: 0; }
+        .pt-drawer-open .pt-burger::after { content: "\2715"; font-size: 18px; }
         .pt-scrim { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 55; border: 0; }
 
         /* Navigation — Anker-Sprungmenü (light, in allen Vorlagen) */
@@ -621,6 +632,35 @@
         .pt-toc-panel a:hover, .pt-toc-panel a.pt-active { background: color-mix(in srgb, var(--pt-primary) 10%, transparent); color: var(--pt-primary); }
         .pt-toc-panel a.pt-d1 { padding-left: 24px; font-size: .84rem; color: var(--pt-muted); }
         .pt-toc-panel a.pt-d2 { padding-left: 34px; font-size: .8rem; color: var(--pt-muted); }
+
+        html:not(.pt-js) .pt-nav-anchor .pt-toc { position: static; }
+        html:not(.pt-js) .pt-toc-panel { display: block; position: static; max-width: none; max-height: none; }
+        html:not(.pt-js) .pt-toc-btn { display: none; }
+
+        /* Kapitelbaum (Token nav_aufklappen): Farben und Schrift nur aus den Design-Tokens */
+        .pt-nav-gruppe { border-top: 1px solid var(--pt-line); }
+        .pt-nav-gruppe:last-child { border-bottom: 1px solid var(--pt-line); }
+        .pt-nav-gruppe .pt-nav-kopf { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 11px 8px 11px 9px; border: 0; border-left: 3px solid transparent; border-radius: 0; background: none; color: var(--pt-text); font: 600 .92rem/1.3 var(--pt-body-font); text-align: left; cursor: pointer; opacity: 1; }
+        .pt-nav-gruppe .pt-nav-kopf:hover { color: var(--pt-primary); background: none; }
+        .pt-nav-gruppe.pt-aktiv .pt-nav-kopf { color: var(--pt-primary); border-left-color: var(--pt-primary); background: none; }
+        .pt-nav-kopf > span { min-width: 0; overflow-wrap: break-word; }
+        .pt-nav-pfeil { flex: none; width: 14px; height: 14px; margin-left: auto; opacity: .65; transition: transform .28s ease; }
+        html:not(.pt-js) .pt-nav-pfeil { display: none; }
+        .pt-nav-gruppe.pt-offen .pt-nav-pfeil { transform: rotate(180deg); }
+        .pt-nav-falt > div { min-height: 0; overflow: hidden; }
+        .pt-nav-falt > div::after { content: ""; display: block; height: 10px; }
+        .pt-js .pt-nav-falt { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .28s ease, visibility .28s; }
+        .pt-js .pt-nav-gruppe.pt-offen .pt-nav-falt { grid-template-rows: 1fr; visibility: visible; }
+        .pt-nav-gruppe .pt-nav-falt a { border-left: 0; border-radius: 6px; padding: 7px 10px 7px 24px; font-size: .86rem; color: var(--pt-muted); opacity: 1; }
+        .pt-nav-gruppe .pt-nav-falt a.pt-d2 { padding-left: 38px; font-size: .82rem; }
+        .pt-nav-gruppe .pt-nav-falt a:hover { color: var(--pt-text); }
+        .pt-nav-gruppe .pt-nav-falt a.pt-active { color: var(--pt-primary); font-weight: 600; background: color-mix(in srgb, var(--pt-primary) 9%, var(--pt-surface)); }
+        .pt-nav-gruppe :focus-visible, .pt-burger:focus-visible { outline: 2px solid var(--pt-primary); outline-offset: -2px; }
+        .pt-toc-panel .pt-nav-gruppe { min-width: min(280px, 70vw); }
+        @media (max-width: 1023px) {
+            .pt-nav-gruppe .pt-nav-kopf, .pt-nav-gruppe .pt-nav-falt a { display: flex; align-items: center; min-height: 44px; }
+        }
+        @media (prefers-reduced-motion: reduce) { .pt-nav-gruppe .pt-nav-pfeil, .pt-js .pt-nav-gruppe .pt-nav-falt, body.pt-nav-sidebar .pt-sidebar { transition: none; } }
 
         /* Lightbox */
         .pt-zoomable { cursor: zoom-in; transition: transform .45s ease; }
@@ -656,7 +696,7 @@
             .pt-nav-anchor .pt-wrap { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
             /* iOS-Notch/Home-Leiste: schwebende Bedienelemente aus der Safe-Area halten */
             .pt-toc { bottom: calc(20px + env(safe-area-inset-bottom)); right: calc(20px + env(safe-area-inset-right)); }
-            .pt-burger { top: calc(14px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); }
+            .pt-burger { right: calc(16px + env(safe-area-inset-right)); }
         }
         @media (max-width: 380px) {
             .pt-hero-title { font-size: calc(clamp(2rem, 11vw, 2.6rem) * var(--pt-h-faktor)); }
@@ -695,17 +735,15 @@
         <a class="pt-ek-schalter" href="{{ request()->fullUrlWithQuery(['ek' => 1]) }}" data-pt-ek-schalter>EK einblenden</a>
     @endif
     @if($nav === 'sidebar')
-        <button type="button" class="pt-burger" data-pt-drawer aria-label="Navigation">☰</button>
-        <button type="button" class="pt-scrim" data-pt-drawer aria-label="Schließen"></button>
-        <aside class="pt-sidebar">
+        <button type="button" class="pt-burger" data-pt-drawer aria-label="Navigation" aria-expanded="false" aria-controls="pt-leiste">☰</button>
+        <button type="button" class="pt-scrim" data-pt-drawer aria-label="Schließen" tabindex="-1"></button>
+        <aside class="pt-sidebar" id="pt-leiste">
             <div class="pt-sidebar-brand">
                 @if(!empty($snapshot['branding']['logo']['url']))<img src="{{ $snapshot['branding']['logo']['url'] }}" alt="">@endif
                 {{ $snapshot['title'] ?? '' }}
             </div>
             <nav class="pt-sidebar-nav">
-                @foreach($navItems as $ni)
-                    <a href="#{{ $ni['id'] }}" data-pt-navlink="{{ $ni['id'] }}" class="pt-d{{ $ni['depth'] }}">{{ $ni['title'] }}</a>
-                @endforeach
+                @include('foodalchemist::presentation._menue')
             </nav>
         </aside>
     @endif
@@ -721,9 +759,7 @@
         <div class="pt-toc" data-pt-toc>
             <button type="button" class="pt-toc-btn" data-pt-toc-btn>☰ {{ $navLabel }}</button>
             <div class="pt-toc-panel">
-                @foreach($navItems as $ni)
-                    <a href="#{{ $ni['id'] }}" data-pt-navlink="{{ $ni['id'] }}" class="pt-d{{ $ni['depth'] }}">{{ $ni['title'] }}</a>
-                @endforeach
+                @include('foodalchemist::presentation._menue')
             </div>
         </div>
     @endif
@@ -742,24 +778,111 @@
                 els.forEach(function (e) { io.observe(e); });
             } else { els.forEach(function (e) { e.classList.add('pt-in'); }); }
 
+            var toc = document.querySelector('[data-pt-toc]');
             // Off-Canvas-Drawer (Sidebar mobil)
+            var burger = document.querySelector('.pt-burger');
+            var leiste = function (auf) {
+                document.body.classList.toggle('pt-drawer-open', auf);
+                if (burger) { burger.setAttribute('aria-expanded', auf ? 'true' : 'false'); }
+            };
             document.querySelectorAll('[data-pt-drawer]').forEach(function (b) {
-                b.addEventListener('click', function () { document.body.classList.toggle('pt-drawer-open'); });
+                b.addEventListener('click', function () { leiste(!document.body.classList.contains('pt-drawer-open')); });
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key !== 'Escape') { return; }
+                if (document.body.classList.contains('pt-drawer-open')) { leiste(false); if (burger) { burger.focus(); } }
+                if (toc && toc.classList.contains('pt-open')) { toc.classList.remove('pt-open'); toc.querySelector('[data-pt-toc-btn]').focus(); }
             });
 
             // Anker-TOC auf/zu
-            var toc = document.querySelector('[data-pt-toc]');
             if (toc) {
                 toc.querySelector('[data-pt-toc-btn]').addEventListener('click', function (e) { e.stopPropagation(); toc.classList.toggle('pt-open'); });
                 document.addEventListener('click', function () { toc.classList.remove('pt-open'); });
             }
 
+            // Kapitelbaum (nav_aufklappen): höchstens ein Hauptkapitel offen, während eines Sprungs klappt nichts von selbst.
+            var ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+            var baum = (function () {
+                var gruppen = Array.prototype.slice.call(document.querySelectorAll('[data-pt-gruppe]'));
+                if (!gruppen.length) { return null; }
+                gruppen.forEach(function (g) {
+                    var a = g.querySelector('[data-pt-falt]');
+                    if (!a) { return; }
+                    var k = document.createElement('button');
+                    k.type = 'button';
+                    k.className = a.className;
+                    k.setAttribute('data-pt-navlink', a.getAttribute('data-pt-navlink'));
+                    k.setAttribute('aria-expanded', 'false');
+                    k.setAttribute('aria-controls', a.getAttribute('data-pt-falt'));
+                    while (a.firstChild) { k.appendChild(a.firstChild); }
+                    a.parentNode.replaceChild(k, a);
+                });
+                var kasten = document.querySelector('.pt-sidebar') || document.querySelector('.pt-toc-panel');
+                var springt = false, uhr = null;
+                // Aktiven Eintrag in den sichtbaren Teil des Menüs holen, ohne die Seite zu bewegen.
+                var zeige = function () {
+                    var e = kasten.querySelector('.pt-offen .pt-nav-falt .pt-active') || kasten.querySelector('.pt-aktiv .pt-nav-kopf');
+                    if (!e) { return; }
+                    var r = e.getBoundingClientRect(), b = kasten.getBoundingClientRect(), rand = 56;
+                    if (r.top < b.top + rand) { kasten.scrollTop += r.top - b.top - rand; }
+                    else if (r.bottom > b.bottom - rand) { kasten.scrollTop += r.bottom - b.bottom + rand; }
+                };
+                var oeffne = function (g) {
+                    gruppen.forEach(function (x) {
+                        var k = x.querySelector('button.pt-nav-kopf'), auf = x === g && !!k;
+                        x.classList.toggle('pt-offen', auf);
+                        if (k) { k.setAttribute('aria-expanded', auf ? 'true' : 'false'); }
+                    });
+                    setTimeout(zeige, ruhig ? 0 : 320);   // nach dem Aufklappen, vorher stimmen die Höhen nicht
+                };
+                var markiere = function (link) {
+                    kasten.querySelectorAll('[data-pt-navlink]').forEach(function (l) {
+                        l.classList.toggle('pt-active', l === link);
+                        if (l === link) { l.setAttribute('aria-current', 'true'); } else { l.removeAttribute('aria-current'); }
+                    });
+                    var g = link.closest('[data-pt-gruppe]');
+                    gruppen.forEach(function (x) { x.classList.toggle('pt-aktiv', x === g); });
+                    zeige();
+                };
+                // Sprung läuft, bis die Seite 150 ms still steht (lange Sprünge dauern unterschiedlich lang).
+                var warte = function () { clearTimeout(uhr); uhr = setTimeout(function () { springt = false; }, 150); };
+                window.addEventListener('scroll', function () { if (springt) { warte(); } }, { passive: true });
+                ['wheel', 'touchmove'].forEach(function (n) {
+                    window.addEventListener(n, function (e) { if (!kasten.contains(e.target)) { springt = false; } }, { passive: true });
+                });
+                markiere(gruppen[0].querySelector('.pt-nav-kopf'));
+
+                return {
+                    gelesen: function (link) {
+                        if (springt || window.scrollY < 4) { return; }
+                        var g = link.closest('[data-pt-gruppe]');
+                        markiere(link);
+                        if (!g.classList.contains('pt-offen')) { oeffne(g); }
+                    },
+                    // true = nur zugeklappt, nicht springen
+                    klick: function (link) {
+                        var g = link.closest('[data-pt-gruppe]'), kopf = link.tagName === 'BUTTON';
+                        if (kopf && g.classList.contains('pt-offen')) { oeffne(null); return true; }
+                        springt = true;
+                        clearTimeout(uhr);
+                        uhr = setTimeout(function () { springt = false; }, 600);   // falls gar nicht gescrollt wird
+                        markiere(link);
+                        if (kopf || !g.classList.contains('pt-offen')) { oeffne(g); }
+                        return false;
+                    }
+                };
+            })();
+
             // Smooth-Scroll + Drawer/TOC schließen bei Klick
             document.querySelectorAll('[data-pt-navlink]').forEach(function (a) {
                 a.addEventListener('click', function (e) {
+                    var bleibtOffen = baum && a.tagName === 'BUTTON';   // Hauptkapitel mit Unterkapiteln: Menü bleibt offen
+                    if (bleibtOffen) { e.stopPropagation(); }
+                    if (baum && baum.klick(a)) { return; }
                     var t = document.getElementById(a.getAttribute('data-pt-navlink'));
-                    if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-                    document.body.classList.remove('pt-drawer-open');
+                    if (t) { e.preventDefault(); t.scrollIntoView({ behavior: ruhig ? 'auto' : 'smooth', block: 'start' }); }
+                    if (bleibtOffen) { return; }
+                    leiste(false);
                     if (toc) { toc.classList.remove('pt-open'); }
                 });
             });
@@ -774,6 +897,7 @@
                         if (!en.isIntersecting) { return; }
                         var id = en.target.id, link = links[id];
                         if (!link) { return; }
+                        if (baum) { baum.gelesen(link); return; }
                         Object.keys(links).forEach(function (k) { links[k].classList.remove('pt-active'); });
                         link.classList.add('pt-active');
                     });
