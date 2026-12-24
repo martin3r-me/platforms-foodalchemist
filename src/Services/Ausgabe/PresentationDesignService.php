@@ -143,7 +143,7 @@ class PresentationDesignService
     public static function cssKlassenDoc(): string
     {
         return 'Seite: pt-page, pt-wrap, pt-footer · '
-            . 'Cover: pt-hero (.has-media/.no-media/.pt-hero--ohne-titel), pt-hero-media, pt-hero-film, pt-film-knopf, pt-hero-inner, pt-hero-logo, pt-kicker, pt-hero-title, pt-hero-sub, pt-hero-meta · '
+            . 'Cover: pt-hero (.has-media/.no-media/.pt-hero--ohne-titel), pt-hero-media, pt-hero-film, pt-hero-inner, pt-hero-logo, pt-kicker, pt-hero-title, pt-hero-sub, pt-hero-meta · '
             . 'Kapitel: pt-section, pt-depth-N, pt-section-head, pt-section-title, pt-section-text, pt-section-img, pt-bildspalte (-img), pt-mit-spalte · '
             . 'Finder: pt-finder (-titel, -felder, -stand, -liste, -treffer, -mehr), pt-gefunden · '
             . 'Block: pt-block, pt-block--{concept_ref|text|header|position|recipe_ref}, pt-block-header, pt-block-header--{kind}, pt-block-sub · '
@@ -705,8 +705,10 @@ class PresentationDesignService
             return $this->create($team, [
                 'name' => $name ?: ($existing->name . ' (Kopie)'),
                 'base_slug' => $existing->base_slug,
+                'output_types' => $existing->output_types,
                 'layout_json' => $existing->layout_json,
                 'tokens_json' => $existing->tokens_json,
+                'custom_css' => $existing->custom_css,
             ]);
         }
 

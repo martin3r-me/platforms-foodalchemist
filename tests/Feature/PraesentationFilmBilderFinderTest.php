@@ -157,3 +157,12 @@ it('Werte werden geprüft und sind für MCP dokumentiert', function () {
     }
     expect(PresentationDesignService::layoutVocabDoc())->toContain('bilder_rechts:bool')->toContain('finder{')->toContain('design_film');
 });
+
+it('Duplizieren übernimmt alles: Aufbau, Werte, eigenes CSS und „Gilt für“', function () {
+    $o = $this->designs->create($this->rootTeam, ['name' => 'Original', 'base_slug' => 'menu', 'output_types' => ['foodbook'], 'custom_css' => '.pt-hero { color: red; }',
+        'layout_json' => [['block_type' => 'finder', 'style' => ['gaeste' => 50]]], 'tokens_json' => ['nav' => 'sidebar']]);
+    $k = $this->designs->duplicate($this->rootTeam, 'design:' . $o->id);
+
+    $felder = ['base_slug', 'output_types', 'layout_json', 'tokens_json', 'custom_css'];
+    expect($k->id)->not->toBe($o->id)->and($k->fresh()->only($felder))->toBe($o->fresh()->only($felder));
+});
