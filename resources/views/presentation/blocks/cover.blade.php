@@ -43,7 +43,7 @@
         @if(!empty($snap['subtitle']))<p class="pt-hero-sub">{{ $snap['subtitle'] }}</p>@endif
         <div class="pt-hero-meta">
             @if(!empty($meta['customer'])){{ $meta['customer'] }}@endif
-            @if(!empty($meta['customer']) && !empty($meta['jahr'])) <span aria-hidden="true">·</span> @endif
+            @if(!empty($meta['jahr']) && (!empty($meta['customer']) || ($snap['schema_version'] ?? 1) < 2)) <span aria-hidden="true">·</span> @endif
             @if(!empty($meta['jahr'])){{ $meta['jahr'] }}@endif
         </div>
     </div>

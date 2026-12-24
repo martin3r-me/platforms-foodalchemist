@@ -63,7 +63,9 @@
     if ($nav !== 'none') {
         $navSecs = $snapshot['content']['sections'] ?? [];
         // Nur Kapitel, die das Design wirklich zeigt (Kapitel-Auswahl): ausgeblendete führten sonst ins Leere.
-        $navGezeigt = \Platform\FoodAlchemist\Support\KapitelAuswahl::gezeigt($snapshot['resolved_design']['layout'] ?? [], $navSecs);
+        // Links von vor Schema 2 behalten ihr Menü (bereits veröffentlicht).
+        $navGezeigt = ($snapshot['schema_version'] ?? 1) >= 2
+            ? \Platform\FoodAlchemist\Support\KapitelAuswahl::gezeigt($snapshot['resolved_design']['layout'] ?? [], $navSecs) : $navSecs;
         foreach (($navPakete ? \Platform\FoodAlchemist\Support\PraesentationsPaketAnker::ankern($navSecs) : $navSecs) as $i => $sec) {
             $t = trim((string) ($sec['title'] ?? ''));
             if ($t === '' || ! isset($navGezeigt[$i])) { continue; }

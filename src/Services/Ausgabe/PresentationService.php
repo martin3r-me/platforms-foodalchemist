@@ -38,7 +38,8 @@ class PresentationService
     public const TYPE_ANGEBOT = 'angebot';
     public const TYPE_KONFIGURATOR = 'konfigurator';   // Spec 94
 
-    public const SCHEMA_VERSION = 1;
+    /** 2 (24.12.2026): Menü nur mit gezeigten Kapiteln, Titelseite ohne einzelnen Punkt. Links mit 1 behalten ihr Aussehen. */
+    public const SCHEMA_VERSION = 2;
 
     public function __construct(
         private PresentationDesignService $designs,
