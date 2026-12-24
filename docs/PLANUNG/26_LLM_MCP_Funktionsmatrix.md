@@ -628,6 +628,10 @@ foodalchemist.vocab_warengruppen.REORDER
 foodalchemist.vocab_subkategorien.POST
 foodalchemist.vocab_subkategorien.PUT
 foodalchemist.vocab_subkategorien.REORDER
+foodalchemist.vocab_recipe_categories.GET
+foodalchemist.vocab_recipe_categories.POST
+foodalchemist.vocab_recipe_categories.PUT
+foodalchemist.vocab_recipe_categories.REORDER
 foodalchemist.vocab_recipe_maingroups.POST
 foodalchemist.vocab_recipe_maingroups.PUT
 foodalchemist.vocab_recipe_maingroups.REORDER
