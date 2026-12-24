@@ -187,6 +187,8 @@ final class SignalCockpit
         'gp_allergen_widerspruch' => 'Grundprodukt öffnen → Allergene: je Allergen den Beleg ansehen (welcher Artikel welchen Lieferanten meldet), mit Datenblatt/Produktpass klären, '
             . 'welcher Artikel recht hat, und den falschen Artikel korrigieren oder aus dem Grundprodukt lösen. Bis dahin gilt das Maximum (enthalten) — am Allergen-Wert ändert das Signal nichts. '
             . 'Es schließt sich selbst, sobald sich die Artikel nicht mehr widersprechen.',
+        'kalkulation_luecken' => 'Die Lücken der Liste abarbeiten: fehlender Einkaufspreis am Lieferantenartikel, Behälter zum Regenerieren am Basisrezept, '
+            . 'Gebinde am Artikel, Servierform am Gericht. Geprüft wird nach jedem Veröffentlichen und täglich; sind alle Lücken weg, schließt sich das Signal selbst.',
         'marken_nachlauf' => 'Lieferanten → „Marke offen“: je unbekanntem Kürzel die Marke zuordnen (Vorschau zeigt, welche GPs neu benannt werden; '
             . 'GPs mit Artikeln mehrerer Marken oder ohne Marke bleiben offen). Lieferanten mit Rolle „offen“ beim Lieferanten als Hersteller oder Händler einstufen.',
         // Spec 82 §12 B: Ereignis aus der Master-Bibliothek. Kein Datenmangel, deshalb kein Fixer; der Weg ist eine Entscheidung am Angebot.

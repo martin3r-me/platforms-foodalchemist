@@ -42,6 +42,19 @@ final class PraesentationsFinder
         return false;
     }
 
+    /** Alle Konzepte, die der Finder in diesem Snapshot anbietet. @return list<int> */
+    public static function konzeptIds(array $snapshot): array
+    {
+        $ids = [];
+        foreach ($snapshot['content']['sections'] ?? [] as $si => $s) {
+            foreach (array_keys($s['blocks'] ?? []) as $bi) {
+                $ids[] = self::konzeptId($snapshot, "pt-fund-{$si}-{$bi}");
+            }
+        }
+
+        return array_values(array_unique(array_filter($ids)));
+    }
+
     /** Konzept hinter einem Sprungziel, nur wenn der Finder es in diesem Snapshot wirklich anbietet. */
     public static function konzeptId(array $snapshot, string $ziel): ?int
     {

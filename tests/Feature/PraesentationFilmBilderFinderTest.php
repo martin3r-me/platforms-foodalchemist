@@ -222,7 +222,7 @@ it('Selbstkosten: nur mit Schalter in der veröffentlichten Vorlage, sonst 404 u
     auth()->logout();   // Projektleitung ohne Login
     $k = $this->getJson($url($token))->assertOk()->json();
     expect($k['pax'])->toBe(80)->and($k['selbstkosten'])->toBeGreaterThanOrEqual(0)->and(collect($k['zeilen'])->last()['stufe'])->toBe('total')
-        ->and(array_keys($k))->toBe(['pax', 'selbstkosten', 'zeilen', 'service', 'gerichte', 'vollstaendig', 'hinweise']);
+        ->and(array_keys($k))->toBe(['pax', 'selbstkosten', 'zeilen', 'gerichte']);
     $this->get('/p/foodbook/' . $token)->assertOk()->assertSee('kalkulation', false);
     // Küchenlohn ist eine Zeile, die „davon“-Zeilen des Konzepters bleiben draußen
     $auszug = new ReflectionMethod(\Platform\FoodAlchemist\Services\Ausgabe\PraesentationsKalkulation::class, 'auszug');
@@ -263,4 +263,41 @@ it('Allergen-Knopf: nimmt die Kennzeichen mit, auch wenn sie sonst aus sind', fu
 
     $snap['resolved_design']['tokens']['allergene_knopf'] = false;
     expect(view('foodalchemist::presentation.show', ['snapshot' => $snap])->render())->not->toContain('<span class="pt-codes">')->not->toContain('<template data-pt-legende>');
+});
+
+it('Fehlende Kalkulationsdaten werden EIN Signal je Dokument und verschwinden, sobald nichts mehr fehlt', function () {
+    $signal = fn () => \Platform\FoodAlchemist\Models\FoodAlchemistSignal::where('type', 'kalkulation_luecken')->first();
+    $veroeffentliche = function (array $finder) {
+        $d = $this->designs->create($this->rootTeam, ['name' => 'V', 'output_types' => ['foodbook'], 'layout_json' => [['block_type' => 'finder', 'style' => $finder], ['block_type' => 'chapter_loop', 'style' => []]]]);
+        $this->pres->publish($this->rootTeam, 'foodbook', $this->fb->id, ['design' => 'design:' . $d->id, 'expires_at' => now()->addDays(30)->toDateString()]);
+    };
+    $luecke = ['Einkaufspreis fehlt: Baiserchip.'];
+    $dienst = Mockery::mock(\Platform\FoodAlchemist\Services\Pruefung\KalkulationLueckenService::class, [app(\Platform\FoodAlchemist\Services\Bestellung\OrderCostingService::class), app(\Platform\FoodAlchemist\Services\Pruefung\SignalService::class)])->makePartial();
+    $dienst->shouldReceive('ursachen')->andReturnUsing(function () use (&$luecke) { return $luecke; });
+    app()->instance(\Platform\FoodAlchemist\Services\Pruefung\KalkulationLueckenService::class, $dienst);
+
+    $veroeffentliche(['kalkulation' => true]);
+    expect($signal())->toBeNull();   // ohne Selbstkosten keine Prüfung
+
+    $veroeffentliche(['kalkulation' => true, 'selbstkosten' => true]);
+    expect($signal()->title)->toContain('Daten fehlen bei 2 Angeboten')->and($signal()->payload['beispiele'])->toBe(['Einkaufspreis fehlt: Baiserchip. (2 Angebote)'])
+        ->and($signal()->status->value ?? $signal()->status)->toBe('offen');
+
+    $luecke = [];
+    app(\Platform\FoodAlchemist\Services\Pruefung\SignalDetektorService::class)->kalkulationLuecken($this->rootTeam);
+    expect(\Platform\FoodAlchemist\Models\FoodAlchemistSignal::where('type', 'kalkulation_luecken')->count())->toBe(1)
+        ->and($signal()->fresh()->status->value ?? $signal()->status)->toBe('erledigt');
+});
+
+it('Leitungswasser ist keine Preislücke, ein Artikel ohne Preis schon und wird beim Namen genannt', function () {
+    $wasser = $this->makeGp($this->rootTeam, 'Leitungswasser (neutral)');
+    $wasser->forceFill(['is_platzhalter' => true, 'requires_la' => false])->save();
+    $dish = \Platform\FoodAlchemist\Models\FoodAlchemistRecipe::where('name', 'Gericht Lunch')->first();
+    $this->makeIngredient($dish, 'Wasser', $wasser);
+    $concept = \Platform\FoodAlchemist\Models\FoodAlchemistConcept::where('name', 'Menü Lunch')->first();
+    $rechne = fn () => implode(' ', app(\Platform\FoodAlchemist\Services\Bestellung\OrderCostingService::class)->costConcept($this->rootTeam, $concept, 80)['warnings']);
+    expect($rechne())->not->toContain('Einkaufspreis fehlt');
+
+    $this->makeIngredient($dish, 'Baiserchip', $this->makeGp($this->rootTeam, 'Baiserchip'), '100', 2);
+    expect($rechne())->toContain('Einkaufspreis fehlt: Baiserchip.');
 });

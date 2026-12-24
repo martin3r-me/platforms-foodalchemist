@@ -163,6 +163,8 @@ enum SignalTyp: string
     // Marken-Nachlauf (Plan GP-Stamm 3g, Dominique 26.10.2026): unbekannte Kürzel an Rezeptur-GPs ohne Marke bzw. Lieferanten mit Rolle „offen“, die an
     // Rezepturware hängen. Nur im Master-Team (die GPs sind global); der Weg ist die Seite Lieferanten → „Marke offen“.
     case MarkenNachlauf = 'marken_nachlauf';
+    // Selbstkosten im Link (Dominique 24.12.2026): fehlende Preise, Behälter oder Zeiten hinter der Kalkulation. Ein Signal je Dokument, schließt sich selbst.
+    case KalkulationLuecken = 'kalkulation_luecken';
     // #1002 KI dualisieren: KI-Aufträge des externen Wegs (MCP-Client) liegen unbeantwortet oder sind abgelaufen. Ein Signal je Team und Feature, kein Dauerfeuer.
     case KiAuftraegeOffen = 'ki_auftraege_offen';
     // Link-Stufe 2d: Zertifikate eines Lieferanten (IFS, BRC, Bio …) laufen ab oder sind abgelaufen. Ein Signal je Team und Lieferant, schließt sich selbst.
@@ -191,6 +193,7 @@ enum SignalTyp: string
             self::FassungNeuerVerfuegbar => 'Neuere Fassung für ein eingefrorenes Angebot',
             self::NectaLieferantNeu => 'Neuer Lieferant aus Necta',
             self::MarkenNachlauf => 'Marke offen bei Rezepturware',
+            self::KalkulationLuecken => 'Selbstkosten im Link ungenau',
             self::KiAuftraegeOffen => 'KI-Aufträge warten auf Antwort',
             self::ZertifikatLaeuftAb => 'Zertifikat läuft ab',
             self::GpAllergenWiderspruch => 'Grundprodukte mit Allergen-Widerspruch',
@@ -272,6 +275,7 @@ enum SignalTyp: string
             self::FassungNeuerVerfuegbar => 'heroicon-o-lock-open',
             self::NectaLieferantNeu => 'heroicon-o-truck',
             self::MarkenNachlauf => 'heroicon-o-tag',
+            self::KalkulationLuecken => 'heroicon-o-calculator',
             self::KiAuftraegeOffen => 'heroicon-o-clock',
             self::ZertifikatLaeuftAb => 'heroicon-o-shield-check',
             self::GpAllergenWiderspruch => 'heroicon-o-exclamation-triangle',
