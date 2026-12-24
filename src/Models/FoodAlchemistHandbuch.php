@@ -27,6 +27,9 @@ class FoodAlchemistHandbuch extends Model
         'settings_json' => 'array',
         'published_at' => 'datetime',
         'expires_at' => 'datetime',
+        'erstellung_auftrag' => 'array',
+        'erstellung_gestartet_at' => 'datetime',
+        'erstellung_fertig_at' => 'datetime',
     ];
 
     /** Öffentlich erreichbar = freigegeben + (kein Ablauf ODER Ablauf in der Zukunft). */

@@ -34,6 +34,16 @@ class HandbuchService
 
     public const SCHEMA_VERSION = 1;
 
+    /** Erstellung im Hintergrund (Coding-Auftrag 24.12.2026, große Foodbooks). */
+    public const ERSTELLUNG_IN_ARBEIT = 'in_arbeit';
+
+    public const ERSTELLUNG_FERTIG = 'fertig';
+
+    public const ERSTELLUNG_FEHLER = 'fehler';
+
+    /** Läuft eine Erstellung länger, gilt sie als hängengeblieben und darf neu angestoßen werden (Job-Zeitlimit 30 min). */
+    private const ERSTELLUNG_HAENGT_NACH_MIN = 35;
+
     /** Quelltypen des Handbuchs (gleiche vier Ausgabe-Dokumente wie die Präsentation, Spec 43). */
     public const TYPEN = [self::TYPE_FOODBOOK, self::TYPE_SPEISEKARTE, self::TYPE_SPEISEPLAN, self::TYPE_ANGEBOT];
 
@@ -48,8 +58,12 @@ class HandbuchService
     // ── Publish / Withdraw ─────────────────────────────────────────────────
 
     /**
-     * @param  array<string,mixed>  $settings  expires_at (Pflicht)
-     * @return array{token:string, url:string, published_at:string, expires_at:string, luecken:list<array{gericht:string, fehlt:list<string>}>}
+     * Stößt die Veröffentlichung an. Der Snapshot entsteht im Hintergrund ({@see \Platform\FoodAlchemist\Jobs\HandbuchErstellenJob});
+     * ein vorhandener Link zeigt bis dahin den alten Stand, ein neuer Link wird erst mit dem fertigen Snapshot erreichbar.
+     * Mit Sync-Queue (Sandbox/Tests) ist die Erstellung bei der Antwort schon fertig.
+     *
+     * @param  array<string,mixed>  $settings  expires_at (Pflicht), kapitel (optional)
+     * @return array<string,mixed>  token, url, status (in_arbeit|fertig|fehler), published_at, expires_at, luecken (null solange in Arbeit), hinweis
      */
     public function publish(Team $team, string $type, int $id, array $settings): array
     {
@@ -60,29 +74,104 @@ class HandbuchService
         $entity = $this->resolveEntity($team, $type, $id, forWrite: true);
         $hb = FoodAlchemistHandbuch::firstOrNew(['quelle_type' => $type, 'quelle_id' => $entity->getKey()]);
         $hb->team_id = $team->id;
+        if (! $hb->exists) {
+            $hb->enabled = false;   // erst mit fertigem Snapshot erreichbar
+        }
+        $hb->token = $hb->token ?: $this->neuerToken();
         // Freie Kapitel (Hygiene, Ausgabe-Regeln …): ohne Angabe bleiben die zuletzt veröffentlichten stehen.
         $kapitel = array_key_exists('kapitel', $settings)
             ? $this->bereinigeKapitel((array) $settings['kapitel'])
             : (array) ($hb->settings_json['kapitel'] ?? []);
-        $snapshot = $this->buildSnapshot($team, $entity, $type, $kapitel);
-        $token = $hb->token ?: $this->neuerToken();
 
+        $laeuftSchon = $hb->erstellung_status === self::ERSTELLUNG_IN_ARBEIT
+            && $hb->erstellung_gestartet_at !== null
+            && $hb->erstellung_gestartet_at->gt(now()->subMinutes(self::ERSTELLUNG_HAENGT_NACH_MIN));
+        $hb->forceFill([
+            'erstellung_status' => self::ERSTELLUNG_IN_ARBEIT,
+            'erstellung_auftrag' => ['expires_at' => $expiresAt->toIso8601String(), 'kapitel' => $kapitel, 'by' => auth()->id()],
+            'erstellung_fehler' => null,
+            'erstellung_gestartet_at' => $laeuftSchon ? $hb->erstellung_gestartet_at : now(),
+        ])->save();
+        // Läuft schon ein Job, übernimmt er beim Speichern den jüngsten Auftrag (Ablauf, Kapitel; erstelle() lädt neu).
+        // Ein zweiter Job für dasselbe Handbuch wäre doppelte Last.
+        if (! $laeuftSchon) {
+            \Platform\FoodAlchemist\Jobs\HandbuchErstellenJob::dispatch((int) $hb->id, auth()->id());
+        }
+
+        return $this->publishAntwort($hb->fresh());
+    }
+
+    /**
+     * Baut den Snapshot zum offenen Auftrag und macht ihn zum veröffentlichten Stand (vom Job aufgerufen).
+     * Wurde das Handbuch zwischendurch zurückgezogen, bleibt es zurückgezogen.
+     */
+    public function erstelle(FoodAlchemistHandbuch $hb): void
+    {
+        $team = Team::findOrFail($hb->team_id);
+        $entity = $this->resolveEntity($team, (string) $hb->quelle_type, (int) $hb->quelle_id, forWrite: true);
+        $auftrag = (array) $hb->erstellung_auftrag;
+        $snapshot = $this->buildSnapshot($team, $entity, (string) $hb->quelle_type, (array) ($auftrag['kapitel'] ?? []));
+
+        $hb->refresh();
+        if ($hb->erstellung_auftrag === null) {
+            return;   // inzwischen zurückgezogen
+        }
+        // Bewusst am Auftrag geprüft, nicht am Status: Die Warteschlange vergibt einen langen Job nach `retry_after`
+        // (Standard 90 s) erneut und meldet den zweiten Versuch als Fehler, während dieser Lauf noch arbeitet.
+        // Das fertige Ergebnis zählt dann trotzdem.
+        $auftrag = (array) $hb->erstellung_auftrag;   // jüngster Auftrag (Ablauf/Kapitel), falls während des Laufs neu veröffentlicht
+        $expiresAt = $this->parseExpiry($auftrag['expires_at'] ?? null) ?? $hb->expires_at;
+        $snapshot['freie_kapitel'] = (array) ($auftrag['kapitel'] ?? $snapshot['freie_kapitel']);
         $hb->forceFill([
             'enabled' => true,
-            'token' => $token,
             'snapshot_json' => $snapshot,
-            'settings_json' => ['expires_at' => $expiresAt->toIso8601String(), 'kapitel' => $kapitel],
+            'settings_json' => ['expires_at' => $expiresAt?->toIso8601String(), 'kapitel' => (array) ($auftrag['kapitel'] ?? [])],
             'published_at' => now(),
-            'published_by' => auth()->id(),
+            'published_by' => $auftrag['by'] ?? auth()->id(),
             'expires_at' => $expiresAt,
+            'erstellung_status' => self::ERSTELLUNG_FERTIG,
+            'erstellung_auftrag' => null,
+            'erstellung_fehler' => null,
+            'erstellung_fertig_at' => now(),
         ])->save();
+    }
+
+    /** Fehler der Erstellung festhalten; ein vorhandener Snapshot und Link bleiben unverändert. */
+    public function erstellungFehlgeschlagen(FoodAlchemistHandbuch $hb, \Throwable $e): void
+    {
+        $hb->refresh();
+        if ($hb->erstellung_status !== self::ERSTELLUNG_IN_ARBEIT) {
+            return;
+        }
+        $hb->forceFill([
+            'erstellung_status' => self::ERSTELLUNG_FEHLER,
+            'erstellung_fehler' => $e instanceof \Illuminate\Queue\MaxAttemptsExceededException
+                ? 'Die Erstellung dauert ungewöhnlich lange oder wurde abgebrochen (Zeitlimit oder Speicher). Wird sie noch fertig, verschwindet diese Meldung von selbst.'
+                : mb_substr($e->getMessage(), 0, 2000),
+            'erstellung_fertig_at' => now(),
+        ])->save();
+    }
+
+    /** @return array<string,mixed> */
+    private function publishAntwort(FoodAlchemistHandbuch $hb): array
+    {
+        $status = (string) $hb->erstellung_status;
 
         return [
-            'token' => $token,
-            'url' => $this->publicUrl($token),
-            'published_at' => $hb->published_at->toIso8601String(),
-            'expires_at' => $expiresAt->toIso8601String(),
-            'luecken' => $snapshot['luecken'],
+            'token' => (string) $hb->token,
+            'url' => $this->publicUrl((string) $hb->token),
+            'status' => $status,
+            'published_at' => $hb->published_at?->toIso8601String(),
+            'expires_at' => $hb->expires_at?->toIso8601String(),
+            'luecken' => $status === self::ERSTELLUNG_FERTIG ? (array) ($hb->snapshot_json['luecken'] ?? []) : null,
+            'fehler' => $status === self::ERSTELLUNG_FEHLER ? $hb->erstellung_fehler : null,
+            'hinweis' => match ($status) {
+                self::ERSTELLUNG_FERTIG => 'Handbuch veröffentlicht, der Link ist aktiv.',
+                self::ERSTELLUNG_FEHLER => 'Erstellung fehlgeschlagen; ein bisher veröffentlichter Stand bleibt erreichbar.',
+                default => $hb->published_at !== null
+                    ? 'Handbuch wird im Hintergrund neu erstellt. Bis es fertig ist, zeigt der Link den bisherigen Stand. Stand abfragen: handbuch.GET.'
+                    : 'Handbuch wird im Hintergrund erstellt. Der Link wird erreichbar, sobald es fertig ist. Stand abfragen: handbuch.GET.',
+            },
         ];
     }
 
@@ -90,8 +179,9 @@ class HandbuchService
     public function withdraw(Team $team, string $type, int $id): void
     {
         $entity = $this->resolveEntity($team, $type, $id, forWrite: true);
+        // Eine laufende Erstellung verwerfen, sonst schaltet ihr Abschluss den Link wieder frei.
         FoodAlchemistHandbuch::where('quelle_type', $type)->where('quelle_id', $entity->getKey())
-            ->update(['enabled' => false]);
+            ->update(['enabled' => false, 'erstellung_status' => null, 'erstellung_auftrag' => null]);
     }
 
     /**
@@ -105,13 +195,22 @@ class HandbuchService
         $entity = $this->resolveEntity($team, $type, $id, forWrite: false);
         $hb = FoodAlchemistHandbuch::where('quelle_type', $type)->where('quelle_id', $entity->getKey())->first();
 
+        $veroeffentlicht = $hb !== null && $hb->published_at !== null;
+
         return [
-            'veroeffentlicht' => $hb !== null,
-            'live' => $hb?->istLive() ?? false,
-            'url' => $hb !== null ? $this->publicUrl((string) $hb->token) : null,
-            'expires_at' => $hb?->expires_at?->toIso8601String(),
+            'veroeffentlicht' => $veroeffentlicht,
+            'live' => $veroeffentlicht && $hb->istLive(),
+            'url' => $veroeffentlicht ? $this->publicUrl((string) $hb->token) : null,
+            'expires_at' => $veroeffentlicht ? $hb->expires_at?->toIso8601String() : null,
             'published_at' => $hb?->published_at?->toIso8601String(),
-            'kapitel' => (array) ($hb?->settings_json['kapitel'] ?? []),
+            'kapitel' => (array) ($hb?->erstellung_auftrag['kapitel'] ?? $hb?->settings_json['kapitel'] ?? []),
+            // Erstellung im Hintergrund: null = nie angestoßen
+            'erstellung' => $hb?->erstellung_status !== null ? [
+                'status' => $hb->erstellung_status,
+                'gestartet_at' => $hb->erstellung_gestartet_at?->toIso8601String(),
+                'fertig_at' => $hb->erstellung_fertig_at?->toIso8601String(),
+                'fehler' => $hb->erstellung_fehler,
+            ] : null,
         ];
     }
 
@@ -143,7 +242,24 @@ class HandbuchService
      */
     public function luecken(Team $team, string $type, int $id): array
     {
-        return $this->buildSnapshot($team, $this->resolveEntity($team, $type, $id, forWrite: false), $type)['luecken'];
+        return $this->lueckenMitStand($team, $type, $id)['luecken'];
+    }
+
+    /**
+     * Lücken ohne Abbruch bei großen Dokumenten: liegt ein Snapshot vor, kommen sie aus ihm (Stand der letzten
+     * Veröffentlichung); nur ohne Snapshot wird live gerechnet.
+     *
+     * @return array{luecken:list<array{gericht:string, fehlt:list<string>}>, quelle:string, stand:?string}
+     */
+    public function lueckenMitStand(Team $team, string $type, int $id): array
+    {
+        $entity = $this->resolveEntity($team, $type, $id, forWrite: false);
+        $hb = FoodAlchemistHandbuch::where('quelle_type', $type)->where('quelle_id', $entity->getKey())->first();
+        if ($hb !== null && is_array($hb->snapshot_json) && array_key_exists('luecken', $hb->snapshot_json)) {
+            return ['luecken' => (array) $hb->snapshot_json['luecken'], 'quelle' => 'veroeffentlichung', 'stand' => $hb->published_at?->toIso8601String()];
+        }
+
+        return ['luecken' => $this->buildSnapshot($team, $entity, $type)['luecken'], 'quelle' => 'live', 'stand' => now()->toIso8601String()];
     }
 
     // ── Public-Auflösung (KEIN Team-Scope) ─────────────────────────────────
@@ -178,6 +294,8 @@ class HandbuchService
                 $refs[$it['key']] = $it['recipe_id'];
             }
         }
+        // Rezeptdaten für Zutaten und Basisrezepte gebündelt vorladen statt je Rezept einzeln (große Foodbooks).
+        $this->zutaten->vorladen($team, array_values(array_unique($refs)));
         $recipes = $refs === [] ? collect() : FoodAlchemistRecipe::visibleToTeam($team)
             ->whereIn('id', array_values(array_unique($refs)))
             ->with([

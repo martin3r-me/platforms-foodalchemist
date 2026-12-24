@@ -138,10 +138,19 @@ class ReportExportService
     /** @return array<string, mixed> */
     public function rezeptDaten(Team $team, int $id, array $optionen): array
     {
-        $this->preisTeam = $team;   // Spec 84: Preise nur in der Sicht dieses Teams
-        $recipe = FoodAlchemistRecipe::visibleToTeam($team)
+        return $this->rezeptDatenFuer($team, FoodAlchemistRecipe::visibleToTeam($team)
             ->with($this->recipeRelations())
-            ->findOrFail($id);
+            ->findOrFail($id), $optionen);
+    }
+
+    /**
+     * Wie {@see rezeptDaten}, aber für ein bereits geladenes Rezept: wer viele Rezepte braucht (Handbuch großer
+     * Foodbooks), lädt sie gebündelt mit {@see rezeptRelationen} und spart die Einzelabfrage je Rezept.
+     */
+    public function rezeptDatenFuer(Team $team, FoodAlchemistRecipe $recipe, array $optionen): array
+    {
+        $this->preisTeam = $team;   // Spec 84: Preise nur in der Sicht dieses Teams
+        $recipe->loadMissing($this->recipeRelations());
 
         $hoch = $this->hochrechnung($recipe, $optionen);
         $optionen['faktor'] = $hoch['faktor'];
@@ -851,6 +860,12 @@ class ReportExportService
     }
 
     /** @return list<string> */
+    /** Relationen, die {@see rezeptDatenFuer} am Rezept erwartet (zum gebündelten Vorladen). */
+    public function rezeptRelationen(): array
+    {
+        return $this->recipeRelations();
+    }
+
     private function recipeRelations(): array
     {
         return [
