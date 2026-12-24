@@ -835,6 +835,7 @@ class SpeisekarteService
                     }
                     $positionen[] = [
                         'typ' => $pos->type,
+                        'ref' => 'p' . $pos->id . ($pos->concept_id !== null ? ':c' . $pos->concept_id : ($pos->recipe_id !== null ? ':r' . $pos->recipe_id : '')),   // siehe PreisKennungen
                         'name' => $this->positionName($pos),
                         'consumer_text' => $pos->consumer_text,
                         // Werkstrang M Phase D: Wahl-Gruppe daten-fertig mitgeben (Grouping-Optik im Renderer folgt).

@@ -22,7 +22,7 @@ use Platform\FoodAlchemist\Models\FoodAlchemistSpeiseplan;
  *  - Betrieb: die betriebs-scopte {@see FoodAlchemistPresentation} (`snapshot_json`) → Betriebs-Lane.
  *
  * Verfahren: EINGEFRORENE Preise ({@see PresentationService::preisPfade}) gegen die AKTUELL live
- * gerechneten derselben Ausgabe ({@see PresentationService::livePreisIndex}) — matched über eine
+ * gerechneten derselben Ausgabe ({@see PresentationService::liveSnapshot}) — matched über eine
  * stabile Positions-Identität. Kein Preis-Index-Schema, keine ID-Verdrahtung: derselbe Walker
  * liest beide Seiten. Preislose Ausgaben (Speiseplan ohne `price_display`) liefern nichts →
  * keine Drift → kein Fehlalarm. Republish = neu einfrieren = Drift weg.
@@ -60,13 +60,17 @@ class AusgabeDriftService
                 $liveSettings['outlet'] = $outlet;
             }
             try {
-                $live = $this->presentations->livePreisIndex($team, $a['doc_type'], $a['doc_id'], $liveSettings);
+                $liveSnap = $this->presentations->liveSnapshot($team, $a['doc_type'], $a['doc_id'], $liveSettings);
             } catch (\Throwable $e) {
                 continue;   // Doc gelöscht/nicht mehr sichtbar → keine Drift-Aussage
             }
 
+            // Zeilen über stabile Kennungen paaren, nicht über die Position (sonst meldet eine eingefügte Zeile falsche Drift).
+            $live = $this->presentations->preisPfade($liveSnap);
+            $paare = array_flip(\Platform\FoodAlchemist\Support\PreisKennungen::zuordnung($a['frozen'], $liveSnap, array_keys($frozen), array_keys($live)));
             $zeilen = [];
             foreach ($frozen as $key => $f) {
+                $key = $paare[$key] ?? '';
                 if (! isset($live[$key])) {
                     continue;   // Struktur geändert (Zeile weg) — kein Preis-Drift, sondern Republish-Grund an anderer Stelle
                 }

@@ -630,7 +630,7 @@ class OfferCompositionService
                     foreach ($k->format->slots as $fs) {
                         if ($fs->type === 'concept' && $fs->concept !== null) {
                             $ed = $fs->concept;
-                            $edZeile = ['typ' => 'concept', 'name' => $ed->consumer_name ?: $ed->name, 'claim' => $ed->claim ?: null,
+                            $edZeile = ['typ' => 'concept', 'ref' => 'f' . $fs->id . ':c' . $ed->id, 'name' => $ed->consumer_name ?: $ed->name, 'claim' => $ed->claim ?: null,
                                 'text' => trim((string) $ed->description) ?: null,
                                 'preis_pp' => $ed->price_per_person_cache !== null ? (float) $ed->price_per_person_cache : null,
                                 'preis_vorlaeufig' => $ed->price_incomplete === true,
@@ -650,6 +650,7 @@ class OfferCompositionService
                         $bZeile = [
                             'id' => (int) $b->id,
                             'type' => $b->type,
+                            'ref' => 'b' . $b->id . ($b->concept_id !== null ? ':c' . $b->concept_id : ($b->recipe_id !== null ? ':r' . $b->recipe_id : '')),   // siehe PreisKennungen
                             'label' => $this->blockLabel($b),
                             'wording' => $b->wording,
                             'ist_header' => str_starts_with((string) $b->type, 'header'),

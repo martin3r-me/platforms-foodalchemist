@@ -11,7 +11,7 @@ use Platform\FoodAlchemist\Services\Foodbook\FoodbookService;
 /** MCP-Steuerbarkeit · D7: einen Foodbook-Block bearbeiten (Label/Text/Menge/Preis/Sichtbarkeit). */
 class FoodbookBlocksPutTool extends FoodAlchemistTool implements ToolContract, ToolMetadataContract
 {
-    private const FELDER = ['label', 'customer_text', 'interne_bemerkung', 'recipe_id', 'quantity', 'price_value', 'price_basis', 'visible', 'level', 'presentation_id'];   // presentation_id: Dienst lehnt ab (B7)
+    private const FELDER = ['label', 'customer_text', 'wording', 'interne_bemerkung', 'recipe_id', 'quantity', 'price_value', 'price_basis', 'visible', 'level', 'presentation_id'];   // presentation_id: Dienst lehnt ab (B7)
 
     public function getName(): string
     {
@@ -20,8 +20,11 @@ class FoodbookBlocksPutTool extends FoodAlchemistTool implements ToolContract, T
 
     public function getDescription(): string
     {
-        return 'Bearbeitet einen Block eines team-eigenen Entwurf-Foodbooks (felder: label, customer_text, quantity, '
-            . 'price_value, price_basis, visible, level, recipe_id). Struktur/Preis-Wahrheit bleibt im Service.';
+        return 'Bearbeitet einen Block eines team-eigenen Entwurf-Foodbooks (felder: label, customer_text, wording, quantity, '
+            . 'price_value, price_basis, visible, level, recipe_id). Struktur/Preis-Wahrheit bleibt im Service. '
+            . 'customer_text: Text für den Kunden. Bei Überschriften und Texten erscheint NUR dieses Feld, label nicht. Bei concept_ref/recipe_ref: ist wording gesetzt (auch leer), steht er als Beschreibung UNTER dem Namen; ohne wording ERSETZT er den Namen. '
+            . 'wording: Nur concept_ref/recipe_ref: Name für den Kunden in diesem Foodbook. Leerer Text = eigener Name des Gerichts/Konzepts, customer_text steht dann als Beschreibung darunter. '
+            . 'price_value wirkt nur an Preis-Köpfen; bei recipe_ref wird er abgelehnt (Preis kommt aus der Standard-Darreichung).';
     }
 
     public function getSchema(): array

@@ -83,6 +83,7 @@
 <html lang="de">
 <head>
     <meta charset="utf-8">
+    <script>document.documentElement.classList.add('pt-js');</script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $snapshot['title'] ?? 'Präsentation' }}</title>
@@ -629,8 +630,9 @@
         .pt-lightbox img { max-width: 96vw; max-height: 92vh; width: auto; border-radius: 4px; box-shadow: 0 20px 80px rgba(0,0,0,.6); }
 
         /* Scroll-Reveal */
-        .pt-reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
-        .pt-reveal.pt-in { opacity: 1; transform: none; }
+        /* Nur mit JavaScript ausblenden (html.pt-js), sonst bliebe die Seite ohne Skript leer. */
+        .pt-js .pt-reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
+        .pt-js .pt-reveal.pt-in { opacity: 1; transform: none; }
         @media (prefers-reduced-motion: reduce) { .pt-reveal { opacity: 1 !important; transform: none !important; transition: none; } }
 
         @media print {
@@ -731,11 +733,12 @@
     <script>
         (function () {
             // Scroll-Reveal
+            // threshold 0: bei sehr langen Kapiteln sind nie 6 % gleichzeitig sichtbar, sie blieben am Handy leer.
             var els = document.querySelectorAll('.pt-reveal');
             if ('IntersectionObserver' in window && els.length) {
                 var io = new IntersectionObserver(function (entries) {
                     entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('pt-in'); io.unobserve(en.target); } });
-                }, { rootMargin: '0px 0px -8% 0px', threshold: 0.06 });
+                }, { rootMargin: '0px 0px -8% 0px', threshold: 0 });
                 els.forEach(function (e) { io.observe(e); });
             } else { els.forEach(function (e) { e.classList.add('pt-in'); }); }
 
