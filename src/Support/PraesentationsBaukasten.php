@@ -3,6 +3,7 @@
 namespace Platform\FoodAlchemist\Support;
 
 use Platform\FoodAlchemist\Models\FoodAlchemistConceptSlot;
+use Platform\FoodAlchemist\Models\FoodAlchemistFormatSlot;
 
 /**
  * Baukasten-Block „Angebot zusammenstellen“ (Dominique 24.12.2026): aus Paketen und einzelnen Speisen des Dokuments ein
@@ -15,6 +16,8 @@ use Platform\FoodAlchemist\Models\FoodAlchemistConceptSlot;
  *  - Konzept mit Wahlgruppen („… (1 aus 5)“ im Titel der Konzept-Position) = Baukasten: je Gruppe wählen, „Alternative …“ gehört
  *    zur Gruppe davor (Preisunterschied), nicht verpflichtende Gruppen sind Zusätze. Heißt ein Konzept „Baukasten“, ohne
  *    Wahlgruppen zu haben, sind seine Pakete einzeln buchbar, sein Summenpreis ist dann kein Angebot.
+ *  - Format mit Tauschregel (Format.module_rule): zusätzlich „Eigenes …“ aus den Paketen aller Editionen des Kapitels, frei ab einer
+ *    Mindestzahl oder je Gang eines. Die fertigen Editionen bleiben wählbar.
  */
 final class PraesentationsBaukasten
 {
@@ -32,6 +35,7 @@ final class PraesentationsBaukasten
             return $snapshot;
         }
         $k = $snapshot['preis_kennungen'] ?? [];
+        $snapshot = self::mitModulen($snapshot, $k);
         $slotIds = [];   // Konzept-Positionen der Pakete, die in den Blöcken stehen
         foreach ($k as $kennung) {
             if (preg_match('/\|s(\d+):c\d+$/', (string) $kennung, $m)) {
@@ -50,6 +54,114 @@ final class PraesentationsBaukasten
         }
 
         return $snapshot;
+    }
+
+    /**
+     * Tauschregel des Formats an das Kapitel hängen, das seine Editionen zeigt: `module` = Regel, Mindestzahl und je Paket-Zeile
+     * [Block, Zeile, Gang]. Preise bleiben in den Zeilen, damit Überschreibungen beim Veröffentlichen gelten.
+     */
+    private static function mitModulen(array $snapshot, array $k): array
+    {
+        $formatSlots = $paketSlots = [];
+        foreach ($k as $pfad => $kennung) {
+            if (preg_match('/^(?:k\d+)?f(\d+):c\d+$/', (string) $kennung, $m)) {
+                $formatSlots[(string) $pfad] = (int) $m[1];
+            } elseif (preg_match('/\|s(\d+):c\d+$/', (string) $kennung, $m)) {
+                $paketSlots[(string) $pfad] = (int) $m[1];
+            }
+        }
+        $regeln = $formatSlots === [] ? collect() : FoodAlchemistFormatSlot::query()->withTrashed()->whereIn('id', array_unique($formatSlots))->with('format')->get()
+            ->filter(fn ($s) => $s->format?->module_rule !== null)->keyBy('id');
+        if ($regeln->isEmpty()) {
+            return $snapshot;
+        }
+        $rollen = FoodAlchemistConceptSlot::query()->whereIn('id', array_unique($paketSlots))->get(['id', 'role', 'is_pflicht'])->keyBy('id');
+        foreach ($snapshot['content']['sections'] ?? [] as $si => $s) {
+            $format = null;
+            $module = [];
+            foreach ($s['blocks'] ?? [] as $bi => $b) {
+                $slot = $regeln->get($formatSlots["s{$si}.b{$bi}"] ?? 0);
+                if ($slot === null) {
+                    continue;
+                }
+                $format = $slot->format;
+                foreach ($b['items'] ?? [] as $ii => $it) {
+                    $position = $rollen->get($paketSlots["s{$si}.b{$bi}.i{$ii}"] ?? 0);
+                    if (($it['kind'] ?? '') === 'paket' && $position !== null) {
+                        $module[] = [(int) $bi, (int) $ii, (string) $position->role, $position->is_pflicht === false];
+                    }
+                }
+            }
+            if ($format !== null && count($module) > 1) {
+                $snapshot['content']['sections'][$si]['module'] = ['regel' => $format->module_rule, 'min' => max(1, (int) $format->module_min), 'pakete' => $module];
+            }
+        }
+
+        return $snapshot;
+    }
+
+    /** Eintrag „Eigenes …“ eines Kapitels mit Tauschregel, sonst null. Nummer einer Wahl = Block × 1000 + Zeile. */
+    private static function modulEintrag(int $si, array $s): ?array
+    {
+        $titel = trim((string) ($s['title'] ?? ''));
+        $wahl = $tags = [];
+        foreach ($s['module']['pakete'] ?? [] as [$bi, $ii, $rolle, $zusatz]) {
+            $b = $s['blocks'][$bi] ?? [];
+            $it = $b['items'][$ii] ?? [];
+            $preis = round((float) ($it['price'] ?? 0), 2);
+            if ($preis <= 0) {
+                continue;
+            }
+            // „TASTE & FLY Flughafen · Asien“ steht schon unter seiner Edition, hier reicht „Asien“
+            $name = trim((string) $it['label']);
+            $name = stripos($name, $titel) === 0 && str_contains($name, ' · ') ? trim((string) preg_replace('/^.*? · /u', '', $name)) : $name;
+            $wahl[] = ['nr' => $bi * 1000 + $ii, 'n' => $name, 'p' => $preis, 'o' => trim((string) preg_replace('/\s*„[^“]*“/u', '', self::kurz((string) ($b['label'] ?? ''), $titel))), 'rolle' => $rolle, 'zusatz' => $zusatz, 'b' => $bi];
+            foreach ($b['tags'] ?? [] as $g => $werte) {
+                $tags[$g] = array_values(array_unique([...($tags[$g] ?? []), ...$werte]));
+            }
+        }
+        if (count($wahl) < 2) {
+            return null;
+        }
+        $wie = array_count_values(array_map(fn ($w) => mb_strtolower($w['n']), $wahl));
+        $zeile = fn ($w) => [$w['nr'], $w['n'] . (($wie[mb_strtolower($w['n'])] ?? 0) > 1 && $w['o'] !== '' ? ' (' . $w['o'] . ')' : ''), $w['p'], $w['o']];
+        $regel = $s['module']['regel'];
+        $min = (int) $s['module']['min'];
+        if ($regel === 'je_gang') {
+            $gruppen = [];
+            foreach (array_filter(array_unique(array_column($wahl, 'rolle')), 'strlen') as $rolle) {
+                $da = array_values(array_filter($wahl, fn ($w) => $w['rolle'] === $rolle));
+                // Hat eine Edition zwei Pakete im selben Gang, bleiben es zwei
+                $gruppen[] = ['t' => mb_convert_case(str_replace('_', ' ', $rolle), MB_CASE_TITLE), 'n' => max(array_count_values(array_column($da, 'b'))),
+                    'z' => ! in_array(false, array_column($da, 'zusatz'), true), 'w' => array_map($zeile, $da)];
+            }
+            $ab = array_sum(array_map(fn ($g) => $g['z'] ? 0 : self::guenstigste(array_column($g['w'], 2), $g['n']), $gruppen));
+        } else {
+            $gruppen = [['t' => 'Paket', 'n' => $min, 'z' => false, 'w' => array_map($zeile, $wahl)]];
+            $ab = self::guenstigste(array_column($wahl, 'p'), $min);
+        }
+
+        return $gruppen === [] ? null : ['id' => $si . '-m', 'n' => 'Eigenes ' . $titel, 'p' => round($ab, 2), 'art' => 'module', 'regel' => $regel, 'min' => $min,
+            'tags' => $tags, 's' => implode(' ', array_column($wahl, 'n')), 'g' => $gruppen];
+    }
+
+    private static function guenstigste(array $preise, int $n): float
+    {
+        sort($preise);
+
+        return (float) array_sum(array_slice($preise, 0, $n));
+    }
+
+    /** Konzeptname ohne den Kapitelnamen davor („TASTE & FLY 01 – Favourites“ ⇒ „01 – Favourites“), solange der Rest noch etwas sagt. */
+    public static function kurz(string $name, string $titel): string
+    {
+        $name = trim($name);
+        if ($titel === '' || mb_stripos($name, $titel) !== 0) {
+            return $name;
+        }
+        $rest = trim((string) preg_replace('/^[\s\-–—·.:]+/u', '', mb_substr($name, mb_strlen($titel))));
+
+        return preg_match('/\p{L}{3,}/u', $rest) === 1 ? $rest : $name;
     }
 
     /** @return list<array{titel:string, anzahl:int, zusatz:bool, wahl:list<array{i:int, plus:float}>}> */
@@ -118,6 +230,10 @@ final class PraesentationsBaukasten
         foreach ($sections as $si => $s) {
             $kapitel = (string) ($s['title'] ?? '');
             $bereich = (int) ($s['depth'] ?? 0) === 0 ? $kapitel : $bereich;
+            $eigenes = isset($s['module']) ? self::modulEintrag((int) $si, $s) : null;
+            if ($eigenes !== null) {
+                $out[] = $eigenes + ['b' => $bereich, 'k' => $kapitel];
+            }
             foreach ($s['blocks'] ?? [] as $bi => $b) {
                 $kind = $b['kind'] ?? '';
                 $label = trim((string) ($b['label'] ?? ''));
@@ -142,6 +258,10 @@ final class PraesentationsBaukasten
                 }
                 foreach ($b['items'] ?? [] as $ii => $it) {
                     $p = (float) ($it['price'] ?? 0);
+                    // Verlangt die Regel des Formats mehr als ein Paket, gibt es sie nur in „Eigenes …“
+                    if (($it['kind'] ?? '') === 'paket' && $eigenes !== null && ($eigenes['regel'] === 'je_gang' || $eigenes['min'] > 1)) {
+                        continue;
+                    }
                     if ($p > 0 && in_array($it['kind'] ?? '', ['paket', 'gericht'], true)) {
                         $speise = $it['kind'] === 'gericht';
                         $out[] = ['id' => "{$si}-{$bi}-{$ii}", 'n' => (string) $it['label'], 'p' => round($p, 2), 'art' => $speise ? 'speise' : 'paket',
@@ -201,10 +321,20 @@ final class PraesentationsBaukasten
         $angebot = array_column(self::eintraege($sections), null, 'id');
         $ziele = [];
         foreach (array_slice(explode(',', $auswahl), 0, self::MAX_POSITIONEN) as $teil) {
-            if (! preg_match('/^(\d+-\d+(?:-\d+)?)(?:\*(\d+(?:\.5)?))?(?::([\d.]+))?$/', $teil, $m) || ! isset($angebot[$m[1]])) {
+            if (! preg_match('/^(\d+-(?:m|\d+(?:-\d+)?))(?:\*(\d+(?:\.5)?))?(?::([\d.]+))?$/', $teil, $m) || ! isset($angebot[$m[1]])) {
                 continue;
             }
             $e = $angebot[$m[1]];
+            if ($e['art'] === 'module') {
+                foreach (self::gewaehlteModule($e, array_map('intval', array_filter(explode('.', $m[3] ?? ''), 'strlen'))) as $nr) {
+                    $kennung = (string) ($k['s' . (int) $e['id'] . '.b' . intdiv($nr, 1000) . '.i' . ($nr % 1000)] ?? '');
+                    if (preg_match('/:c(\d+)$/', $kennung, $c)) {
+                        $ziele[] = ['concept_id' => (int) $c[1], 'persons' => $pax, 'ohne_optionale' => true];
+                    }
+                }
+
+                continue;
+            }
             [$si, $bi, $ii] = array_pad(explode('-', $e['id']), 3, null);
             $kennung = (string) ($k["s{$si}.b{$bi}" . ($ii !== null ? ".i{$ii}" : '')] ?? '');
             // Halbe und mehrfache Mengen nur bei einzelnen Speisen, Pakete bleiben ganz
@@ -223,6 +353,21 @@ final class PraesentationsBaukasten
         }
 
         return $ziele;
+    }
+
+    /** Nur eine vollständige Auswahl zählt: genug Pakete bzw. jeder Gang besetzt. @return list<int> */
+    private static function gewaehlteModule(array $e, array $wahl): array
+    {
+        $out = [];
+        foreach ($e['g'] as $g) {
+            $da = array_values(array_intersect(array_unique($wahl), array_column($g['w'], 0)));
+            if (! $g['z'] && count($da) < $g['n']) {
+                return [];
+            }
+            array_push($out, ...($e['regel'] === 'frei' ? $da : array_slice($da, 0, $g['n'])));
+        }
+
+        return $out;
     }
 
     /** Gewählte Speisen mit voller Portion, dazu alles Feste aus den benutzten Paketen und aus Paketen ohne Wahl. */

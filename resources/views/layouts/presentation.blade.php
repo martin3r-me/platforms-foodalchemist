@@ -77,6 +77,13 @@
             foreach ($navPakete ? \Platform\FoodAlchemist\Support\PraesentationsPaketAnker::unterpunkte($sec) : [] as $p) {
                 $navItems[] = $p + ['depth' => min($tiefe + 1, 2), 'gruppe' => $navGruppe[$i]];
             }
+            // Kapitelbaum: Konzepte klappen unter ihrem Kapitel auf; direkt im Hauptkapitel sind sie die Unterpunkte
+            $konzepte = $navAufklappen && ! $navPakete ? \Platform\FoodAlchemist\Support\PraesentationsKonzeptMenue::unterpunkte((int) $i, $sec) : [];
+            if ($tiefe > 0) {
+                $navItems[array_key_last($navItems)]['konzepte'] = $konzepte;
+            } else {
+                foreach ($konzepte as $p) { $navItems[] = $p + ['depth' => 1, 'gruppe' => $navGruppe[$i]]; }
+            }
         }
     }
     if (count($navItems) < 2) { $nav = 'none'; }
@@ -421,6 +428,18 @@
         .pt-section-title { font-size: calc(clamp(1.7rem, 4.4vw, 2.7rem) * var(--pt-h-faktor)); margin-top: 10px; }
         .pt-depth-1 .pt-section-title { font-size: calc(clamp(1.4rem, 3.4vw, 2rem) * var(--pt-h-faktor)); }
         .pt-depth-2 .pt-section-title { font-size: calc(clamp(1.2rem, 2.8vw, 1.5rem) * var(--pt-h-faktor)); }
+        /* Lange Beschreibungen (text_einleitung): erster Satz als Einleitung, Rest in Spalten, am Handy zum Aufklappen */
+        .pt-einleitung { margin-top: 18px; }
+        .pt-einleitung p { margin: 0; }
+        .pt-einleitung-satz { max-width: 40em; color: var(--pt-text); font-size: 1.22rem; line-height: 1.5; text-wrap: pretty; }
+        .pt-einleitung .pt-einleitung-rest { margin-top: 16px; columns: 2 300px; column-gap: 48px; color: var(--pt-muted); font-size: 1rem; line-height: 1.65; }
+        .pt-einleitung-mehr { display: none; }
+        @media (max-width: 720px) {
+            .pt-einleitung-satz { font-size: 1.12rem; }
+            .pt-js .pt-einleitung:not(.pt-offen) .pt-einleitung-rest { display: none; }
+            .pt-einleitung-mehr { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--pt-primary); font: inherit; font-weight: 600; cursor: pointer; }
+        }
+        @media print { .pt-js .pt-einleitung .pt-einleitung-rest { display: block; } .pt-einleitung-mehr { display: none; } }
         .pt-section-text { color: var(--pt-muted); font-size: 1.06rem; margin: 14px 0 0; max-width: calc(var(--pt-lese) - 8ch); }
         .pt-section-img { width: 100%; border-radius: 6px; margin: var(--pt-gap) 0 0; aspect-ratio: 16/7; object-fit: cover; }
         .pt-section-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--pt-gap); margin: var(--pt-gap) 0 0; }
@@ -646,21 +665,32 @@
         .pt-nav-kopf > span { min-width: 0; overflow-wrap: break-word; }
         .pt-nav-pfeil { flex: none; width: 14px; height: 14px; margin-left: auto; opacity: .65; transition: transform .28s ease; }
         html:not(.pt-js) .pt-nav-pfeil { display: none; }
-        .pt-nav-gruppe.pt-offen .pt-nav-pfeil { transform: rotate(180deg); }
+        .pt-nav-gruppe.pt-offen > .pt-nav-kopf .pt-nav-pfeil, .pt-nav-zweig.pt-offen > .pt-nav-ast .pt-nav-pfeil { transform: rotate(180deg); }
         .pt-nav-falt > div { min-height: 0; overflow: hidden; }
         .pt-nav-falt > div::after { content: ""; display: block; height: 10px; }
         .pt-js .pt-nav-falt { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .28s ease, visibility .28s; }
         .pt-js .pt-nav-gruppe.pt-offen .pt-nav-falt { grid-template-rows: 1fr; visibility: visible; }
         .pt-nav-gruppe .pt-nav-falt a { border-left: 0; border-radius: 6px; padding: 7px 10px 7px 24px; font-size: .86rem; color: var(--pt-muted); opacity: 1; }
         .pt-nav-gruppe .pt-nav-falt a.pt-d2 { padding-left: 38px; font-size: .82rem; }
+        .pt-nav-gruppe .pt-nav-falt .pt-nav-ast { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 7px 8px 7px 24px; border: 0; border-radius: 6px; background: none; color: var(--pt-muted); font: inherit; font-size: .86rem; text-align: left; cursor: pointer; }
+        .pt-nav-ast > span { min-width: 0; overflow-wrap: break-word; }
+        .pt-nav-falt .pt-nav-ast.pt-d2 { padding-left: 38px; font-size: .82rem; }
+        .pt-nav-falt .pt-nav-ast:hover { color: var(--pt-text); }
+        .pt-nav-gruppe .pt-nav-falt .pt-nav-ast.pt-active, .pt-nav-zweig.pt-offen > .pt-nav-ast { color: var(--pt-primary); font-weight: 600; }
+        .pt-nav-gruppe .pt-nav-falt .pt-nav-ast.pt-active { background: color-mix(in srgb, var(--pt-primary) 9%, var(--pt-surface)); }
+        .pt-nav-blatt > div { min-height: 0; overflow: hidden; }
+        .pt-nav-gruppe .pt-nav-falt .pt-nav-blatt a { padding-left: 38px; font-size: .82rem; }
+        .pt-nav-gruppe .pt-nav-falt .pt-nav-blatt a.pt-d3 { padding-left: 52px; }
+        .pt-js .pt-nav-blatt { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .28s ease, visibility .28s; }
+        .pt-js .pt-nav-gruppe.pt-offen .pt-nav-zweig.pt-offen .pt-nav-blatt { grid-template-rows: 1fr; visibility: visible; }
         .pt-nav-gruppe .pt-nav-falt a:hover { color: var(--pt-text); }
         .pt-nav-gruppe .pt-nav-falt a.pt-active { color: var(--pt-primary); font-weight: 600; background: color-mix(in srgb, var(--pt-primary) 9%, var(--pt-surface)); }
         .pt-nav-gruppe :focus-visible, .pt-burger:focus-visible { outline: 2px solid var(--pt-primary); outline-offset: -2px; }
         .pt-toc-panel .pt-nav-gruppe { min-width: min(280px, 70vw); }
         @media (max-width: 1023px) {
-            .pt-nav-gruppe .pt-nav-kopf, .pt-nav-gruppe .pt-nav-falt a { display: flex; align-items: center; min-height: 44px; }
+            .pt-nav-gruppe .pt-nav-kopf, .pt-nav-gruppe .pt-nav-falt a, .pt-nav-gruppe .pt-nav-falt .pt-nav-ast { display: flex; align-items: center; min-height: 44px; }
         }
-        @media (prefers-reduced-motion: reduce) { .pt-nav-gruppe .pt-nav-pfeil, .pt-js .pt-nav-gruppe .pt-nav-falt, body.pt-nav-sidebar .pt-sidebar { transition: none; } }
+        @media (prefers-reduced-motion: reduce) { .pt-nav-gruppe .pt-nav-pfeil, .pt-js .pt-nav-gruppe .pt-nav-falt, .pt-js .pt-nav-blatt, body.pt-nav-sidebar .pt-sidebar { transition: none; } }
 
         /* Lightbox */
         .pt-zoomable { cursor: zoom-in; transition: transform .45s ease; }
@@ -858,6 +888,7 @@
         .pt-bk-menge { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
         .pt-bk-menge button { width: 44px; height: 44px; border: 1px solid var(--pt-muted); border-radius: 50%; background: var(--pt-bg); color: var(--pt-text); font: inherit; font-size: 1.2rem; cursor: pointer; }
         .pt-bk-gruppen { grid-column: 1 / -1; display: grid; gap: 10px; margin-top: 8px; }
+        .pt-bk-offen { margin: 0; font-weight: 600; }
         .pt-bk-gruppen label { display: grid; gap: 4px; font-weight: 600; font-size: .92rem; min-width: 0; }
         .pt-bk-gruppen select { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--pt-muted); border-radius: 10px; background: var(--pt-bg); color: var(--pt-text); font: inherit; font-weight: 400; font-size: 16px; }
         .pt-bk-summe { grid-column: auto; margin: 0; scroll-margin-top: 72px; }
@@ -965,14 +996,24 @@
                 document.addEventListener('click', function () { toc.classList.remove('pt-open'); });
             }
 
+            // Lange Beschreibungen: am Handy steht zuerst die Einleitung
+            document.querySelectorAll('[data-pt-einleitung]').forEach(function (e) {
+                var k = document.createElement('button');
+                k.type = 'button';
+                k.className = 'pt-einleitung-mehr';
+                var zeig = function (auf) { e.classList.toggle('pt-offen', auf); k.setAttribute('aria-expanded', auf ? 'true' : 'false'); k.textContent = auf ? 'Weniger anzeigen' : 'Weiterlesen'; };
+                k.addEventListener('click', function () { zeig(!e.classList.contains('pt-offen')); });
+                zeig(false);
+                e.appendChild(k);
+            });
+
             // Kapitelbaum (nav_aufklappen): höchstens ein Hauptkapitel offen, während eines Sprungs klappt nichts von selbst.
             var ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
             var baum = (function () {
                 var gruppen = Array.prototype.slice.call(document.querySelectorAll('[data-pt-gruppe]'));
                 if (!gruppen.length) { return null; }
-                gruppen.forEach(function (g) {
-                    var a = g.querySelector('[data-pt-falt]');
-                    if (!a) { return; }
+                var zweige = Array.prototype.slice.call(document.querySelectorAll('[data-pt-zweig]'));   // Unterkapitel mit Konzepten
+                Array.prototype.slice.call(document.querySelectorAll('[data-pt-gruppe] [data-pt-falt]')).forEach(function (a) {
                     var k = document.createElement('button');
                     k.type = 'button';
                     k.className = a.className;
@@ -992,12 +1033,19 @@
                     if (r.top < b.top + rand) { kasten.scrollTop += r.top - b.top - rand; }
                     else if (r.bottom > b.bottom - rand) { kasten.scrollTop += r.bottom - b.bottom + rand; }
                 };
+                var oeffneZweig = function (z) {
+                    zweige.forEach(function (x) {
+                        x.classList.toggle('pt-offen', x === z);
+                        x.querySelector('.pt-nav-ast').setAttribute('aria-expanded', x === z ? 'true' : 'false');
+                    });
+                };
                 var oeffne = function (g) {
                     gruppen.forEach(function (x) {
                         var k = x.querySelector('button.pt-nav-kopf'), auf = x === g && !!k;
                         x.classList.toggle('pt-offen', auf);
                         if (k) { k.setAttribute('aria-expanded', auf ? 'true' : 'false'); }
                     });
+                    if (!g) { oeffneZweig(null); }
                     setTimeout(zeige, ruhig ? 0 : 320);   // nach dem Aufklappen, vorher stimmen die Höhen nicht
                 };
                 var markiere = function (link) {
@@ -1022,16 +1070,19 @@
                         if (springt || window.scrollY < 4) { return; }
                         var g = link.closest('[data-pt-gruppe]');
                         markiere(link);
+                        oeffneZweig(link.closest('[data-pt-zweig]'));
                         if (!g.classList.contains('pt-offen')) { oeffne(g); }
                     },
                     // true = nur zugeklappt, nicht springen
                     klick: function (link) {
-                        var g = link.closest('[data-pt-gruppe]'), kopf = link.tagName === 'BUTTON';
+                        var g = link.closest('[data-pt-gruppe]'), z = link.closest('[data-pt-zweig]'), ast = link.classList.contains('pt-nav-ast'), kopf = link.tagName === 'BUTTON' && !ast;
+                        if (ast && z.classList.contains('pt-offen')) { oeffneZweig(null); return true; }
                         if (kopf && g.classList.contains('pt-offen')) { oeffne(null); return true; }
                         springt = true;
                         clearTimeout(uhr);
                         uhr = setTimeout(function () { springt = false; }, 600);   // falls gar nicht gescrollt wird
                         markiere(link);
+                        oeffneZweig(z);
                         if (kopf || !g.classList.contains('pt-offen')) { oeffne(g); }
                         return false;
                     }
@@ -1054,6 +1105,7 @@
 
             // Scroll-Spy: aktives Kapitel markieren
             var secs = Array.prototype.slice.call(document.querySelectorAll('[data-pt-section]'));
+            if (baum) { secs = secs.concat(Array.prototype.slice.call(document.querySelectorAll('.pt-block[id^="pt-fund-"]'))); }   // Konzepte im Kapitelbaum
             var links = {};
             document.querySelectorAll('[data-pt-navlink]').forEach(function (a) { links[a.getAttribute('data-pt-navlink')] = a; });
             if (secs.length && Object.keys(links).length && 'IntersectionObserver' in window) {

@@ -147,6 +147,8 @@ class Editor extends Component
             // F1: Concept-Dimensionen (Facetten) am Format
             'serving_form_id' => $f->serving_form_id ?? '',
             'event_type_id' => $f->event_type_id ?? '',
+            'module_rule' => $f->module_rule ?? 'fest',
+            'module_min' => $f->module_min ?? '',
             'einsatzmoment_ids' => $f->serviceMoments->pluck('id')->all(),
             'saison_ids' => $f->seasons->pluck('id')->all(),
             'target_group_ids' => $f->targetGroups->pluck('id')->all(),

@@ -146,6 +146,20 @@
                     </div>
                 </x-fa::section>
 
+                <x-fa::section title="Module kombinieren" icon="heroicon-o-puzzle-piece" data-formate-modulregel
+                               description="Gilt im Konfigurator „Angebot zusammenstellen“ für die Pakete aller Editionen. Innerhalb eines Pakets wird nie getauscht. Veröffentlichte Links übernehmen eine Änderung beim nächsten Veröffentlichen.">
+                    <x-fa::choice name="form.module_rule" :live="false" label="Regel" :options="\Platform\FoodAlchemist\Models\FoodAlchemistFormat::MODUL_REGELN" />
+                    <div x-data class="flex flex-col gap-3">
+                        <p class="fa-t-hint" x-show="$wire.form.module_rule === 'fest'" x-cloak>Jede Edition bleibt, wie sie ist.</p>
+                        <p class="fa-t-hint" x-show="$wire.form.module_rule === 'je_gang'" x-cloak>Aus jeder Edition des Formats lässt sich je Gang ein Paket wählen. Der Gang kommt aus der Rolle im Konzept, zum Beispiel Vorspeise.</p>
+                        <div x-show="$wire.form.module_rule === 'frei'" x-cloak>
+                            <x-fa::field label="Mindestens Pakete je Gast" for="fmt-module-min" hint="Leer lassen, wenn schon ein Paket reicht.">
+                                <x-fa::input id="fmt-module-min" type="number" min="1" max="20" wire:model="form.module_min" class="max-w-32" />
+                            </x-fa::field>
+                        </div>
+                    </div>
+                </x-fa::section>
+
                 <x-fa::section title="Marken-Story" icon="heroicon-o-sparkles" description="Der Text für Kunde und Präsentation.">
                     <x-fa::textarea wire:model="form.story" rows="7" placeholder="Worum geht es in diesem Format, was erlebt der Gast …" aria-label="Marken-Story" />
                 </x-fa::section>

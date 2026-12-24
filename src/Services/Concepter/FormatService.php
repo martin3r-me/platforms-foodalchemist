@@ -27,7 +27,7 @@ class FormatService
 
     // F1: serving_form_id/event_type_id sind Format-Dimensionen (Facetten), spiegeln Concept.
     private const FELDER = ['name', 'consumer_name', 'claim', 'story', 'origin', 'customer', 'status', 'note',
-        'serving_form_id', 'event_type_id'];
+        'serving_form_id', 'event_type_id', 'module_rule', 'module_min'];
 
     /** Leer („"/0) → NULL (optionale FK). */
     private const FELDER_NULLBAR = ['serving_form_id', 'event_type_id'];
@@ -99,7 +99,7 @@ class FormatService
             'note' => $this->norm($in['note'] ?? null),
             'serving_form_id' => $this->nullbareId($in['serving_form_id'] ?? null),
             'event_type_id' => $this->nullbareId($in['event_type_id'] ?? null),
-        ]);
+        ] + $this->modulRegel($in));
         $this->syncFacetten($team, $format, $in);
 
         return $format;
@@ -137,10 +137,28 @@ class FormatService
         if (array_key_exists('name', $update)) {
             $update['name'] = trim((string) $update['name']) ?: $format->name;
         }
-        $format->update($update);
+        $format->update($this->modulRegel($in, $format) + $update);
         $this->syncFacetten($team, $format, $in);
 
         return $format->refresh();
+    }
+
+    /** Tauschregel und Mindestzahl gehören zusammen: die Mindestzahl gilt nur bei „frei“. @return array{module_rule?:?string, module_min?:?int} */
+    private function modulRegel(array $in, ?FoodAlchemistFormat $format = null): array
+    {
+        if (! array_key_exists('module_rule', $in) && ! array_key_exists('module_min', $in)) {
+            return [];
+        }
+        $regel = (string) (array_key_exists('module_rule', $in) ? $in['module_rule'] : $format?->module_rule) ?: 'fest';
+        if (! isset(FoodAlchemistFormat::MODUL_REGELN[$regel])) {
+            throw new \RuntimeException('Tauschregel unbekannt. Erlaubt: ' . implode(', ', array_keys(FoodAlchemistFormat::MODUL_REGELN)) . '.');
+        }
+        $min = array_key_exists('module_min', $in) ? $in['module_min'] : $format?->module_min;
+        if ($regel === 'frei' && $min !== null && $min !== '' && (! is_numeric($min) || (int) $min < 0 || (int) $min > 20)) {
+            throw new \RuntimeException('Die Mindestzahl Module liegt zwischen 1 und 20.');
+        }
+
+        return ['module_rule' => $regel === 'fest' ? null : $regel, 'module_min' => $regel === 'frei' && (int) $min > 0 ? (int) $min : null];
     }
 
     /**

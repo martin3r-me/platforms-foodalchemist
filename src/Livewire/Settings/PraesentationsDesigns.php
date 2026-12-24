@@ -287,7 +287,7 @@ class PraesentationsDesigns extends Component
     /** Standard-Style je Block-Typ beim Hinzufügen. */
     private const BLOCK_DEFAULTS = [
         'cover' => ['align' => 'center', 'show_cover_image' => true, 'show_logo' => true, 'show_kicker' => true],
-        'chapter_loop' => ['show_price' => true, 'show_codes' => true, 'dish_columns' => 1, 'show_chapter_image' => true, 'show_concept_images' => true, 'show_dish_photos' => false, 'show_rules' => true, 'show_block_header' => true, 'show_kicker' => true, 'kicker_haupt' => '', 'kicker_unter' => '', 'chapter_image_fit' => 'auto', 'show_chapter_logo' => true, 'chapter_logo_position' => 'unten', 'kapitel_auswahl' => 'alle', 'show_kapitel_preis' => false, 'bilder_rechts' => false],
+        'chapter_loop' => ['show_price' => true, 'show_codes' => true, 'dish_columns' => 1, 'show_chapter_image' => true, 'show_concept_images' => true, 'show_dish_photos' => false, 'show_rules' => true, 'show_block_header' => true, 'show_kicker' => true, 'kicker_haupt' => '', 'kicker_unter' => '', 'chapter_image_fit' => 'auto', 'show_chapter_logo' => true, 'chapter_logo_position' => 'unten', 'kapitel_auswahl' => 'alle', 'show_kapitel_preis' => false, 'bilder_rechts' => false, 'text_einleitung' => false],
         'dish_list' => ['show_price' => true, 'show_codes' => true, 'show_rules' => true, 'show_block_header' => true, 'dish_columns' => 1],
         'price_summary' => ['mode' => 'pro_person', 'preis_anzeige' => 'beide'],
         'preis_aufschluesselung' => ['preis_anzeige' => 'beide'],

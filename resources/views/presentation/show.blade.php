@@ -18,6 +18,10 @@
         if (($tokens['nav_umfang'] ?? 'kapitel') === 'pakete') {
             $content['sections'] = \Platform\FoodAlchemist\Support\PraesentationsPaketAnker::ankern($content['sections'] ?? []);
         }
+        // Kapitelbaum: Konzepte sind die unterste Menü-Ebene und brauchen Sprungziele.
+        if (! empty($tokens['nav_aufklappen'])) {
+            $content['sections'] = \Platform\FoodAlchemist\Support\PraesentationsKonzeptMenue::ankern($content['sections'] ?? []);
+        }
         // Finder: Konzepte mit Preis pro Person bekommen ein Sprungziel (nur wenn das Design den Block hat).
         if (\Platform\FoodAlchemist\Support\PraesentationsFinder::imLayout($layout)) {
             $content['sections'] = \Platform\FoodAlchemist\Support\PraesentationsFinder::ankern($content['sections'] ?? []);

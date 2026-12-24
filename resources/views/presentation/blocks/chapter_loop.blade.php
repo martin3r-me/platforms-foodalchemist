@@ -41,6 +41,7 @@
         $kickerHaupt = trim((string) ($style['kicker_haupt'] ?? '')) ?: 'Kapitel';
         $kickerUnter = trim((string) ($style['kicker_unter'] ?? '')) ?: 'Abschnitt';
         $kicker = $depth > 0 ? $kickerUnter : $kickerHaupt;
+        $einleitung = ($style['text_einleitung'] ?? false) ? \Platform\FoodAlchemist\Support\PraesentationsText::einleitung($s['text'] ?? null) : null;
         $logoUrl = $zeigeLogo ? ($s['logo']['url'] ?? null) : null;
     @endphp
     <section id="{{ $secId }}" class="pt-section pt-depth-{{ $depth }} pt-reveal" data-pt-section data-pt-title="{{ $s['title'] ?? '' }}">
@@ -50,7 +51,9 @@
                     @if($logoUrl && $logoOben)<img class="pt-section-logo pt-section-logo--oben" src="{{ $logoUrl }}" alt="">@endif
                     @if($showKicker)<div class="pt-kicker">{{ $kicker }}</div>@endif
                     <h2 class="pt-section-title">{{ $s['title'] ?? '' }}</h2>
-                    @if(!empty($s['text']))<p class="pt-section-text">{{ $s['text'] }}</p>@endif
+                    @if($einleitung !== null)
+                        <div class="pt-einleitung" data-pt-einleitung><p class="pt-einleitung-satz">{{ $einleitung['satz'] }}</p><p class="pt-einleitung-rest">{{ $einleitung['rest'] }}</p></div>
+                    @elseif(!empty($s['text']))<p class="pt-section-text">{{ $s['text'] }}</p>@endif
                     @if($kapitelPreis !== '')
                         @php
                             $kapEk = (! empty($snap['ansicht']['ek']) && ($s['ek']['pp'] ?? 0) > 0) ? (float) $s['ek']['pp'] : null;

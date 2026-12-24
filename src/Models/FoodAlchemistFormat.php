@@ -31,7 +31,14 @@ class FoodAlchemistFormat extends Model
 
     protected $casts = [
         'uuid' => 'string',
+        'module_min' => 'integer',
     ];
+
+    /**
+     * Tauschregel für die Module (Pakete) der Editionen. In der Spalte steht nur die Abweichung, `fest` wird als null gespeichert.
+     * Innerhalb eines Moduls wird nie getauscht. Angewendet wird sie im Konfigurator ({@see \Platform\FoodAlchemist\Support\PraesentationsBaukasten}).
+     */
+    public const MODUL_REGELN = ['fest' => 'Fest', 'frei' => 'Frei kombinieren', 'je_gang' => 'Je Gang tauschen'];
 
     /** F2: Aufbau des Formats — Concept-Referenzen + Struktur-Blöcke (header/text/spacer), sortiert. */
     public function slots(): HasMany
