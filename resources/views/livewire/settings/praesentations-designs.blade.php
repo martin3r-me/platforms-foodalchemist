@@ -352,7 +352,7 @@
                         </div>
                         <div class="flex flex-col gap-2" data-fa-finder-tags>
                             <span class="fa-t-label">Womit der Gast filtert</span>
-                            @foreach(['show_bereich' => 'Bereich (Kapitel)', 'tag_anlass' => 'Anlass (Eventtyp)', 'tag_moment' => 'Tageszeit (Einsatzmoment)', 'tag_form' => 'Serviert als (Servierform)', 'tag_saison' => 'Saison', 'tag_stil' => 'Stil (Niveau)'] + ($bt === 'baukasten' ? ['tag_kost' => 'Ernährung (vegan, vegetarisch laut Name)'] : []) as $schalter => $text)
+                            @foreach(['show_bereich' => 'Bereich (Kapitel)', 'tag_anlass' => 'Anlass (Eventtyp)', 'tag_moment' => 'Tageszeit (Einsatzmoment)', 'tag_form' => 'Serviert als (Servierform)', 'tag_saison' => 'Saison', 'tag_stil' => 'Stil (Niveau)'] + ($bt === 'baukasten' ? ['tag_kost' => 'Ernährung (vegan, vegetarisch laut Name)', 'show_budget' => 'Budget je Gast für das ganze Angebot'] : []) as $schalter => $text)
                                 <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.{{ $schalter }}">{{ $text }}</x-fa::checkbox>
                             @endforeach
                             <p class="{{ $hilfe }}">Die Tags pflegst du am Konzept. Eine Gruppe erscheint, sobald die Konzepte sich darin unterscheiden.</p>

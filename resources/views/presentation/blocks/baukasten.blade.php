@@ -9,6 +9,7 @@
         'titel' => trim((string) ($style['titel'] ?? '')) ?: 'Angebot zusammenstellen',
         'gaeste' => is_numeric($style['gaeste'] ?? null) ? max(1, min(5000, (int) $style['gaeste'])) : \Platform\FoodAlchemist\Support\PraesentationsFinder::GAESTE,
         'bereich' => (bool) ($style['show_bereich'] ?? true),
+        'budget' => (bool) ($style['show_budget'] ?? true),
         'mwst' => $content['total']['mwst_satz'] ?? null,
         'intern' => $bkIntern,
         'url' => $bkIntern && isset($publicUrl) ? $publicUrl . '/auswahl-kalkulation' : null,
