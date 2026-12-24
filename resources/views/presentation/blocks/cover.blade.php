@@ -1,6 +1,7 @@
 {{-- Cover / Hero — Vollbild-Bild (Branding-Cover) mit Overlay, sonst elegantes typografisches Cover. --}}
 @php
     $coverUrl = ($style['show_cover_image'] ?? true) ? ($branding['cover']['url'] ?? null) : null;
+    $filmUrl = $style['film']['url'] ?? null;   // Film-Loop: läuft stumm über dem Titelbild, das Bild bleibt Ersatz (Druck, wenig Bewegung)
     $logoUrl = ($style['show_logo'] ?? true) ? ($branding['logo']['url'] ?? null) : null;
     // Zeile über dem Titel: Freitext aus dem Design (z. B. Anlass, Datum, Gästezahl), leer = bisheriger Default.
     $kicker = trim((string) ($style['kicker_text'] ?? '')) ?: ($meta['kicker'] ?? 'Kulinarisches Angebot');
@@ -32,9 +33,11 @@
         $hoeheStil .= '--pt-hero-dunkel: ' . round($dunkel / 100, 2) . ';';
     }
 @endphp
-<header class="pt-hero {{ $zeigeTitel ? '' : 'pt-hero--ohne-titel' }} {{ $hoeheKlasse }} {{ $fitContain ? 'pt-hero--fit-contain' : '' }} {{ $coverUrl ? 'has-media' : 'no-media' }}"@if($hoeheStil) style="{{ $hoeheStil }}"@endif>
-    @if($coverUrl)
-        <div class="pt-hero-media"><img src="{{ $coverUrl }}" alt="" @if(($ausschnitt = \Platform\FoodAlchemist\Support\BildAusschnitt::css($branding['cover'] ?? null)) !== '')style="{{ $ausschnitt }}"@endif></div>
+<header class="pt-hero {{ $zeigeTitel ? '' : 'pt-hero--ohne-titel' }} {{ $hoeheKlasse }} {{ $fitContain ? 'pt-hero--fit-contain' : '' }} {{ $coverUrl || $filmUrl ? 'has-media' : 'no-media' }}"@if($hoeheStil) style="{{ $hoeheStil }}"@endif>
+    @if($coverUrl || $filmUrl)
+        <div class="pt-hero-media">@if($coverUrl)<img src="{{ $coverUrl }}" alt="" @if(($ausschnitt = \Platform\FoodAlchemist\Support\BildAusschnitt::css($branding['cover'] ?? null)) !== '')style="{{ $ausschnitt }}"@endif>@endif
+            @if($filmUrl)<video class="pt-hero-film" src="{{ $filmUrl }}" @if($coverUrl)poster="{{ $coverUrl }}" @endif muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1" data-pt-film></video>@endif
+        </div>
     @endif
     <div class="pt-hero-inner">
         @if($logoUrl)<img class="pt-hero-logo" src="{{ $logoUrl }}" alt="">@endif

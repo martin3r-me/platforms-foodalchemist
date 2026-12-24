@@ -1280,6 +1280,9 @@ class PresentationService
         // fehlt es dort, bleibt der Block leer (kein Rückfall aufs Design-Bild — das gehört zu einem anderen Kunden).
         $eigene = $snapshot['branding']['bilder'] ?? [];
         foreach ($snapshot['resolved_design']['layout'] ?? [] as $i => $block) {
+            if (is_array($film = $block['style']['film'] ?? null) && ($film['context_file_id'] ?? null || $film['path'] ?? null)) {   // Film-Loop der Titelseite
+                $snapshot['resolved_design']['layout'][$i]['style']['film']['url'] = $this->media->url($film['context_file_id'] ?? null, $film['path'] ?? null);
+            }
             if (($block['block_type'] ?? '') !== 'image') {
                 continue;
             }

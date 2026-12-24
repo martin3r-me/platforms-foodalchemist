@@ -33,7 +33,7 @@ final class PraesentationsDesignWerte
     /** Schalter (bool) je Block-Typ. */
     public const SCHALTER = [
         'cover' => ['show_kicker'],
-        'chapter_loop' => ['show_concept_images', 'show_rules', 'show_block_header', 'show_kicker', 'show_chapter_logo', 'show_kapitel_preis'],
+        'chapter_loop' => ['show_concept_images', 'show_rules', 'show_block_header', 'show_kicker', 'show_chapter_logo', 'show_kapitel_preis', 'bilder_rechts'],
         'dish_list' => ['show_rules', 'show_block_header'],
     ];
 
@@ -57,6 +57,7 @@ final class PraesentationsDesignWerte
         'chapter_loop' => ['kicker_haupt', 'kicker_unter', 'kapitel_preis_label', 'konzept_preis_label'],
         'dish_list' => ['konzept_preis_label'],
         'preis_aufschluesselung' => ['titel'],
+        'finder' => ['titel'],
     ];
 
     /**
@@ -93,6 +94,14 @@ final class PraesentationsDesignWerte
                 if ($kt !== null && (! is_string($kt) || mb_strlen($kt) > self::KICKER_MAX)) {
                     $fehler[] = $pfad . 'kicker_text muss Text mit höchstens ' . self::KICKER_MAX . ' Zeichen sein';
                 }
+            }
+            if ($typ === 'cover' && isset($stil['film']) && ! (is_array($stil['film']) && array_diff(array_keys($stil['film']), ['context_file_id', 'path', 'url']) === []
+                && (is_numeric($stil['film']['context_file_id'] ?? null) || is_string($stil['film']['path'] ?? null)))) {
+                $fehler[] = $pfad . 'film muss {context_file_id, path} sein (hochladen per foodalchemist.bilder.UPLOAD ziel=design_film)';
+            }
+            $gaeste = $typ === 'finder' ? ($stil['gaeste'] ?? '') : '';
+            if ($gaeste !== '' && filter_var($gaeste, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 9999]]) === false) {
+                $fehler[] = $pfad . 'gaeste muss eine ganze Zahl 1–9999 sein';
             }
             foreach (self::BLOCK_WAHL[$typ] ?? [] as $key => $erlaubt) {
                 self::wahl($stil[$key] ?? null, $erlaubt, $pfad . $key, $fehler);

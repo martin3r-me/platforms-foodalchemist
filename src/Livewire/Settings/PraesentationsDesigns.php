@@ -158,6 +158,38 @@ class PraesentationsDesigns extends Component
         }
     }
 
+    /** Upload-Puffer für den Film-Loop der Titelseite. */
+    public $filmUpload = null;
+
+    public function updatedFilmUpload(): void
+    {
+        if ($this->schreibenAbgewiesen('updatedFilmUpload')) {   // Spec 65: Upload-Hook legt die Datei sofort ab
+            $this->reset('filmUpload');
+
+            return;
+        }
+        $i = $this->selectedBlockIndex;
+        if ($i === null || ($this->layout[$i]['block_type'] ?? '') !== 'cover' || $this->filmUpload === null) {
+            return;
+        }
+        \Platform\FoodAlchemist\Support\FilmUpload::pruefen($this, 'filmUpload');
+        try {
+            $this->layout[$i]['style']['film'] = app(PresentationDesignService::class)->storeBlockFilm($this->team(), $this->filmUpload);
+            $this->markiereGeaendert();
+        } catch (\Throwable $e) {
+            $this->fehler = $e->getMessage();
+        }
+        $this->reset('filmUpload');
+    }
+
+    public function filmEntfernen(int $i): void
+    {
+        if (isset($this->layout[$i]['style']['film'])) {
+            unset($this->layout[$i]['style']['film']);
+            $this->markiereGeaendert();
+        }
+    }
+
     /** @var array<string,mixed> */
     public array $tokens = [];
 
@@ -213,7 +245,7 @@ class PraesentationsDesigns extends Component
     /** Jede Änderung an Design-Daten (nicht an Ansichts-Zustand) macht den Editor „schmutzig". */
     public function updated($property, $value = null): void
     {
-        $ansicht = ['previewType', 'previewSourceId', 'vorschauEk', 'selectedBlockIndex', 'blockImageUpload', 'cssBrief', 'status', 'fehler', 'ungespeichert'];
+        $ansicht = ['previewType', 'previewSourceId', 'vorschauEk', 'selectedBlockIndex', 'blockImageUpload', 'filmUpload', 'cssBrief', 'status', 'fehler', 'ungespeichert'];
         foreach ($ansicht as $p) {
             if ($property === $p || str_starts_with((string) $property, $p . '.')) {
                 return;
@@ -252,7 +284,7 @@ class PraesentationsDesigns extends Component
     /** Standard-Style je Block-Typ beim Hinzufügen. */
     private const BLOCK_DEFAULTS = [
         'cover' => ['align' => 'center', 'show_cover_image' => true, 'show_logo' => true, 'show_kicker' => true],
-        'chapter_loop' => ['show_price' => true, 'show_codes' => true, 'dish_columns' => 1, 'show_chapter_image' => true, 'show_concept_images' => true, 'show_dish_photos' => false, 'show_rules' => true, 'show_block_header' => true, 'show_kicker' => true, 'kicker_haupt' => '', 'kicker_unter' => '', 'chapter_image_fit' => 'auto', 'show_chapter_logo' => true, 'chapter_logo_position' => 'unten', 'kapitel_auswahl' => 'alle', 'show_kapitel_preis' => false],
+        'chapter_loop' => ['show_price' => true, 'show_codes' => true, 'dish_columns' => 1, 'show_chapter_image' => true, 'show_concept_images' => true, 'show_dish_photos' => false, 'show_rules' => true, 'show_block_header' => true, 'show_kicker' => true, 'kicker_haupt' => '', 'kicker_unter' => '', 'chapter_image_fit' => 'auto', 'show_chapter_logo' => true, 'chapter_logo_position' => 'unten', 'kapitel_auswahl' => 'alle', 'show_kapitel_preis' => false, 'bilder_rechts' => false],
         'dish_list' => ['show_price' => true, 'show_codes' => true, 'show_rules' => true, 'show_block_header' => true, 'dish_columns' => 1],
         'price_summary' => ['mode' => 'pro_person', 'preis_anzeige' => 'beide'],
         'preis_aufschluesselung' => ['preis_anzeige' => 'beide'],
@@ -261,6 +293,7 @@ class PraesentationsDesigns extends Component
         'text' => ['text' => ''],
         'heading' => ['text' => ''],
         'image' => ['context_file_id' => null, 'path' => null, 'alt' => ''],
+        'finder' => ['titel' => '', 'gaeste' => 80],
         'spacer' => ['height' => 24],
         'cta' => [],
         // Spec 94: Konfigurator-Schritte
@@ -275,7 +308,7 @@ class PraesentationsDesigns extends Component
     public const BLOCK_LABELS = [
         'cover' => 'Titelseite', 'chapter_loop' => 'Alle Kapitel', 'dish_list' => 'Gerichteliste',
         'price_summary' => 'Preis je Person', 'preis_aufschluesselung' => 'Preis-Aufschlüsselung (Angebot)', 'legend' => 'Legende (LMIV)', 'grid' => 'Wochenraster',
-        'text' => 'Text', 'heading' => 'Überschrift', 'image' => 'Bild', 'spacer' => 'Abstand', 'cta' => 'Kontakt-Aufruf',
+        'text' => 'Text', 'heading' => 'Überschrift', 'image' => 'Bild', 'finder' => 'Finder (Gäste und Budget)', 'spacer' => 'Abstand', 'cta' => 'Kontakt-Aufruf',
         'konfig_konzepte' => 'Konfigurator: Konzepte', 'konfig_tageszeit' => 'Konfigurator: Tageszeit', 'konfig_addons' => 'Konfigurator: Add-ons', 'konfig_getraenke' => 'Konfigurator: Getränke',
         'konfig_zusammenfassung' => 'Konfigurator: Preis und Gäste', 'konfig_anfrage' => 'Konfigurator: Anfrage',
     ];
