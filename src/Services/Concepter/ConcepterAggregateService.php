@@ -114,9 +114,13 @@ class ConcepterAggregateService
      */
     public function conceptAggregat(FoodAlchemistConcept $concept): array
     {
-        $mitMenge = $this->conceptPositionen($concept);
+        $alle = $this->conceptPositionen($concept);
+        // Übergabe A2.4 auch im Einkauf (24.12.2026): optionale Positionen zählen nicht in die Summen je Person
+        // (EK, VK-Summe, Gewicht, Nährwerte, Zeit) — wie im Konzeptpreis. Allergene und n_gerichte bleiben über ALLE
+        // Positionen: der Gast kann die optionale Position essen.
+        $gezaehlt = $alle->reject(fn (array $r) => $r['optional'])->values();
 
-        return ['n_slots' => $concept->slots->count()] + $this->aggregat($mitMenge);
+        return ['n_slots' => $concept->slots->count()] + $this->aggregat($gezaehlt, $alle);
     }
 
     /**
@@ -130,10 +134,16 @@ class ConcepterAggregateService
      * dort abgeschnitten statt endlos zu rekursieren. Pfad-, nicht global: dasselbe Paket in
      * zwei Slots zählt zweimal, wie beim Preis.
      *
+     * Liefert IMMER alle Positionen (Allergen-/Diät-Rollup, Deklarationsblatt: der Gast kann auch Optionales essen).
+     * `optional` = true, wenn die Position nach Übergabe A2.4 außerhalb der Summen liegt — dieselbe Regel wie der Preis
+     * ({@see FoodAlchemistConcept::optionaleAusserhalb()} und `is_pflicht === false`), je Ebene: ein optionales Paket
+     * markiert alle seine Positionen, in einem Pflicht-Paket nur dessen eigene optionale.
+     *
      * @param  array<int, true>  $pfad  intern: Concept-IDs der Vorfahren
-     * @return Collection<int, array{gericht: object, quantity: ?float, unit: ?object, darreichung: mixed}>
+     * @param  bool  $optionalVonOben  intern: der Slot, der dieses Concept einbettet, ist optional
+     * @return Collection<int, array{gericht: object, quantity: ?float, unit: ?object, darreichung: mixed, optional: bool}>
      */
-    public function conceptPositionen(FoodAlchemistConcept $concept, array $pfad = []): Collection
+    public function conceptPositionen(FoodAlchemistConcept $concept, array $pfad = [], bool $optionalVonOben = false): Collection
     {
         $pfad[(int) $concept->id] = true;
         // load() statt loadMissing(): erzwingt den vollen Recipe-Spalten-Satz, auch wenn
@@ -148,15 +158,17 @@ class ConcepterAggregateService
         ]);
 
         $mitMenge = collect();
+        $optionaleAusserhalb = FoodAlchemistConcept::optionaleAusserhalb($concept->slots);
         foreach ($concept->slots as $slot) {
             $slot->setRelation('concept', $concept); // Resolver braucht die Konzept-Servierform ohne Lazy-Load
+            $optional = $optionalVonOben || ($optionaleAusserhalb && $slot->is_pflicht === false);
             if ($slot->embedded_concept_id !== null && $slot->embeddedConcept) {
                 if (! isset($pfad[(int) $slot->embedded_concept_id])) {
-                    $mitMenge = $mitMenge->merge($this->conceptPositionen($slot->embeddedConcept, $pfad));
+                    $mitMenge = $mitMenge->merge($this->conceptPositionen($slot->embeddedConcept, $pfad, $optional));
                 }
             } elseif ($slot->dish) {
                 $mitMenge->push(['gericht' => $slot->dish, 'quantity' => $slot->quantity, 'unit' => $slot->unit,
-                    'darreichung' => $this->darreichungen->fuerSlot($slot)]);
+                    'darreichung' => $this->darreichungen->fuerSlot($slot), 'optional' => $optional]);
             }
         }
 
@@ -165,8 +177,11 @@ class ConcepterAggregateService
 
     // ── Kern: Aggregat über eine (gericht, quantity)-Liste ─────────────────────
 
-    /** @param Collection<int, array{gericht: object, quantity: ?float}> $mitMenge */
-    private function aggregat(Collection $mitMenge): array
+    /**
+     * @param  Collection<int, array{gericht: object, quantity: ?float}>  $mitMenge  Positionen, die in die Summen je Person zählen
+     * @param  Collection<int, array{gericht: object, quantity: ?float}>|null  $alle  alle Positionen (Allergene, n_gerichte); null = $mitMenge
+     */
+    private function aggregat(Collection $mitMenge, ?Collection $alle = null): array
     {
         $ek = 0.0;
         $vk = 0.0;
@@ -256,7 +271,7 @@ class ConcepterAggregateService
         }
 
         // Allergene: je Gericht EINMAL (Eigenschaft, nicht Portion) → dedupe.
-        $distinkt = $mitMenge->pluck('gericht')->filter()->unique('id')->values();
+        $distinkt = ($alle ?? $mitMenge)->pluck('gericht')->filter()->unique('id')->values();
 
         return [
             'n_gerichte' => $distinkt->count(),
