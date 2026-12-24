@@ -140,6 +140,30 @@ it('vergibt die Warteschlange den langen Job doppelt, zählt das fertige Ergebni
     $this->get('/p/handbuch/' . $res['token'])->assertOk()->assertSee('Zander kross braten.');
 });
 
+it('nutzt die interaktive Schlange und unterscheidet „wartet“ von „läuft“', function () {
+    config(['foodalchemist.queue.interaktiv' => 'fa-interaktiv']);
+    Queue::fake();
+    ($this->publish)();
+    Queue::assertPushedOn('fa-interaktiv', HandbuchErstellenJob::class);
+    $stand = fn () => $this->hb->status($this->rootTeam, 'foodbook', $this->fb->id)['erstellung'];
+    expect($stand()['status'])->toBe('in_arbeit')->and($stand()['laeuft_seit'])->toBeNull();
+
+    $hb = FoodAlchemistHandbuch::firstOrFail();
+    $svc = \Mockery::mock(HandbuchService::class, [
+        app(\Platform\FoodAlchemist\Services\Plattform\FoodAlchemistMediaService::class),
+        app(\Platform\FoodAlchemist\Services\Produktion\RegenerationCascadeService::class),
+        app(\Platform\FoodAlchemist\Services\Ausgabe\HandbuchQuellenService::class),
+        app(\Platform\FoodAlchemist\Services\Ausgabe\HandbuchZutatenService::class),
+    ])->makePartial();
+    $svc->shouldReceive('buildSnapshot')->once()->andReturnUsing(function (...$args) use ($stand) {
+        expect($stand()['laeuft_seit'])->not->toBeNull();
+
+        return app(HandbuchService::class)->buildSnapshot(...$args);
+    });
+    $svc->erstelle($hb);
+    expect($stand()['status'])->toBe('fertig');
+});
+
 it('Fehler im Job (Foodbook inzwischen gelöscht) wird festgehalten statt den Status hängen zu lassen', function () {
     Queue::fake();
     ($this->publish)();
@@ -183,7 +207,7 @@ it('Panel: zeigt die laufende Erstellung und sperrt erneutes Veröffentlichen', 
     Livewire::test(Panel::class, ['type' => 'foodbook', 'quelleId' => $this->fb->id])
         ->set('gueltigBis', now()->addDays(14)->toDateString())
         ->call('veroeffentlichen')
-        ->assertSee('Handbuch wird im Hintergrund erstellt')
+        ->assertSee('Handbuch wartet auf den Hintergrunddienst')
         ->assertSee('Der Link wird erreichbar, sobald es fertig ist.')
         ->assertDontSee('/p/handbuch/');
 });

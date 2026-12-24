@@ -8,7 +8,7 @@
 
     @if($fehler)<x-fa::signal tone="warn">{{ $fehler }}</x-fa::signal>@endif
     @if($inArbeit)
-        <x-fa::signal tone="info" data-handbuch-erstellung="in_arbeit">Handbuch wird im Hintergrund erstellt (gestartet {{ \Illuminate\Support\Carbon::parse($erstellung['gestartet_at'])->format('H:i') }} Uhr).
+        <x-fa::signal tone="info" data-handbuch-erstellung="in_arbeit">{{ ($erstellung['laeuft_seit'] ?? null) ? 'Handbuch wird im Hintergrund erstellt' : 'Handbuch wartet auf den Hintergrunddienst' }} (gestartet {{ \Illuminate\Support\Carbon::parse($erstellung['gestartet_at'])->format('H:i') }} Uhr).
             {{ ($status['veroeffentlicht'] ?? false) ? 'Bis es fertig ist, zeigt der Link den bisherigen Stand.' : 'Der Link wird erreichbar, sobald es fertig ist.' }}</x-fa::signal>
     @elseif(($erstellung['status'] ?? null) === 'fehler')
         <x-fa::signal tone="warn" data-handbuch-erstellung="fehler">Letzte Erstellung fehlgeschlagen: {{ $erstellung['fehler'] }}</x-fa::signal>
