@@ -209,6 +209,7 @@
                                 <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_chapter_image">Kapitel-Bilder zeigen</x-fa::checkbox>
                                 <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_concept_images" data-fa-konzept-bilder>Bilder der Konzepte zeigen</x-fa::checkbox>
                                 <x-fa::checkbox class="{{ $hakenZeile }}" title="Auf breiten Bildschirmen stehen die Kapitel- und Konzeptbilder rechts und bleiben beim Lesen sichtbar. Am Handy werden sie ein Streifen zum Wischen." wire:model.live="layout.{{ $i }}.style.bilder_rechts" data-fa-bilder-rechts>Bilder rechts neben den Speisen</x-fa::checkbox>
+                                <x-fa::checkbox class="{{ $hakenZeile }}" title="Bei langen Beschreibungen steht der erste Satz größer als Einleitung, der Rest darunter in zwei Spalten. Am Handy klappt er mit „Weiterlesen“ auf. Der Text selbst ändert sich nicht." wire:model.live="layout.{{ $i }}.style.text_einleitung" data-fa-text-einleitung>Lange Texte mit Einleitung</x-fa::checkbox>
                                 <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_kapitel_preis" data-fa-kapitel-preis>Preis je Kapitel im Kapitelkopf</x-fa::checkbox>
                             @endif
                             <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_rules">Trennlinien zwischen den Gerichten</x-fa::checkbox>
@@ -434,7 +435,7 @@
                 </div>
                 @if(($tokens['nav'] ?? 'none') !== 'none')
                     <div class="flex flex-col gap-1">
-                        <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="tokens.nav_aufklappen" data-fa-nav-aufklappen>Unterkapitel aufklappen</x-fa::checkbox>
+                        <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="tokens.nav_aufklappen" data-fa-nav-aufklappen>Unterkapitel und Konzepte aufklappen</x-fa::checkbox>
                         <p class="{{ $hilfe }}">Das Menü zeigt zuerst nur die Hauptkapitel. Beim Antippen oder Lesen klappt eines seine Unterkapitel auf.</p>
                     </div>
                 @endif

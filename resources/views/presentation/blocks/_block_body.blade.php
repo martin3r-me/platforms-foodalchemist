@@ -40,7 +40,7 @@
 @php($bKind = preg_replace('/[^a-z0-9_-]/', '', strtolower((string) ($b['kind'] ?? ''))))
 @php($konzeptBilder = ($style['show_concept_images'] ?? false) ? array_values(array_filter($b['images'] ?? [], fn ($bild) => ! empty($bild['url']))) : [])
 @php($spalteRechts = $konzeptBilder !== [] && ! empty($style['bilder_rechts']))
-<div @if(! empty($b['fund']))id="{{ $b['fund'] }}" @endif class="pt-block{{ $spalteRechts ? ' pt-mit-spalte' : '' }}{{ $bKind !== '' ? ' pt-block--' . $bKind : '' }}{{ $showLinien ? '' : ' pt-ohne-linien' }}">
+<div @if($blockAnker = $b['fund'] ?? $b['konzept_anker'] ?? null)id="{{ $blockAnker }}" @endif class="pt-block{{ $spalteRechts ? ' pt-mit-spalte' : '' }}{{ $bKind !== '' ? ' pt-block--' . $bKind : '' }}{{ $showLinien ? '' : ' pt-ohne-linien' }}">
     @if(!empty($b['is_header']))
         <h3 class="pt-block-header pt-block-header--header">{{ $b['label'] }}@if($showCodes && !empty($b['codes']))<span class="pt-codes">{{ implode(' ', array_map('strval', $b['codes'])) }}</span>@endif</h3>
     @elseif($bKind === 'text')

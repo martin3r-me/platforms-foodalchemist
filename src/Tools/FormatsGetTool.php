@@ -53,6 +53,7 @@ class FormatsGetTool extends FoodAlchemistTool implements ToolContract, ToolMeta
                 'id' => $f->id, 'name' => $f->name, 'consumer_name' => $f->consumer_name,
                 'claim' => $f->claim, 'story' => $f->story, 'origin' => $f->origin,
                 'customer' => $f->customer, 'status' => $f->status,
+                'module_rule' => $f->module_rule ?? 'fest', 'module_min' => $f->module_min,
                 'price_range' => $f->priceRange(),
             ],
             'editions' => $conceptSlots->values()->map(fn ($s) => [

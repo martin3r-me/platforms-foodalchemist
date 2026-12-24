@@ -18,7 +18,9 @@ class FormatsPutTool extends FoodAlchemistTool implements ToolContract, ToolMeta
 
     public function getDescription(): string
     {
-        return 'Aktualisiert die Identität eines Formats (name, consumer_name, claim, story, origin, customer, status). '
+        return 'Aktualisiert die Identität eines Formats (name, consumer_name, claim, story, origin, customer, status) und die Tauschregel der Module: '
+            . 'module_rule fest = Edition bleibt ganz | frei = Pakete aller Editionen frei kombinierbar, ab module_min Paketen je Gast | '
+            . 'je_gang = je Gang (Rolle im Konzept) ein Paket aus einer der Editionen. Wirkt im Konfigurator (Block baukasten) nach dem nächsten Veröffentlichen. '
             . 'Nur das Besitzer-Team darf pflegen (geerbte Formate sind read-only).';
     }
 
@@ -34,6 +36,8 @@ class FormatsPutTool extends FoodAlchemistTool implements ToolContract, ToolMeta
                 'story' => ['type' => 'string'],
                 'origin' => ['type' => 'string', 'enum' => ['eigen', 'gruppe', 'kunde']],
                 'customer' => ['type' => 'string'],
+                'module_rule' => ['type' => 'string', 'enum' => array_keys(\Platform\FoodAlchemist\Models\FoodAlchemistFormat::MODUL_REGELN)],
+                'module_min' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 20, 'description' => 'Nur bei module_rule=frei: kleinste Zahl Pakete je Gast, 0 = keine Mindestzahl.'],
                 'status' => ['type' => 'string', 'enum' => ['draft', 'active', 'archiviert']],
             ],
             'required' => ['format_id'],
@@ -49,7 +53,7 @@ class FormatsPutTool extends FoodAlchemistTool implements ToolContract, ToolMeta
 
         try {
             $f = app(FormatService::class)->update($team, (int) $arguments['format_id'], array_intersect_key($arguments, array_flip([
-                'name', 'consumer_name', 'claim', 'story', 'origin', 'customer', 'status',
+                'name', 'consumer_name', 'claim', 'story', 'origin', 'customer', 'status', 'module_rule', 'module_min',
             ])));
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return ToolResult::error('Format nicht sichtbar/vorhanden.', 'NOT_FOUND');
@@ -58,7 +62,8 @@ class FormatsPutTool extends FoodAlchemistTool implements ToolContract, ToolMeta
         }
 
         return ToolResult::success([
-            'format' => ['id' => $f->id, 'name' => $f->name, 'status' => $f->status, 'origin' => $f->origin],
+            'format' => ['id' => $f->id, 'name' => $f->name, 'status' => $f->status, 'origin' => $f->origin,
+                'module_rule' => $f->module_rule ?? 'fest', 'module_min' => $f->module_min],
         ]);
     }
 
