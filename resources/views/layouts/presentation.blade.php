@@ -765,7 +765,55 @@
         .pt-finder-mehr[hidden] { display: none; }
         .pt-block[id^="pt-fund-"] { scroll-margin-top: 24px; }
         .pt-block.pt-gefunden { outline: 2px solid var(--pt-primary); outline-offset: 12px; border-radius: 4px; }
+
+        /* ── Leiste oben: Reiter Foodbook/Finder, Allergene einblenden; Kalkulation im Finder (2026-12-24) ── */
+        .pt-leiste { position: sticky; top: 0; z-index: 35; display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 0 clamp(12px, 4vw, 40px); background: var(--pt-bg); border-bottom: 1px solid var(--pt-line); }
+        .pt-wrap:has(> .pt-leiste) { overflow-x: clip; }
+        .pt-leiste a, .pt-leiste button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 0; background: none; color: var(--pt-text); font: inherit; font-size: .95rem; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; }
+        .pt-leiste a[aria-current="page"] { color: var(--pt-primary); box-shadow: inset 0 -3px 0 var(--pt-primary); min-height: 56px; }
+        .pt-leiste-rest { margin-left: auto; display: flex; align-items: center; }
+        .pt-leiste button { font-size: .88rem; }
+        .pt-leiste button[data-pt-allergene] { border: 1px solid var(--pt-muted); border-radius: 999px; min-height: 40px; }
+        .pt-leiste button[aria-pressed="true"] { background: var(--pt-primary); border-color: var(--pt-primary); color: var(--pt-on-primary); }
+        .pt-leiste-legende { position: absolute; right: clamp(12px, 4vw, 40px); top: 100%; width: min(460px, calc(100% - 24px)); max-height: 60vh; overflow-y: auto; padding: 16px 18px; background: var(--pt-bg); border: 1px solid var(--pt-line); border-radius: 0 0 12px 12px; box-shadow: 0 12px 30px rgba(0,0,0,.16); }
+        .pt-leiste-legende[hidden], .pt-leiste button[hidden] { display: none; }
+        .pt-leiste-legende .pt-legend { margin: 0; padding: 0; border: 0; }
+        .pt-hat-leiste .pt-section, .pt-hat-leiste .pt-block[id^="pt-fund-"], .pt-hat-leiste .pt-item[id] { scroll-margin-top: 72px; }
+        .pt-hat-leiste .pt-mit-spalte > .pt-bildspalte { top: 76px; }
+        .pt-mit-reiter:not(.pt-ansicht-finder) .pt-finder { display: none; }
+        .pt-ansicht-finder .pt-wrap > :not(.pt-leiste):not(.pt-finder):not(.pt-footer) { display: none; }
+        .pt-ansicht-finder .pt-finder { min-height: calc(100vh - 56px); }
+        .pt-js .pt-allergenknopf:not(.pt-allergene-an) .pt-codes, .pt-js .pt-allergenknopf:not(.pt-allergene-an) .pt-wrap > .pt-measure:has(> .pt-legend) { display: none; }
+
+        .pt-finder-treffer[aria-pressed] { width: 100%; border-inline: 0; border-bottom: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+        .pt-finder-treffer[aria-pressed="true"] { box-shadow: inset 4px 0 0 var(--pt-primary); padding-left: 16px; }
+        .pt-finder-kalk { grid-column: 1 / -1; margin: 4px 0 18px; padding: clamp(16px, 3vw, 28px); background: var(--pt-bg); border: 1px solid var(--pt-line); border-radius: 14px; }
+        .pt-finder-kalk h3 { margin: 0; font-size: 1.3rem; }
+        .pt-finder-kalk h4 { margin: 24px 0 4px; font-size: 1rem; }
+        .pt-finder-kalk p { margin: 6px 0 0; }
+        .pt-finder-kalk table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: .95rem; font-variant-numeric: tabular-nums; }
+        .pt-finder-kalk th { font-weight: 600; font-size: .84rem; color: var(--pt-muted); text-align: left; }
+        .pt-finder-kalk th, .pt-finder-kalk td { padding: 7px 0; vertical-align: top; }
+        .pt-finder-kalk th + th, .pt-finder-kalk td + td { padding-left: 14px; text-align: right; white-space: nowrap; }
+        .pt-finder-kalk td { border-top: 1px solid var(--pt-line); }
+        .pt-finder-kalk td:first-child { overflow-wrap: anywhere; hyphens: auto; }   /* lange Kostenarten sprengen sonst das Handy */
+        .pt-finder-ergebnis { scroll-margin-top: 72px; }
+        .pt-finder-treffer[data-ziel] { scroll-margin-top: 60px; }
+        .pt-finder-kalk .pt-kalk-summe td { font-weight: 700; border-top: 2px solid var(--pt-text); }
+        .pt-finder-kalk .pt-kalk-intern { display: inline-block; margin-top: 24px; padding: 4px 10px; border-radius: 6px; background: var(--pt-intern); color: white; font-size: .84rem; font-weight: 600; }
+        .pt-finder-kalk details { margin-top: 14px; }
+        .pt-finder-kalk summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+        .pt-finder-kalk ul { margin: 0; padding-left: 18px; font-size: .9rem; }
+        .pt-finder-kalk a { display: inline-flex; align-items: center; min-height: 44px; color: var(--pt-primary); font-weight: 600; }
+        @media (min-width: 1100px) {
+            .pt-finder-ergebnis.pt-hat-auswahl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 40px; align-items: start; }
+            .pt-hat-auswahl .pt-finder-liste { grid-template-columns: minmax(0, 1fr); }
+            .pt-hat-auswahl > .pt-finder-kalk { grid-column: 2; grid-row: 1 / span 4; margin: 0; position: sticky; top: 72px; }
+            .pt-hat-auswahl > .pt-finder-mehr { justify-self: start; }
+        }
+        @media (max-width: 480px) { .pt-leiste { padding: 0 6px; } .pt-leiste a, .pt-leiste button { padding: 0 10px; } }
         @media print {
+            .pt-leiste { display: none; }
             .pt-hero-film, .pt-finder { display: none; }
             .pt-bildspalte { flex-wrap: wrap; overflow: visible; }
             .pt-bildspalte .pt-bildspalte-img { width: 31%; }
@@ -778,7 +826,7 @@
         <style>{!! str_replace('<', '', $customCss) !!}</style>
     @endif
 </head>
-<body data-foodalchemist-presentation="{{ $snapshot['type'] ?? '' }}" class="pt-nav-{{ $nav }} pt-text-{{ $textRaster }}"@if($auto) data-kiosk-auto="1"@endif>
+<body data-foodalchemist-presentation="{{ $snapshot['type'] ?? '' }}" class="pt-nav-{{ $nav }} pt-text-{{ $textRaster }}{{ ! empty($tokens['allergene_knopf']) ? ' pt-allergenknopf' : '' }}"@if($auto) data-kiosk-auto="1"@endif>
     {{-- EK-Schalter (2026-11-19): interne Vorschau von Foodbook und Angebot; im Link nur mit Design-Haken ek_im_link (2026-11-20). --}}
     @php
         $ekAn = ! empty($snapshot['ansicht']['ek']);
@@ -983,6 +1031,8 @@
                 if (p) { p.catch(function () {}); }
             });
 
+            @include('foodalchemist::presentation._leiste_script')
+
             // Finder: filtert die Konzepte dieser Seite nach Bereich, Budget und Tags und rechnet den Preis für die Gästezahl.
             document.querySelectorAll('[data-pt-finder]').forEach(function (f) {
                 var alle = JSON.parse(f.getAttribute('data-pt-finder')).filter(function (e) { return document.getElementById(e.ziel); });
@@ -1013,10 +1063,12 @@
                 var mehr = knopf(''), leeren = knopf('Auswahl zurücksetzen');
                 liste.after(mehr, leeren);
                 var offen = false;
+                var kalk = f.hasAttribute('data-pt-finder-kalk') ? kalkulation(f, liste, JSON.parse(f.getAttribute('data-pt-finder-kalk')), function (a) { a.addEventListener('click', springe); }) : null;
                 var euro = function (n) { return n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' }); };
                 var teil = function (ziel, art, text) { var e = document.createElement(art); e.textContent = text; ziel.appendChild(e); };
                 var springe = function (e) {
                     var t = document.getElementById(this.getAttribute('href').slice(1));
+                    zeigeAnsicht('foodbook');
                     document.querySelectorAll('.pt-gefunden').forEach(function (x) { x.classList.remove('pt-gefunden'); });
                     t.classList.add('pt-gefunden');
                     var kapitel = t.closest('.pt-reveal');
@@ -1044,16 +1096,17 @@
                         : treffer.length + (treffer.length === 1 ? ' Angebot' : ' Angebote') + ' für ' + g + (g === 1 ? ' Gast' : ' Gäste');
                     liste.textContent = '';
                     (offen ? treffer : treffer.slice(0, 9)).forEach(function (e) {
-                        var a = document.createElement('a');
+                        var a = document.createElement(kalk ? 'button' : 'a');
                         a.className = 'pt-finder-treffer';
-                        a.href = '#' + e.ziel;
+                        if (kalk) { a.type = 'button'; a.setAttribute('data-ziel', e.ziel); } else { a.href = '#' + e.ziel; }
                         teil(a, 'b', e.name);
                         teil(a, 'strong', euro(e.pp));
                         teil(a, 'small', e.bereich);
                         teil(a, 'small', euro(Math.round(e.pp * 100) * g / 100) + (e.vorlaeufig ? ' gesamt, vorläufig' : ' gesamt'));
-                        a.addEventListener('click', springe);
+                        a.addEventListener('click', kalk ? function () { kalk.waehle(e); } : springe);
                         liste.appendChild(a);
                     });
+                    if (kalk) { kalk.gaeste(g); }
                     mehr.hidden = offen || treffer.length <= 9;
                     mehr.textContent = 'Alle ' + treffer.length + ' anzeigen';
                 };

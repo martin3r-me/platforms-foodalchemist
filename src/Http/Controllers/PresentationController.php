@@ -6,6 +6,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Str;
 use Platform\Core\Http\Controllers\Controller;
+use Platform\FoodAlchemist\Services\Ausgabe\PraesentationsKalkulation;
 use Platform\FoodAlchemist\Services\Ausgabe\PresentationService;
 use Platform\FoodAlchemist\Services\Ausgabe\PresentationShareCardService;
 use Symfony\Component\HttpFoundation\Response;
@@ -34,6 +35,15 @@ class PresentationController extends Controller
             'shareCardUrl' => route('foodalchemist.presentation.share_card', ['type' => $type, 'token' => $token]),
             'appIconUrl' => $this->appIconUrl($type, $token, 180),
         ]);
+    }
+
+    /** Selbstkosten eines Finder-Konzepts für ?pax= Gäste; 404, wenn die veröffentlichte Vorlage sie nicht freigibt. */
+    public function kalkulation(string $type, string $token, PraesentationsKalkulation $kalkulation): JsonResponse
+    {
+        $daten = $kalkulation->rechne($type, $token, (string) request()->query('ziel'), (int) request()->query('pax'));
+        abort_if($daten === null, 404);
+
+        return response()->json($daten);
     }
 
     /**

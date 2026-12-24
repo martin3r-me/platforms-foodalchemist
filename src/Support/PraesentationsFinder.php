@@ -30,6 +30,28 @@ final class PraesentationsFinder
         'stil' => ['Klassisch', 'Gehoben'],
     ];
 
+    /** Trägt die Vorlage den Schalter „Selbstkosten im Link“ (nur zusammen mit der Kalkulation)? */
+    public static function selbstkosten(array $layout): bool
+    {
+        foreach ($layout as $b) {
+            if (($b['block_type'] ?? '') === 'finder' && ! empty($b['style']['kalkulation']) && ! empty($b['style']['selbstkosten'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Konzept hinter einem Sprungziel, nur wenn der Finder es in diesem Snapshot wirklich anbietet. */
+    public static function konzeptId(array $snapshot, string $ziel): ?int
+    {
+        if (! preg_match('/^pt-fund-(\d+)-(\d+)$/', $ziel, $p) || ! self::passt($snapshot['content']['sections'][(int) $p[1]]['blocks'][(int) $p[2]] ?? [])) {
+            return null;
+        }
+
+        return preg_match('/:c(\d+)$/', (string) ($snapshot['preis_kennungen']['s' . (int) $p[1] . '.b' . (int) $p[2]] ?? ''), $c) ? (int) $c[1] : null;
+    }
+
     /** Snapshot mit Finder: Tags der Konzepte an ihre Blöcke hängen (Konzept-Id aus den Preis-Kennungen, sie bleibt intern). */
     public static function mitTags(array $snapshot): array
     {
@@ -114,9 +136,9 @@ final class PraesentationsFinder
 
     /**
      * @param  array  $sections  bereits geankert
-     * @return list<array{ziel:string, name:string, bereich:string, pp:float, vorlaeufig:bool, tags:array<string, list<string>>}>
+     * @return list<array{ziel:string, name:string, bereich:string, pp:float, vorlaeufig:bool, tags:array<string, list<string>>, teile?:list<array{0:string, 1:?float}>}>
      */
-    public static function eintraege(array $sections): array
+    public static function eintraege(array $sections, bool $mitTeilen = false): array
     {
         $out = [];
         $bereich = '';
@@ -129,7 +151,10 @@ final class PraesentationsFinder
                     continue;
                 }
                 $out[] = ['ziel' => $b['fund'], 'name' => (string) $b['label'], 'bereich' => $bereich,
-                    'pp' => round((float) $b['price']['pp'], 2), 'vorlaeufig' => ! empty($b['price']['vorlaeufig']), 'tags' => $b['tags'] ?? []];
+                    'pp' => round((float) $b['price']['pp'], 2), 'vorlaeufig' => ! empty($b['price']['vorlaeufig']), 'tags' => $b['tags'] ?? []]
+                    // Pakete des Konzepts mit Kundenpreis, für die Kalkulation
+                    + ($mitTeilen ? ['teile' => array_values(array_map(fn ($i) => [(string) ($i['label'] ?? ''), isset($i['price']) ? (float) $i['price'] : null],
+                        array_filter($b['items'] ?? [], fn ($i) => ($i['kind'] ?? '') === 'paket')))] : []);
             }
         }
 

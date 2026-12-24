@@ -335,6 +335,16 @@
                         <x-fa::field label="Gäste zu Beginn" for="design-finder-gaeste">
                             <x-fa::input id="design-finder-gaeste" type="number" min="1" max="9999" wire:model.blur="layout.{{ $i }}.style.gaeste" numeric placeholder="80" class="max-w-[8rem]" />
                         </x-fa::field>
+                        <x-fa::choice name="layout.{{ $i }}.style.ansicht" label="Wo der Finder steht" :options="['reiter' => 'Eigener Reiter oben', 'block' => 'Im Dokument']" />
+                        <div class="flex flex-col gap-2" data-fa-finder-kalkulation>
+                            <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.kalkulation">Kalkulation zur Auswahl öffnen</x-fa::checkbox>
+                            @if($sb['style']['kalkulation'] ?? false)
+                                <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.selbstkosten" data-fa-finder-selbstkosten>Selbstkosten im Link zeigen</x-fa::checkbox>
+                                @if($sb['style']['selbstkosten'] ?? false)
+                                    <x-fa::notice tone="warn" title="Nur für Links an die Projektleitung">Jeder mit dem Link sieht Wareneinsatz, Lohn, Zuschläge und Deckung. Für Endkunden eine Vorlage ohne diesen Haken nehmen. Wirkt nach dem nächsten Veröffentlichen.</x-fa::notice>
+                                @endif
+                            @endif
+                        </div>
                         <div class="flex flex-col gap-2" data-fa-finder-tags>
                             <span class="fa-t-label">Womit der Gast filtert</span>
                             @foreach(['show_bereich' => 'Bereich (Kapitel)', 'tag_anlass' => 'Anlass (Eventtyp)', 'tag_moment' => 'Tageszeit (Einsatzmoment)', 'tag_form' => 'Serviert als (Servierform)', 'tag_saison' => 'Saison', 'tag_stil' => 'Stil (Niveau)'] as $schalter => $text)
@@ -420,6 +430,7 @@
                         <p class="{{ $hilfe }}">Das Menü zeigt zuerst nur die Hauptkapitel. Beim Antippen oder Lesen klappt eines seine Unterkapitel auf.</p>
                     </div>
                 @endif
+                <x-fa::checkbox class="{{ $hakenZeile }}" title="Die Kennzeichen sind zuerst ausgeblendet. Ein Knopf oben im Link zeigt sie samt Legende." wire:model.live="tokens.allergene_knopf" data-fa-allergene-knopf>Knopf „Allergene einblenden“</x-fa::checkbox>
                 <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="tokens.lightbox">
                     Bilder per Klick vergrößern
                 </x-fa::checkbox>

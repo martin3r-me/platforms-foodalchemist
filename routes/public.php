@@ -72,6 +72,13 @@ Route::post('/p/konfigurator/{token}/anfrage', [\Platform\FoodAlchemist\Http\Con
     ->middleware(['throttle:fa-konfigurator-anfrage', NoCacheHeaders::class])
     ->name('foodalchemist.presentation.konfigurator_anfrage');
 
+// Kalkulation zum Finder (nur Vorlagen mit Schalter „Selbstkosten im Link“, sonst 404). Throttle: jede Gästezahl rechnet neu.
+Route::get('/p/{type}/{token}/kalkulation', [PresentationController::class, 'kalkulation'])
+    ->whereIn('type', ['foodbook', 'angebot'])
+    ->where('token', '[A-Za-z0-9-]+')
+    ->middleware(['throttle:60,1', NoCacheHeaders::class])
+    ->name('foodalchemist.presentation.kalkulation');
+
 Route::get('/p/{type}/{token}', [PresentationController::class, 'show'])
     ->whereIn('type', ['foodbook', 'speisekarte', 'speiseplan', 'angebot', 'konfigurator'])
     ->where('token', '[A-Za-z0-9-]+')

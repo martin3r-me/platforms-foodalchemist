@@ -296,7 +296,7 @@ class PraesentationsDesigns extends Component
         'text' => ['text' => ''],
         'heading' => ['text' => ''],
         'image' => ['context_file_id' => null, 'path' => null, 'alt' => ''],
-        'finder' => ['titel' => '', 'gaeste' => 80] + self::FINDER_SCHALTER,
+        'finder' => ['titel' => '', 'gaeste' => 80, 'ansicht' => 'reiter', 'kalkulation' => false, 'selbstkosten' => false] + self::FINDER_SCHALTER,
         'spacer' => ['height' => 24],
         'cta' => [],
         // Spec 94: Konfigurator-Schritte
@@ -342,7 +342,7 @@ class PraesentationsDesigns extends Component
         'cover' => ['show_kicker' => true],
         'chapter_loop' => ['show_rules' => true, 'show_block_header' => true, 'show_kicker' => true, 'chapter_image_fit' => 'auto', 'show_chapter_logo' => true, 'chapter_logo_position' => 'unten', 'kapitel_auswahl' => 'alle'],
         'dish_list' => ['show_rules' => true, 'show_block_header' => true],
-        'finder' => self::FINDER_SCHALTER,
+        'finder' => self::FINDER_SCHALTER + ['ansicht' => 'block'],
     ];
 
     private function mitStandards(array $layout): array
@@ -355,7 +355,7 @@ class PraesentationsDesigns extends Component
     /** Breite/Text/Überschriften: fehlende Werte = bisheriger Look („normal“, Text links). */
     private function tokensMitStandards(array $tokens): array
     {
-        $tokens += ['page_width' => 'normal', 'text_align' => 'links', 'text_width' => 'normal', 'nav_umfang' => 'kapitel', 'nav_aufklappen' => false];
+        $tokens += ['page_width' => 'normal', 'text_align' => 'links', 'text_width' => 'normal', 'nav_umfang' => 'kapitel', 'nav_aufklappen' => false, 'allergene_knopf' => false];
         $tokens['typography'] = (is_array($tokens['typography'] ?? null) ? $tokens['typography'] : [])
             + ['heading_size' => 'normal', 'heading_weight' => 'normal', 'heading_tracking' => 'normal', 'konzept_text' => 'normal'];
 

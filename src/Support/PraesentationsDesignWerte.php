@@ -28,14 +28,14 @@ final class PraesentationsDesignWerte
     ];
 
     /** tokens_json-Schalter (bool). */
-    public const TOKEN_SCHALTER = ['nav_aufklappen'];   // Kapitelbaum: Unterkapitel aufklappen (2026-12-24), fehlt = aus
+    public const TOKEN_SCHALTER = ['nav_aufklappen', 'allergene_knopf'];   // Kapitelbaum: Unterkapitel aufklappen (2026-12-24), fehlt = aus
 
     /** Schalter (bool) je Block-Typ. */
     public const SCHALTER = [
         'cover' => ['show_kicker'],
         'chapter_loop' => ['show_concept_images', 'show_rules', 'show_block_header', 'show_kicker', 'show_chapter_logo', 'show_kapitel_preis', 'bilder_rechts'],
         'dish_list' => ['show_rules', 'show_block_header'],
-        'finder' => ['show_bereich', 'tag_anlass', 'tag_moment', 'tag_form', 'tag_saison', 'tag_stil'],
+        'finder' => ['show_bereich', 'tag_anlass', 'tag_moment', 'tag_form', 'tag_saison', 'tag_stil', 'kalkulation', 'selbstkosten'],
     ];
 
     public const KICKER_MAX = 120;
@@ -49,6 +49,7 @@ final class PraesentationsDesignWerte
             'konzept_preis' => ['zeile', 'betont', 'ende'],
         ],
         'dish_list' => ['konzept_preis' => ['zeile', 'betont', 'ende']],
+        'finder' => ['ansicht' => ['block', 'reiter']],
         'price_summary' => ['preis_anzeige' => ['netto', 'brutto', 'beide']],
         'preis_aufschluesselung' => ['preis_anzeige' => ['netto', 'brutto', 'beide']],
     ];

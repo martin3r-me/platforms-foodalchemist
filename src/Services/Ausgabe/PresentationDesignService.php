@@ -100,6 +100,7 @@ class PresentationDesignService
             . 'spacing:compact|comfortable|roomy; '
             . 'nav:none|anchor|sidebar (Sprungmenü/Sidebar); nav_umfang:kapitel|pakete (Menü nur mit Kapiteln oder auch mit den Paketen je Kapitel); '
             . 'nav_aufklappen:bool (Standard false; true = im Menü stehen zuerst nur die Hauptkapitel, das geöffnete klappt Unterkapitel bzw. Pakete aus; wirkt bei nav anchor und sidebar); '
+            . 'allergene_knopf:bool (Standard false; true = Allergen-Kennzeichen sind zuerst aus, ein Knopf oben blendet sie samt Legende ein; Kennzeichnung wird dafür beim Veröffentlichen mitgenommen); '
             . 'lightbox:bool (Bilder klickbar vergrößern); ek_im_link:bool (Foodbook/Angebot: Knopf „EK einblenden“ im veröffentlichten Link, jeder mit Link kann umschalten); '
             . 'band_style:grid|rondell (Kapitel-Bild-Band als Raster oder Karussell); '
             . 'speiseplan_layout:grid|liste (nur Speiseplan: Wochen-Tabelle oder Tag-Liste); '
@@ -118,7 +119,7 @@ class PresentationDesignService
             . 'chapter_loop Preis je Kapitel{show_kapitel_preis:bool (VK netto pro Person im Kapitelkopf, Format mit Alternativen = Spanne; Foodbook und Angebot), kapitel_preis_label:string (leer = „pro Person“)}; '
             . 'chapter_loop Konzeptbilder{show_concept_images:bool (Titelbild und Galerie jedes Konzepts an seinem Block, nur Foodbook)}; '
             . 'chapter_loop Bilder rechts{bilder_rechts:bool (Kapitel- und Konzeptbilder als Spalte rechts neben den Speisen, am Handy als Streifen zum Wischen; braucht show_chapter_image bzw. show_concept_images)}; '
-            . 'finder{titel:string (leer = „Was passt zu Ihrer Veranstaltung?“), gaeste:1-9999 (Vorgabe, leer = 80), show_bereich, tag_anlass, tag_moment, tag_form, tag_saison, tag_stil:bool (fehlt = an; Tags aus Eventtyp, Einsatzmomenten, Servierform, Saison und Niveau des Konzepts)} (Gäste, Bereich, Budget von bis und Tags → passende Konzepte mit Preis pro Person und Gesamtpreis; Foodbook und Angebot, nur bei Veröffentlichung mit Preisen); '
+            . 'finder{titel:string (leer = „Was passt zu Ihrer Veranstaltung?“), gaeste:1-9999 (Vorgabe, leer = 80), show_bereich, tag_anlass, tag_moment, tag_form, tag_saison, tag_stil:bool (fehlt = an; Tags aus Eventtyp, Einsatzmomenten, Servierform, Saison und Niveau des Konzepts), ansicht:block|reiter (reiter = eigene Ansicht über eine Leiste oben), kalkulation:bool (Auswahl öffnet die Kalkulation für die Gästezahl: Verkaufspreis, MwSt., Pakete), selbstkosten:bool (dazu die vollen Selbstkosten; ACHTUNG: jeder mit dem Link sieht sie, nur für Links an die Projektleitung)} (Gäste, Bereich, Budget von bis und Tags → passende Konzepte mit Preis pro Person und Gesamtpreis; Foodbook und Angebot, nur bei Veröffentlichung mit Preisen); '
             . 'chapter_loop Kicker{kicker_haupt:string (leer = „Kapitel“), kicker_unter:string (leer = „Abschnitt“)}; '
             . 'chapter_loop zusätzlich{chapter_image_fit:auto|fotoband|ganz (Kapitelbild: fotoband = Bildband 16:7 beschnitten, ganz = ganzes Bild in begrenzter Höhe an der linken Textkante, auto = ganz bei transparenten PNG/WebP, sonst Fotoband), show_chapter_logo:bool (Logo je Kapitel, hochladen per bilder.UPLOAD ziel=kapitel_logo), chapter_logo_position:oben|unten}; '
             . 'image{quelle:design|angebot_1|angebot_2|angebot_3 (angebot_N = Präsentationsbild N des Angebots, via bilder.UPLOAD ziel=angebot_bild), context_file_id, path, img_fit:cover|contain|auto, img_height:klein|mittel|gross, img_width:voll|schmal|bleed}; '
@@ -126,7 +127,7 @@ class PresentationDesignService
             . 'price_summary{mode:pro_person, preis_anzeige:netto|brutto|beide}; preis_aufschluesselung{preis_anzeige:netto|brutto|beide (Summenzeilen), titel:string (leer = „Preis-Übersicht“)} — beide für Angebot und Foodbook (mitgelieferte Designs lassen sie im Foodbook weg); legend/grid{}; '
             . 'konfig_konzepte{ansicht:raster|liste, show_bild:bool, show_ab_preis:bool}; konfig_tageszeit/konfig_getraenke/konfig_addons/konfig_anfrage{titel}; konfig_zusammenfassung{show_gesamt:bool} '
             . '(Spec 94: nur Ausgabeform konfigurator, je genau einmal; fehlende werden beim Rendern ergänzt). '
-            . 'Datengebunden & interna-frei — es gibt keinen EK-/Marge-Block.';
+            . 'Datengebunden & interna-frei: es gibt keinen EK-/Marge-Block; Ausnahme sind die ausdrücklichen Schalter finder.selbstkosten und tokens ek_im_link.';
     }
 
     /** Doku für custom_css (Stufe-2-Leinwand) — in die MCP-Schemas eingespeist. */
@@ -145,7 +146,7 @@ class PresentationDesignService
         return 'Seite: pt-page, pt-wrap, pt-footer · '
             . 'Cover: pt-hero (.has-media/.no-media/.pt-hero--ohne-titel), pt-hero-media, pt-hero-film, pt-hero-inner, pt-hero-logo, pt-kicker, pt-hero-title, pt-hero-sub, pt-hero-meta · '
             . 'Kapitel: pt-section, pt-depth-N, pt-section-head, pt-section-title, pt-section-text, pt-section-img, pt-bildspalte (-img), pt-mit-spalte · '
-            . 'Finder: pt-finder (-titel, -felder, -budget, -tags, -stand, -liste, -treffer, -mehr), pt-gefunden · '
+            . 'Finder: pt-finder (-titel, -felder, -budget, -tags, -kalk, -stand, -liste, -treffer, -mehr), pt-gefunden · '
             . 'Block: pt-block, pt-block--{concept_ref|text|header|position|recipe_ref}, pt-block-header, pt-block-header--{kind}, pt-block-sub · '
             . 'Text-Blöcke: pt-text-block (--angebot = Freitext im Angebot, --konzept = Text-Block aus dem Konzept), pt-text-block-title, pt-text-block-body · '
             . 'Zeilen: pt-line, pt-line--concept (Konzept mit Preis), pt-line--paket (Paket/Station, Label .pt-paket-name), pt-line--dish (Gericht, Label .pt-dish-name), '
