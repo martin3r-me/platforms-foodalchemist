@@ -107,6 +107,26 @@ final class KapitelAuswahl
         return array_filter($sections, fn ($s, $i) => $nummern[$i] >= $von && $nummern[$i] <= $bis, ARRAY_FILTER_USE_BOTH);
     }
 
+    /**
+     * Abschnitte, die das Layout tatsächlich als Kapitel zeigt — nur sie gehören ins Sprungmenü (sonst führt der Eintrag ins Leere).
+     *
+     * @param  list<array{block_type?:string, style?:array}>  $layout
+     * @param  array<int, array>  $sections
+     * @return array<int, true>
+     */
+    public static function gezeigt(array $layout, array $sections): array
+    {
+        $vergeben = self::vergeben($layout, $sections);
+        $gezeigt = [];
+        foreach ($layout as $block) {
+            if (($block['block_type'] ?? '') === 'chapter_loop') {
+                $gezeigt += array_fill_keys(array_keys(self::filtern($sections, is_array($block['style'] ?? null) ? $block['style'] : [], $vergeben)), true);
+            }
+        }
+
+        return $gezeigt;
+    }
+
     /** Kurzname für die Aufbau-Liste im Builder („Kapitel 2“, „Kapitel 1 bis 3“, „Übrige Kapitel“). */
     public static function titel(array $style): string
     {

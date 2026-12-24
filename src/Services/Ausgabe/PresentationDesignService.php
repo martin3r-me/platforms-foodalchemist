@@ -111,15 +111,16 @@ class PresentationDesignService
         return 'Geordnete Blockliste: [{block_type, style{}}]. block_type ∈ '
             . 'cover|chapter_loop|dish_list|price_summary|preis_aufschluesselung|legend|grid|text|heading|image|spacer|cta|konfig_konzepte|konfig_tageszeit|konfig_getraenke|konfig_addons|konfig_zusammenfassung|konfig_anfrage. '
             . 'style je Typ: '
-            . 'cover{align, show_cover_image:bool, show_logo:bool, kicker_text:string (Zeile über dem Titel, leer = „Kulinarisches Angebot“), overlay:0-60 (% Abdunkelung des Titelbilds), cover_fit:cover|contain, cover_height:10-100 (% der Fensterhöhe; Altwerte klein|mittel|gross werden weiter verstanden), cover_height_max_px:int|null, compact:bool}; '
+            . 'cover{align, show_cover_image:bool, show_logo:bool, kicker_text:string (Zeile über dem Titel, leer = „Kulinarisches Angebot“), show_kicker:bool (false = Zeile ganz weglassen), overlay:0-60 (% Abdunkelung des Titelbilds), cover_fit:cover|contain, cover_height:10-100 (% der Fensterhöhe; Altwerte klein|mittel|gross werden weiter verstanden), cover_height_max_px:int|null, compact:bool}; '
             . 'chapter_loop/dish_list{show_price:bool, show_codes:bool, show_dish_photos:bool, show_chapter_image:bool, dish_columns:1|2, show_kicker:bool, show_rules:bool (Trennlinien), show_block_header:bool (Konzeptname über der Liste), konzept_preis:zeile|betont|ende (Preis am Konzept/Paket: rechts in der Zeile, groß unter dem Namen oder groß nach den Gerichten), konzept_preis_label:string (leer = „pro Person“)}; '
             . 'chapter_loop Kapitel-Auswahl{kapitel_auswahl:alle|bereich|rest, kapitel_von:1-99, kapitel_bis:1-99|leer (= bis zum letzten) — gezählt werden Hauptkapitel ab 1 samt Unterkapiteln; rest = alle Kapitel, die kein Bereichs-Block zeigt; so lassen sich einzelne Kapitel zwischen andere Blöcke setzen, für Foodbook, Angebot und Speisekarte}; '
             . 'chapter_loop Preis je Kapitel{show_kapitel_preis:bool (VK netto pro Person im Kapitelkopf, Format mit Alternativen = Spanne; Foodbook und Angebot), kapitel_preis_label:string (leer = „pro Person“)}; '
+            . 'chapter_loop Konzeptbilder{show_concept_images:bool (Titelbild und Galerie jedes Konzepts an seinem Block, nur Foodbook)}; '
             . 'chapter_loop Kicker{kicker_haupt:string (leer = „Kapitel“), kicker_unter:string (leer = „Abschnitt“)}; '
             . 'chapter_loop zusätzlich{chapter_image_fit:auto|fotoband|ganz (Kapitelbild: fotoband = Bildband 16:7 beschnitten, ganz = ganzes Bild in begrenzter Höhe an der linken Textkante, auto = ganz bei transparenten PNG/WebP, sonst Fotoband), show_chapter_logo:bool (Logo je Kapitel, hochladen per bilder.UPLOAD ziel=kapitel_logo), chapter_logo_position:oben|unten}; '
             . 'image{quelle:design|angebot_1|angebot_2|angebot_3 (angebot_N = Präsentationsbild N des Angebots, via bilder.UPLOAD ziel=angebot_bild), context_file_id, path, img_fit:cover|contain|auto, img_height:klein|mittel|gross, img_width:voll|schmal|bleed}; '
             . 'text/heading{text}; spacer{height}; cta{} (Text und Link kommen aus der Veröffentlichung, Parameter cta_text/cta_link); '
-            . 'price_summary{mode:pro_person, preis_anzeige:netto|brutto|beide}; preis_aufschluesselung{preis_anzeige:netto|brutto|beide (Summenzeilen), titel:string (leer = „Preis-Übersicht“)} — beide für Angebot und Foodbook; legend/grid{}; '
+            . 'price_summary{mode:pro_person, preis_anzeige:netto|brutto|beide}; preis_aufschluesselung{preis_anzeige:netto|brutto|beide (Summenzeilen), titel:string (leer = „Preis-Übersicht“)} — beide für Angebot und Foodbook (mitgelieferte Designs lassen sie im Foodbook weg); legend/grid{}; '
             . 'konfig_konzepte{ansicht:raster|liste, show_bild:bool, show_ab_preis:bool}; konfig_tageszeit/konfig_getraenke/konfig_addons/konfig_anfrage{titel}; konfig_zusammenfassung{show_gesamt:bool} '
             . '(Spec 94: nur Ausgabeform konfigurator, je genau einmal; fehlende werden beim Rendern ergänzt). '
             . 'Datengebunden & interna-frei — es gibt keinen EK-/Marge-Block.';
@@ -162,7 +163,7 @@ class PresentationDesignService
                 'base_slug' => 'editorial',
                 'layout' => [
                     ['block_type' => 'cover', 'style' => ['align' => 'center', 'show_cover_image' => true, 'show_logo' => true]],
-                    ['block_type' => 'chapter_loop', 'style' => ['show_price' => true, 'show_codes' => true, 'dish_columns' => 1, 'show_chapter_image' => true, 'heading_rule' => true]],
+                    ['block_type' => 'chapter_loop', 'style' => ['show_price' => true, 'show_codes' => true, 'dish_columns' => 1, 'show_chapter_image' => true, 'show_concept_images' => true, 'heading_rule' => true]],
                     ['block_type' => 'preis_aufschluesselung', 'style' => []],
                     ['block_type' => 'price_summary', 'style' => ['mode' => 'pro_person']],
                     ['block_type' => 'legend', 'style' => []],
@@ -215,7 +216,7 @@ class PresentationDesignService
                 'base_slug' => 'navigator',
                 'layout' => [
                     ['block_type' => 'cover', 'style' => ['align' => 'center', 'show_cover_image' => true, 'show_logo' => true]],
-                    ['block_type' => 'chapter_loop', 'style' => ['show_price' => true, 'show_codes' => true, 'dish_columns' => 1, 'show_chapter_image' => true, 'heading_rule' => true]],
+                    ['block_type' => 'chapter_loop', 'style' => ['show_price' => true, 'show_codes' => true, 'dish_columns' => 1, 'show_chapter_image' => true, 'show_concept_images' => true, 'heading_rule' => true]],
                     ['block_type' => 'price_summary', 'style' => ['mode' => 'pro_person']],
                     ['block_type' => 'legend', 'style' => []],
                 ],

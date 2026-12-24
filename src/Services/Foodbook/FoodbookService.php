@@ -657,6 +657,7 @@ class FoodbookService implements \Platform\FoodAlchemist\Services\Foodbook\Foodb
         'creative_mode',   // Kreativ-Modus-Override (Spec 19, E9.1)
         'writing_style_id',   // #2: Schreibstil-Override pro Kapitel (NULL = Concept-Standard erben)
         'is_struktur',   // Textkapitel/Sektion (kein eigenes Food) — Dominique 2026-08-27
+        'hidden_for_customers',   // Kapitel für Kunden ausblenden — Dominique 2026-12-24
     ];
 
     public function updateKapitel(Team $team, int $id, array $in): FoodAlchemistFoodbookKapitel
@@ -999,9 +1000,9 @@ class FoodbookService implements \Platform\FoodAlchemist\Services\Foodbook\Foodb
 
     // ── #384/Folge: versendbares Dokument, Concept-Karte, Vorschau-Snapshot — 98 · 3.3 S4-5: in Foodbook\FoodbookDokument, hier Fassade ──
 
-    public function dokumentDaten(Team $team, FoodAlchemistFoodbook $fb, bool $intern = false, array $kapitelFilter = [], bool $mitKaskade = false, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null, bool $mitHandbuchMengen = false, bool $mitTexten = false): array
+    public function dokumentDaten(Team $team, FoodAlchemistFoodbook $fb, bool $intern = false, array $kapitelFilter = [], bool $mitKaskade = false, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null, bool $mitHandbuchMengen = false, bool $mitTexten = false, ?bool $mitAusgeblendeten = null): array
     {
-        return $this->dokument->dokumentDaten($team, $fb, $intern, $kapitelFilter, $mitKaskade, $outlet, $mitHandbuchMengen, $mitTexten);
+        return $this->dokument->dokumentDaten($team, $fb, $intern, $kapitelFilter, $mitKaskade, $outlet, $mitHandbuchMengen, $mitTexten, $mitAusgeblendeten);
     }
 
     public function conceptKarteDaten(Team $team, int $conceptId): array

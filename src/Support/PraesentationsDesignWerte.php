@@ -29,7 +29,8 @@ final class PraesentationsDesignWerte
 
     /** Schalter (bool) je Block-Typ. */
     public const SCHALTER = [
-        'chapter_loop' => ['show_rules', 'show_block_header', 'show_kicker', 'show_chapter_logo', 'show_kapitel_preis'],
+        'cover' => ['show_kicker'],
+        'chapter_loop' => ['show_concept_images', 'show_rules', 'show_block_header', 'show_kicker', 'show_chapter_logo', 'show_kapitel_preis'],
         'dish_list' => ['show_rules', 'show_block_header'],
     ];
 

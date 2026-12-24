@@ -37,7 +37,7 @@ class FoodbookKapitelPutTool extends FoodAlchemistTool implements ToolContract, 
             . 'target_count (Mengenziel), price_anchor/price_min/price_max (€ p. P.), niveau, '
             . 'serving_form_id/service_moment_id (Vokabular), pricing_mode (paket|einzel|gemischt), '
             . 'target_food_cost_pct (WE-Ziel), zielgruppen[] (setzt die Liste komplett). '
-            . 'Optional auch Titel/Claim/Beschreibung. Anlage/Freigabe macht ein Mensch (Kapitel-Go, kein MCP).';
+            . 'Optional auch Titel/Claim/Beschreibung und hidden_for_customers (Kapitel für Kunden ausblenden). Anlage/Freigabe macht ein Mensch (Kapitel-Go, kein MCP).';
     }
 
     public function getSchema(): array
@@ -64,6 +64,7 @@ class FoodbookKapitelPutTool extends FoodAlchemistTool implements ToolContract, 
                 'creative_mode' => ['type' => 'string', 'enum' => FoodAlchemistFoodbookKapitel::CREATIVE_MODES, 'description' => 'Kreativ-Modus voll_kreativ | hybrid | datenbank (NULL/weg ⇒ erbt Foodbook-Default)'],
                 'fortschritt' => ['type' => 'string', 'enum' => FoodAlchemistFoodbookKapitel::FORTSCHRITT_STUFEN, 'description' => 'Bearbeitungs-Fortschritt offen | in_arbeit | fertig (treibt Board-Punkt + KPI „Fertig X/Y")'],
                 'is_struktur' => ['type' => 'boolean', 'description' => 'Textkapitel/Sektion — kein eigenes Food (Intro, Überschrift, Format-Sektion); zeigt nur Text + Σ der Unterkapitel'],
+                'hidden_for_customers' => ['type' => 'boolean', 'description' => 'Kapitel samt Unterkapiteln für Kunden ausblenden (Präsentation, PDF, Menü, Kundenpreis); Küchen-Handbuch und interne Sicht zeigen es weiter. Wirkt im Link nach erneutem Veröffentlichen.'],
                 'zielgruppen' => [
                     'type' => 'array',
                     'items' => ['type' => 'integer'],
@@ -125,7 +126,7 @@ class FoodbookKapitelPutTool extends FoodAlchemistTool implements ToolContract, 
         $felder = array_intersect_key($arguments, array_flip([
             'title', 'consumer_title', 'claim', 'description',
             'target_count', 'price_anchor', 'price_min', 'price_max', 'niveau',
-            'serving_form_id', 'service_moment_id', 'pricing_mode', 'target_food_cost_pct', 'creative_mode', 'fortschritt', 'is_struktur',
+            'serving_form_id', 'service_moment_id', 'pricing_mode', 'target_food_cost_pct', 'creative_mode', 'fortschritt', 'is_struktur', 'hidden_for_customers',
         ]));
 
         $svc = app(FoodbookService::class);
@@ -157,6 +158,7 @@ class FoodbookKapitelPutTool extends FoodAlchemistTool implements ToolContract, 
             'pricing_mode' => $kap->pricing_mode,
             'fortschritt' => $kap->fortschritt,
             'is_struktur' => (bool) $kap->is_struktur,
+            'hidden_for_customers' => (bool) $kap->hidden_for_customers,
             'target_food_cost_pct' => $kap->target_food_cost_pct,
             'creative_mode' => $kap->creative_mode,
             'zielgruppen_ids' => $kap->targetGroups()->pluck('foodalchemist_target_groups.id')->map(fn ($v) => (int) $v)->all(),

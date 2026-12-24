@@ -286,6 +286,9 @@
                                             <span class="inline-flex shrink-0 text-[var(--fa-ink-3)] transition-transform duration-150" :class="auf[{{ $kap['kapitel_id'] }}] && 'rotate-90'">@svg('heroicon-m-chevron-right', 'w-4 h-4')</span>
                                             <span class="w-2.5 h-2.5 rounded-full shrink-0 {{ $fortDot[$kap['fortschritt']] ?? $fortDot['offen'] }}" title="Fortschritt: {{ $fortLabel[$kap['fortschritt']] ?? 'Offen' }}"></span>
                                             <span class="min-w-0 break-words text-[length:var(--fa-text-base)] font-medium {{ $kap['is_struktur'] ? 'text-[var(--fa-ink-2)]' : 'text-[var(--fa-ink)]' }}">{{ $kap['titel'] }}</span>
+                                            @if($kap['hidden_for_customers'] ?? false)
+                                                <x-fa::badge tone="warn" class="shrink-0" title="Fehlt in Präsentation, PDF und Kundenpreis" data-fb-ausgeblendet>Ausgeblendet</x-fa::badge>
+                                            @endif
                                             {{-- Textkapitel: Etikett statt Preis-Modus, Speisen-Kennzeichen ausgeblendet. --}}
                                             @if($kap['format'] ?? null)
                                                 <x-fa::badge tone="accent" class="shrink-0" title="Kommt live aus dem Format, Pflege im Format">Format</x-fa::badge>
@@ -483,6 +486,12 @@
                         <x-fa::branding-bilder class="pt-3 border-t border-[var(--fa-line)]"
                             :logo-url="$fb->logo_path ? $medien($fb->logo_context_file_id, $fb->logo_path) : null"
                             :cover-url="$fb->cover_image_path ? $medien($fb->cover_context_file_id, $fb->cover_image_path) : null" />
+                        @if($fb->cover_image_path)
+                            <x-fa::field label="Ausschnitt des Titelbilds" hint="Auf die Stelle klicken, die immer sichtbar bleiben soll.">
+                                <x-fa::bild-fokus :url="$medien($fb->cover_context_file_id, $fb->cover_image_path)" ziel="foodbook_cover" :bild-id="$fb->id" wire:key="coverfokus-{{ md5((string) $fb->cover_image_path) }}"
+                                    :fokus="app(\Platform\FoodAlchemist\Services\Plattform\BildFokusService::class)->fuer($fb->cover_context_file_id, $fb->cover_image_path)" />
+                            </x-fa::field>
+                        @endif
 
                         <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
                             <x-fa::button variant="ghost" :href="route('foodalchemist.foodbooks.dokument', $fb->id) . '?pdf=1'" target="_blank" icon="heroicon-m-arrow-top-right-on-square" title="Branding im PDF gegenprüfen">PDF prüfen</x-fa::button>
@@ -675,27 +684,34 @@
                         </span>
                     </x-fa::checkbox>
 
+                    <x-fa::checkbox class="flex items-start gap-2 cursor-pointer" wire:model.live="kapitelForm.hidden_for_customers" wire:change="kapitelSpeichern" data-fb-kapitel-ausblenden>
+                        <span class="fa-t-body">Für Kunden ausblenden
+                            <span class="block {{ $hinweis }}">Kapitel und Unterkapitel fehlen dann in Präsentation, PDF, Menü und Kundenpreis. Im Küchen-Handbuch und in der internen Sicht bleiben sie stehen. Veröffentlichte Links ändern sich erst mit dem nächsten Veröffentlichen.</span>
+                        </span>
+                    </x-fa::checkbox>
+
                     {{-- Spec 43 (Bild-Epic): Kapitel-Bild — überschreibt das Concept-Titelbild im Präsentations-Band --}}
                     <div class="grid gap-4 md:grid-cols-2 pt-3 border-t border-[var(--fa-line)]" data-fb-kapitel-image>
-                        <x-fa::field label="Kapitelbild in der Präsentation" hint="Ohne eigenes Bild nutzt das Kapitel das Titelbild des Konzepts.">
+                        <x-fa::field label="Kapitelbild in der Präsentation" hint="Ohne eigenes Bild nutzt das Kapitel das Bild des Konzepts. Klick ins Bild wählt den Ausschnitt.">
                             <div class="flex flex-wrap items-center gap-3">
                                 @if($kapitelImageUrl)
-                                    <img src="{{ $kapitelImageUrl }}" alt="" class="h-12 w-20 object-cover rounded-[var(--fa-radius-control)] border border-[var(--fa-line)]">
+                                    <x-fa::bild-fokus :url="$kapitelImageUrl" ziel="kapitel_bild" :bild-id="$kapitel->id" :fokus="$kapitelImageFokus" wire:key="kapfokus-{{ $kapitel->id }}-{{ md5((string) $kapitel->image_path) }}" />
                                     <x-fa::button variant="danger" size="sm" icon="heroicon-m-trash" wire:click="kapitelImageEntfernen" data-fb-kapitel-image-remove>Bild entfernen</x-fa::button>
                                 @endif
                                 <x-fa::upload class="block w-full" wire:model="kapitelImageUpload" accept="image/*" aria-label="Kapitelbild hochladen" data-fb-kapitel-image-upload="" />
                                 <span wire:loading wire:target="kapitelImageUpload" class="{{ $hinweis }}">Wird hochgeladen …</span>
                             </div>
+                            @if($bildFokusFehler)<x-fa::signal tone="crit" role="alert">{{ $bildFokusFehler }}</x-fa::signal>@endif
                             @if($kapitelImageFehler)<span class="text-[length:var(--fa-text-sm)] text-[var(--fa-crit)]" role="alert">{{ $kapitelImageFehler }}</span>@endif
                             @error('kapitelImageUpload')<span class="text-[length:var(--fa-text-sm)] text-[var(--fa-crit)]" role="alert">{{ $message }}</span>@enderror
                         </x-fa::field>
 
                         {{-- Kapitel-Galerie: mehrere Bilder direkt am Kapitel (Vorrang vor den Concept-Bildern) --}}
-                        <x-fa::field label="Weitere Bilder" optional hint="Mehrere Bilder für das Kapitelband. Ersetzen die Bilder der Konzepte." data-fb-kapitel-gallery>
+                        <x-fa::field label="Weitere Bilder" optional hint="Mehrere Bilder für das Kapitelband. Klick ins Bild wählt den Ausschnitt." data-fb-kapitel-gallery>
                             <div class="flex flex-wrap items-center gap-3">
                                 @foreach($kapitelGallery as $gi)
                                     <div class="relative" wire:key="kgal-{{ $gi['id'] }}">
-                                        <img src="{{ $gi['url'] }}" alt="" class="h-12 w-20 object-cover rounded-[var(--fa-radius-control)] border border-[var(--fa-line)]">
+                                        <x-fa::bild-fokus :url="$gi['url']" ziel="kapitel_galerie" :bild-id="$gi['id']" :fokus="$gi['fokus']" />
                                         <button type="button" wire:click="kapitelGalerieBildEntfernen({{ $gi['id'] }})"
                                             class="absolute -top-2 -right-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--fa-crit)] text-[var(--fa-on-accent)] shadow"
                                             aria-label="Bild entfernen" title="Bild entfernen">@svg('heroicon-m-x-mark', 'w-3.5 h-3.5')</button>

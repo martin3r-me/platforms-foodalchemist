@@ -93,6 +93,7 @@ class FoodbooksGetTool extends FoodAlchemistTool implements ToolContract, ToolMe
                 'id' => $k->id,
                 'title' => $k->title,
                 'parent_id' => $k->parent_id,
+                'hidden_for_customers' => (bool) $k->hidden_for_customers,
                 'blocks' => $k->blocks->map(fn ($b) => [
                     'id' => (int) $b->id,
                     'type' => $b->type,

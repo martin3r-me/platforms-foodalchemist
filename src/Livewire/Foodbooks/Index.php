@@ -26,6 +26,7 @@ class Index extends Component
     use WithPagination, WithFileUploads, ManagesCanvas, ManagesPlanningFrame, ManagesPhase, \Platform\FoodAlchemist\Livewire\Concerns\HandyAusgabenLesen;   // #1003
     use \Platform\FoodAlchemist\Livewire\Concerns\InteractsWithSavedToast, \Platform\FoodAlchemist\Livewire\Concerns\LegtMitNamenAn;   // 98 · 2.4c
     use \Platform\FoodAlchemist\Livewire\Concerns\MitBearbeitungssperre;   // Spec 65
+    use \Platform\FoodAlchemist\Livewire\Concerns\SetztBildFokus;   // Bildausschnitt
     use Concerns\FoodbookBrandingBilder;   // 98 · 3.3: Branding, Logo/Cover, Kapitel-Bild + Galerie
     use Concerns\FoodbookKapitelBaum;      // 98 · 3.3: Kapitel ordnen
     use Concerns\FoodbookKiText;           // 98 · 3.3: KI-Kundentext-Vorschau
@@ -157,7 +158,7 @@ class Index extends Component
     public array $form = ['label' => '', 'jahr' => null, 'personen' => null, 'status' => 'draft', 'description' => ''];
 
     /** `description` = Kapitel-Kundentext (Spec 03 · L2b) — im Editor vorher gar nicht erreichbar. */
-    public array $kapitelForm = ['title' => '', 'consumer_title' => '', 'description' => '', 'price_mode' => 'auto', 'price_per_person' => null, 'writing_style_id' => null, 'is_struktur' => false];
+    public array $kapitelForm = ['title' => '', 'consumer_title' => '', 'description' => '', 'price_mode' => 'auto', 'price_per_person' => null, 'writing_style_id' => null, 'is_struktur' => false, 'hidden_for_customers' => false];
 
     public string $neuesKapitelTitel = '';
 
@@ -495,6 +496,7 @@ class Index extends Component
                 'price_mode' => $k->price_mode, 'price_per_person' => $k->price_per_person,
                 'writing_style_id' => $k->writing_style_id,   // #2: Kapitel-Schreibstil-Override
                 'is_struktur' => (bool) $k->is_struktur,   // Textkapitel/Sektion
+                'hidden_for_customers' => (bool) $k->hidden_for_customers,
             ];
         }
     }
@@ -952,10 +954,12 @@ class Index extends Component
             'kapitelImageUrl' => ($kapitel !== null && ($kapitel->image_context_file_id || $kapitel->image_path))
                 ? app(\Platform\FoodAlchemist\Services\Plattform\FoodAlchemistMediaService::class)->url($kapitel->image_context_file_id, $kapitel->image_path)
                 : null,
+            'kapitelImageFokus' => $this->bildFokus($kapitel?->image_context_file_id, $kapitel?->image_path),
             'kapitelGallery' => $kapitel !== null
                 ? $kapitel->images->map(fn ($gi) => [
                     'id' => $gi->id,
                     'url' => app(\Platform\FoodAlchemist\Services\Plattform\FoodAlchemistMediaService::class)->url($gi->context_file_id, $gi->path),
+                    'fokus' => $this->bildFokus($gi->context_file_id, $gi->path),
                 ])->all()
                 : [],
             'presentationInfo' => $praes['presentationInfo'],

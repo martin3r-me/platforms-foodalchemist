@@ -207,6 +207,7 @@
                             <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_dish_photos">Gericht-Fotos zeigen</x-fa::checkbox>
                             @if($bt === 'chapter_loop')
                                 <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_chapter_image">Kapitel-Bilder zeigen</x-fa::checkbox>
+                                <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_concept_images" data-fa-konzept-bilder>Bilder der Konzepte zeigen</x-fa::checkbox>
                                 <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_kapitel_preis" data-fa-kapitel-preis>Preis je Kapitel im Kapitelkopf</x-fa::checkbox>
                             @endif
                             <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_rules">Trennlinien zwischen den Gerichten</x-fa::checkbox>
@@ -246,6 +247,7 @@
                         <div class="flex flex-col gap-2">
                             <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_cover_image">Titelbild zeigen</x-fa::checkbox>
                             <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_logo">Logo zeigen</x-fa::checkbox>
+                            <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="layout.{{ $i }}.style.show_kicker">Kleine Zeile über dem Titel zeigen</x-fa::checkbox>
                         </div>
                         <x-fa::field label="Zeile über dem Titel" for="design-cover-kicker" hint="Zum Beispiel Anlass, Datum oder Gästezahl. Leer heißt „Kulinarisches Angebot“.">
                             <x-fa::input id="design-cover-kicker" wire:model.live.debounce.400ms="layout.{{ $i }}.style.kicker_text" placeholder="Kulinarisches Angebot" />

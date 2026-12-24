@@ -35,6 +35,7 @@ class Editor extends Component
 {
     use ManagesCanvas, ManagesPlanningFrame, ManagesPhase, InteractsWithSavedToast, WithFileUploads, \Platform\FoodAlchemist\Livewire\Concerns\ManagesSlotVorgabe;
     use \Platform\FoodAlchemist\Livewire\Concerns\MitBearbeitungssperre, \Platform\FoodAlchemist\Livewire\Concerns\LoeschtConceptImEditor { \Platform\FoodAlchemist\Livewire\Concerns\LoeschtConceptImEditor::kurzsperrMethoden insteadof \Platform\FoodAlchemist\Livewire\Concerns\MitBearbeitungssperre; }   // Spec 65 · 98 2.4d
+    use \Platform\FoodAlchemist\Livewire\Concerns\SetztBildFokus;   // Bildausschnitt
     use \Platform\FoodAlchemist\Livewire\Concerns\FuelltConceptPositionen;   // CQ 1.1c: Positionen anlegen, Ablehnung als Hinweis
 
     /**
@@ -1377,10 +1378,12 @@ class Editor extends Component
             'conceptImageUrl' => ($concept !== null && ($concept->image_context_file_id || $concept->image_path))
                 ? app(\Platform\FoodAlchemist\Services\Plattform\FoodAlchemistMediaService::class)->url($concept->image_context_file_id, $concept->image_path)
                 : null,
+            'conceptImageFokus' => $this->bildFokus($concept?->image_context_file_id, $concept?->image_path),
             'conceptGallery' => $concept !== null
                 ? $concept->images->map(fn ($gi) => [
                     'id' => $gi->id,
                     'url' => app(\Platform\FoodAlchemist\Services\Plattform\FoodAlchemistMediaService::class)->url($gi->context_file_id, $gi->path),
+                    'fokus' => $this->bildFokus($gi->context_file_id, $gi->path),
                 ])->all()
                 : [],
             'slotZutaten' => $slotZutaten,

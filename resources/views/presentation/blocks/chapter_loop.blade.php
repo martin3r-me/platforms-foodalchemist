@@ -22,6 +22,8 @@
         if ($bandImgs === [] && ! empty($s['image']['url'])) { $bandImgs = [$s['image']]; }
         // Kapitel-Band-Bilder abschaltbar (volle Kontrolle im Builder) — Default an.
         if (! ($style['show_chapter_image'] ?? true)) { $bandImgs = []; }
+        // Zeigt das Design die Bilder am Konzept, entfällt das Kapitelbild, das nur ersatzweise von einem Konzept stammt.
+        if (($style['show_concept_images'] ?? false) && ! empty($s['images_vom_konzept']) && array_filter($s['blocks'] ?? [], fn ($b) => ! empty($b['images']))) { $bandImgs = []; }
         $cols = min(max((int) ($style['dish_columns'] ?? 1), 1), 2);
         // Split-Kopf: genau ein Bild + Hauptkapitel → Kopf & Bild nebeneinander (asymmetrisch).
         $split = $depth === 0 && count($bandImgs) === 1;
@@ -52,7 +54,7 @@
                     @endif
                 </div>
                 @if($split)
-                    <figure class="pt-section-aside"><img class="pt-section-img pt-zoomable {{ $ganz($bandImgs[0]) ? 'pt-section-img--ganz' : '' }}" src="{{ $bandImgs[0]['url'] }}" alt=""></figure>
+                    <figure class="pt-section-aside"><img class="pt-section-img pt-zoomable {{ $ganz($bandImgs[0]) ? 'pt-section-img--ganz' : '' }}" src="{{ $bandImgs[0]['url'] }}" alt="" @if(! $ganz($bandImgs[0]) && ($ausschnitt = \Platform\FoodAlchemist\Support\BildAusschnitt::css($bandImgs[0])) !== '')style="{{ $ausschnitt }}"@endif></figure>
                 @endif
             </div>
 
@@ -61,7 +63,7 @@
                 <div class="pt-rondell" data-pt-rondell>
                     <div class="pt-rondell-track">
                         @foreach(array_slice($bandImgs, 0, 6) as $gi)
-                            <img class="pt-rondell-img pt-zoomable {{ $ganz($gi) ? 'pt-rondell-img--ganz' : '' }}" src="{{ $gi['url'] }}" alt="">
+                            <img class="pt-rondell-img pt-zoomable {{ $ganz($gi) ? 'pt-rondell-img--ganz' : '' }}" src="{{ $gi['url'] }}" alt="" @if(! $ganz($gi) && ($ausschnitt = \Platform\FoodAlchemist\Support\BildAusschnitt::css($gi)) !== '')style="{{ $ausschnitt }}"@endif>
                         @endforeach
                     </div>
                     <button type="button" class="pt-rondell-btn pt-rondell-prev" data-pt-rondell-prev aria-label="zurück">‹</button>
@@ -70,11 +72,11 @@
             @elseif(!$split && count($bandImgs) > 1)
                 <div class="pt-section-gallery" data-count="{{ min(count($bandImgs), 6) }}">
                     @foreach(array_slice($bandImgs, 0, 6) as $gi)
-                        <img class="pt-section-img pt-section-img--multi pt-zoomable {{ $ganz($gi) ? 'pt-section-img--ganz' : '' }}" src="{{ $gi['url'] }}" alt="">
+                        <img class="pt-section-img pt-section-img--multi pt-zoomable {{ $ganz($gi) ? 'pt-section-img--ganz' : '' }}" src="{{ $gi['url'] }}" alt="" @if(! $ganz($gi) && ($ausschnitt = \Platform\FoodAlchemist\Support\BildAusschnitt::css($gi)) !== '')style="{{ $ausschnitt }}"@endif>
                     @endforeach
                 </div>
             @elseif(!$split && count($bandImgs) === 1)
-                <img class="pt-section-img pt-zoomable {{ $ganz($bandImgs[0]) ? 'pt-section-img--ganz' : '' }}" src="{{ $bandImgs[0]['url'] }}" alt="">
+                <img class="pt-section-img pt-zoomable {{ $ganz($bandImgs[0]) ? 'pt-section-img--ganz' : '' }}" src="{{ $bandImgs[0]['url'] }}" alt="" @if(! $ganz($bandImgs[0]) && ($ausschnitt = \Platform\FoodAlchemist\Support\BildAusschnitt::css($bandImgs[0])) !== '')style="{{ $ausschnitt }}"@endif>
             @endif
 
             <div class="pt-blocks pt-cols-{{ $cols }}">

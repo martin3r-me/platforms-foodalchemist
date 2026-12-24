@@ -34,16 +34,17 @@
 @endphp
 <header class="pt-hero {{ $zeigeTitel ? '' : 'pt-hero--ohne-titel' }} {{ $hoeheKlasse }} {{ $fitContain ? 'pt-hero--fit-contain' : '' }} {{ $coverUrl ? 'has-media' : 'no-media' }}"@if($hoeheStil) style="{{ $hoeheStil }}"@endif>
     @if($coverUrl)
-        <div class="pt-hero-media"><img src="{{ $coverUrl }}" alt=""></div>
+        <div class="pt-hero-media"><img src="{{ $coverUrl }}" alt="" @if(($ausschnitt = \Platform\FoodAlchemist\Support\BildAusschnitt::css($branding['cover'] ?? null)) !== '')style="{{ $ausschnitt }}"@endif></div>
     @endif
     <div class="pt-hero-inner">
         @if($logoUrl)<img class="pt-hero-logo" src="{{ $logoUrl }}" alt="">@endif
-        <div class="pt-kicker">{{ $kicker }}</div>
+        @if($style['show_kicker'] ?? true)<div class="pt-kicker">{{ $kicker }}</div>@endif
         @if($zeigeTitel)<h1 class="pt-hero-title">{{ $snap['title'] ?? '' }}</h1>@endif
         @if(!empty($snap['subtitle']))<p class="pt-hero-sub">{{ $snap['subtitle'] }}</p>@endif
         <div class="pt-hero-meta">
             @if(!empty($meta['customer'])){{ $meta['customer'] }}@endif
-            @if(!empty($meta['jahr'])) <span aria-hidden="true">·</span> {{ $meta['jahr'] }}@endif
+            @if(!empty($meta['customer']) && !empty($meta['jahr'])) <span aria-hidden="true">·</span> @endif
+            @if(!empty($meta['jahr'])){{ $meta['jahr'] }}@endif
         </div>
     </div>
 </header>

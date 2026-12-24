@@ -50,11 +50,11 @@ final class FoodbookAggregat
     /**
      * Rekursives Kapitel-Aggregat: sichtbare Blöcke + Unterkapitel. Per-Person (vk/ek)
      * getrennt vom Pauschal-Anteil. Manuell gesetzter `preis_pro_person` übersteuert
-     * die Per-Person-VK-Summe (EK + Pauschal bleiben gerechnet).
+     * die Per-Person-VK-Summe (EK + Pauschal bleiben gerechnet). `$nurKundensicht` lässt für Kunden ausgeblendete Kapitel weg.
      *
      * @return array{vk_pro_person: float, ek_pro_person: float, pauschal: float, food_cost_percent: ?float}
      */
-    public function kapitelAggregat(Team $team, FoodAlchemistFoodbookKapitel $kapitel, ?int $pax = null, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null): array
+    public function kapitelAggregat(Team $team, FoodAlchemistFoodbookKapitel $kapitel, ?int $pax = null, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null, bool $nurKundensicht = false): array
     {
         $kapitel->loadMissing(['blocks' => fn ($q) => $q->where('visible', true),
             'blocks.concept:'.\Platform\FoodAlchemist\Services\Position\PositionPreisService::KONZEPT_SPALTEN, 'blocks.dish:id,ek_total_eur', 'blocks.dish.standardPresentation',
@@ -66,7 +66,10 @@ final class FoodbookAggregat
             'gruppe' => $block->variant_group_id, 'preis' => $this->blockPreis($block, $pax, $outlet, $team)]));
         [$vk, $ek, $pauschal, $ekPauschal, $vkFehlt, $spanne] = [$s['vk'], $s['ek'], $s['pauschal'], $s['ek_pauschal'], $s['vk_fehlt'], $s['wahl_spanne']];
         foreach ($kapitel->children as $kind) {
-            $kindAgg = $this->kapitelAggregat($team, $kind, $pax, $outlet);
+            if ($nurKundensicht && $kind->hidden_for_customers) {
+                continue;
+            }
+            $kindAgg = $this->kapitelAggregat($team, $kind, $pax, $outlet, $nurKundensicht);
             $vk += $kindAgg['vk_pro_person'];
             $ek += $kindAgg['ek_per_person'];
             $pauschal += $kindAgg['pauschal'];
@@ -191,14 +194,14 @@ final class FoodbookAggregat
      *
      * @return array{vk_pro_person: float, ek_pro_person: float, pauschal: float, personen: ?int, gesamt_vk: ?float, gesamt_ek: ?float, food_cost_percent: ?float, edition_ab: ?float}
      */
-    public function gesamt(Team $team, FoodAlchemistFoodbook $fb, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null): array
+    public function gesamt(Team $team, FoodAlchemistFoodbook $fb, ?\Platform\FoodAlchemist\Models\FoodAlchemistOutlet $outlet = null, bool $nurKundensicht = false): array
     {
         $pax = $fb->personen;
         $vk = $ek = $pauschal = 0.0;
         $vkFehlt = false;
         $ekVoll = true;
-        foreach ($fb->chapters()->whereNull('parent_id')->get() as $top) {
-            $agg = $this->kapitelAggregat($team, $top, $pax, $outlet);
+        foreach ($fb->chapters()->whereNull('parent_id')->when($nurKundensicht, fn ($q) => $q->where('hidden_for_customers', false))->get() as $top) {
+            $agg = $this->kapitelAggregat($team, $top, $pax, $outlet, $nurKundensicht);
             $vkFehlt = $vkFehlt || $agg['vk_fehlt'];
             $ekVoll = $ekVoll && $agg['ek_vollstaendig'];
             $vk += $agg['vk_pro_person'];
