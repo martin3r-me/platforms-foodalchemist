@@ -149,3 +149,9 @@ it('Lange Beschreibung: erster Satz als Einleitung, Wortlaut bleibt vollständig
     expect($html(['text_einleitung' => true]))->toContain('<p class="pt-einleitung-satz">Buon Giorno!')
         ->and($html([]))->toContain('<p class="pt-section-text">Buon Giorno!')->not->toContain('<div class="pt-einleitung"');
 });
+
+it('Reiter-Leiste und Menü halten am iPhone Abstand zu Uhrzeit und Akku', function () {
+    ($this->laender)();
+    expect(view('foodalchemist::presentation.show', ['snapshot' => ($this->snap)(['nav' => 'sidebar'])])->render())
+        ->toContain('--pt-oben: env(safe-area-inset-top, 0px)')->toContain('padding: var(--pt-oben) clamp(')->toContain('viewport-fit=cover');
+});
