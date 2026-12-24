@@ -387,6 +387,12 @@
                     <x-fa::choice name="tokens.nav_umfang" label="Im Menü" :options="['kapitel' => 'Nur Kapitel', 'pakete' => 'Kapitel und Pakete']" />
                     <p class="{{ $hilfe }}">Mit Paketen springt das Menü auch zu „Italien“, „Deutschland“ usw. innerhalb eines Kapitels.</p>
                 </div>
+                @if(($tokens['nav'] ?? 'none') !== 'none')
+                    <div class="flex flex-col gap-1">
+                        <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="tokens.nav_aufklappen" data-fa-nav-aufklappen>Unterkapitel aufklappen</x-fa::checkbox>
+                        <p class="{{ $hilfe }}">Das Menü zeigt zuerst nur die Hauptkapitel. Beim Antippen oder Lesen klappt eines seine Unterkapitel auf.</p>
+                    </div>
+                @endif
                 <x-fa::checkbox class="{{ $hakenZeile }}" wire:model.live="tokens.lightbox">
                     Bilder per Klick vergrößern
                 </x-fa::checkbox>
