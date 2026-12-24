@@ -21,7 +21,7 @@ body { background: var(--ground); color: var(--ink); font: 13px/1.45 system-ui, 
 .stepper input { width: 56px; height: 30px; text-align: center; border: 1px solid var(--line2); background: var(--surface); color: var(--ink); border-radius: var(--r); font: inherit; }
 .body { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 0; }
 nav { overflow: auto; background: var(--surface); border-right: 1px solid var(--line); padding: 6px 0 24px; }
-.kap { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; font-weight: 600; cursor: pointer; }
+.kap { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; font-weight: 600; cursor: pointer; }
 .kap .n { font-weight: 400; color: var(--ink3); font-size: 12px; }
 .kap-text { padding: 0 12px 4px; font-size: 12px; color: var(--ink3); }
 .liste { display: none; } .kapw.open .liste { display: block; }
@@ -146,3 +146,49 @@ summary.kap > span:first-of-type { flex: 1; }
 .suche-status.leer-treffer { color: var(--warnt); }
 mark.treffer { background: var(--warn); color: var(--warnt); border-radius: 3px; padding: 0 1px; }
 @media (max-width: 800px) { .suche { padding: 10px 10px 6px; } }
+/* Rechner: breitere Liste und größere Schrift, ab 1280 px zeigt das Rezept alles auf einen Blick statt hinter Reitern:
+   links Zutaten, rechts Zubereitung, Anrichten, Regeneration, Gefäß. Darunter bleiben die Reiter. */
+@media (min-width: 801px) { .body { grid-template-columns: 300px minmax(0, 1fr); } }
+@media (min-width: 1100px) {
+    body { font-size: 14px; }
+    .body { grid-template-columns: clamp(340px, 27vw, 460px) minmax(0, 1fr); }
+    .kap { padding: 10px 16px; }
+    .kap-text { padding: 0 16px 8px; font-size: 13px; }
+    .gaeste-rechner { padding: 14px 16px; }
+    .nav-mengen { font-size: 13px; }
+    main { padding: 24px 32px 48px; }
+    .gericht, .legende { max-width: 1280px; margin-inline: auto; }
+    .gericht { padding: 24px 28px 28px; }
+    .start { font-size: 16px; padding: 15vh 0 0; text-align: center; }
+    h2 { font-size: 22px; line-height: 1.3; margin-bottom: 4px; }
+    .foto { width: 150px; height: 112px; }
+    .head { gap: 20px; }
+    .chip { font-size: 13px; padding: 2px 10px; margin: 6px 6px 0 0; }
+    td, th { padding: 9px 8px; }
+    .step { gap: 14px; padding: 11px 0; line-height: 1.55; }
+    .fotos img, .allgemein-fotos .rezept-fotos img { width: 120px; height: 86px; }
+}
+@media (min-width: 1280px) {
+    .gericht .tabs { display: none; }
+    /* Letzte Zeile 1fr: eine lange Zutatenliste zieht die Abschnitte rechts nicht auseinander */
+    .gericht.on:has(> .tabs) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: repeat(6, auto) 1fr; column-gap: 40px; align-items: start; }
+    .gericht:has(> .tabs) > .head, .gericht:has(> .tabs) > .allgemein-fotos { grid-column: 1 / -1; }
+    .gericht:has(> .tabs) > .head { grid-row: 1; }
+    .gericht:has(> .tabs) > .allgemein-fotos { grid-row: 2; }
+    .gericht:has(> .tabs) > .pane { display: block; grid-column: 2; margin-top: 24px; }
+    .gericht:has(> .tabs) > .pane[data-pane="zutaten"] { grid-column: 1; grid-row: 3 / -1; }
+    .gericht > .pane[data-pane="zubereitung"] { grid-row: 3; }
+    .gericht > .pane[data-pane="anrichten"] { grid-row: 4; }
+    .gericht > .pane[data-pane="regeneration"] { grid-row: 5; }
+    .gericht > .pane[data-pane="gefaess"] { grid-row: 6; }
+    .gericht > .pane::before { display: block; margin-bottom: 8px; font-size: 16px; font-weight: 600; }
+    .pane[data-pane="zutaten"]::before { content: "Zutaten"; }
+    .pane[data-pane="zubereitung"]::before { content: "Zubereitung"; }
+    .pane[data-pane="anrichten"]::before { content: "Anrichten"; }
+    .pane[data-pane="regeneration"]::before { content: "Regeneration"; }
+    .pane[data-pane="gefaess"]::before { content: "Gefäß"; }
+    .pane > .leer { padding: 0; }
+
+    .basis-spalten { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 40px; }
+    .basiskarte h3 { font-size: 16px; margin-top: 24px; }
+}
