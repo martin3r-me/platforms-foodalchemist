@@ -115,7 +115,7 @@ final class PraesentationsBaukasten
             // „TASTE & FLY Flughafen · Asien“ steht schon unter seiner Edition, hier reicht „Asien“
             $name = trim((string) $it['label']);
             $name = stripos($name, $titel) === 0 && str_contains($name, ' · ') ? trim((string) preg_replace('/^.*? · /u', '', $name)) : $name;
-            $wahl[] = ['nr' => $bi * 1000 + $ii, 'n' => $name, 'p' => $preis, 'o' => trim((string) preg_replace('/\s*„[^“]*“/u', '', self::kurz((string) ($b['label'] ?? ''), $titel))), 'rolle' => $rolle, 'zusatz' => $zusatz, 'b' => $bi];
+            $wahl[] = ['s' => self::speisen($b['items'], $ii + 1), 'nr' => $bi * 1000 + $ii, 'n' => $name, 'p' => $preis, 'o' => trim((string) preg_replace('/\s*„[^“]*“/u', '', self::kurz((string) ($b['label'] ?? ''), $titel))), 'rolle' => $rolle, 'zusatz' => $zusatz, 'b' => $bi];
             foreach ($b['tags'] ?? [] as $g => $werte) {
                 $tags[$g] = array_values(array_unique([...($tags[$g] ?? []), ...$werte]));
             }
@@ -124,7 +124,7 @@ final class PraesentationsBaukasten
             return null;
         }
         $wie = array_count_values(array_map(fn ($w) => mb_strtolower($w['n']), $wahl));
-        $zeile = fn ($w) => [$w['nr'], $w['n'] . (($wie[mb_strtolower($w['n'])] ?? 0) > 1 && $w['o'] !== '' ? ' (' . $w['o'] . ')' : ''), $w['p'], $w['o']];
+        $zeile = fn ($w) => [$w['nr'], $w['n'] . (($wie[mb_strtolower($w['n'])] ?? 0) > 1 && $w['o'] !== '' ? ' (' . $w['o'] . ')' : ''), $w['p'], $w['o'], $w['s']];
         $regel = $s['module']['regel'];
         $min = (int) $s['module']['min'];
         if ($regel === 'je_gang') {
@@ -142,7 +142,33 @@ final class PraesentationsBaukasten
         }
 
         return $gruppen === [] ? null : ['id' => $si . '-m', 'n' => 'Eigenes ' . $titel, 'p' => round($ab, 2), 'art' => 'module', 'regel' => $regel, 'min' => $min,
-            'tags' => $tags, 's' => implode(' ', array_column($wahl, 'n')), 'g' => $gruppen];
+            'tags' => $tags, 's' => implode(' ', [...array_column($wahl, 'n'), ...array_merge(...array_column($wahl, 's'))]), 'g' => $gruppen];
+    }
+
+    /** Speisen eines Pakets: alles ab `$ab` bis zur nächsten Paket-Zeile. @return list<string> */
+    private static function speisen(array $items, int $ab): array
+    {
+        $out = [];
+        for ($i = $ab; isset($items[$i]) && ($items[$i]['kind'] ?? '') !== 'paket'; $i++) {
+            if (($items[$i]['kind'] ?? '') === 'gericht') {
+                $out[] = trim((string) $items[$i]['label']);
+            }
+        }
+
+        return $out;
+    }
+
+    /** „Was ist drin?“ eines Konzepts: je Paket Name und Speisen, Speisen ohne Paket stehen ohne Namen voran. @return list<array{0:string, 1:list<string>}> */
+    private static function inhalt(array $items): array
+    {
+        $out = [['', self::speisen($items, 0)]];
+        foreach ($items as $i => $it) {
+            if (($it['kind'] ?? '') === 'paket') {
+                $out[] = [trim((string) $it['label']), self::speisen($items, $i + 1)];
+            }
+        }
+
+        return array_values(array_filter($out, fn ($t) => $t[1] !== []));
     }
 
     private static function guenstigste(array $preise, int $n): float
@@ -250,7 +276,7 @@ final class PraesentationsBaukasten
                 if ($preis > 0 && $label !== '' && ($gruppen !== [] || preg_match('/baukasten/iu', $label) !== 1)) {
                     $speisen = array_filter($b['items'] ?? [], fn ($i) => ($i['kind'] ?? '') === 'gericht');
                     $out[] = ['id' => "{$si}-{$bi}", 'n' => $label, 'p' => $preis, 'art' => $gruppen === [] ? 'paket' : 'baukasten',
-                        'tags' => $b['tags'] ?? [], 's' => implode(' ', array_column($speisen, 'label'))] + $ort
+                        'tags' => $b['tags'] ?? [], 's' => implode(' ', array_column($speisen, 'label')), 'd' => $gruppen === [] ? self::inhalt(array_values($b['items'] ?? [])) : []] + $ort
                         + ($gruppen === [] ? [] : ['g' => array_map(fn ($g) => ['t' => $g['titel'], 'n' => $g['anzahl'], 'z' => $g['zusatz'],
                             'w' => array_map(fn ($w) => [$w['i'], (string) ($b['items'][$w['i']]['label'] ?? ''), $w['plus']], $g['wahl'])], $gruppen)]);
 
@@ -265,7 +291,7 @@ final class PraesentationsBaukasten
                     if ($p > 0 && in_array($it['kind'] ?? '', ['paket', 'gericht'], true)) {
                         $speise = $it['kind'] === 'gericht';
                         $out[] = ['id' => "{$si}-{$bi}-{$ii}", 'n' => (string) $it['label'], 'p' => round($p, 2), 'art' => $speise ? 'speise' : 'paket',
-                            'tags' => ($speise ? self::kost((string) $it['label']) : []) + ($b['tags'] ?? []), 's' => $label] + $ort;
+                            'tags' => ($speise ? self::kost((string) $it['label']) : []) + ($b['tags'] ?? []), 's' => $label, 'd' => $speise ? [] : array_filter([['', self::speisen($b['items'], $ii + 1)]], fn ($t) => $t[1] !== [])] + $ort;
                     }
                 }
             }

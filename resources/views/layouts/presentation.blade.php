@@ -892,8 +892,44 @@
         .pt-bk-menge button { width: 44px; height: 44px; border: 1px solid var(--pt-muted); border-radius: 50%; background: var(--pt-bg); color: var(--pt-text); font: inherit; font-size: 1.2rem; cursor: pointer; }
         .pt-bk-gruppen { grid-column: 1 / -1; display: grid; gap: 10px; margin-top: 8px; }
         .pt-bk-offen { margin: 0; font-weight: 600; }
-        .pt-bk-gruppen label { display: grid; gap: 4px; font-weight: 600; font-size: .92rem; min-width: 0; }
-        .pt-bk-gruppen select { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--pt-muted); border-radius: 10px; background: var(--pt-bg); color: var(--pt-text); font: inherit; font-weight: 400; font-size: 16px; }
+        .pt-bk-wahl-knopf { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 10px 16px; border: 1px solid transparent; border-radius: 14px; background: var(--pt-bg); color: var(--pt-text); font: inherit; text-align: left; cursor: pointer; }
+        .pt-bk-wahl-knopf > span { flex: 1; min-width: 0; display: grid; gap: 4px; }
+        .pt-bk-wahl-knopf small { color: var(--pt-muted); font-size: .88rem; }
+        .pt-bk-wahl-knopf small:first-child { display: flex; justify-content: space-between; gap: 12px; }
+        .pt-bk-wahl-knopf .pt-bk-speise + b { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--pt-line); }
+        .pt-bk-wahl-knopf .pt-bk-speise { margin-top: 0; }
+        .pt-bk-wahl-knopf b { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; line-height: 1.35; }
+        .pt-bk-wahl-knopf i { font-style: normal; font-weight: 500; color: var(--pt-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .pt-bk-wahl-knopf em { flex: none; font-style: normal; font-weight: 600; font-size: .9rem; color: var(--pt-primary); }
+        @media (hover: hover) { .pt-bk-wahl-knopf:hover { border-color: var(--pt-primary); } }
+        .pt-bk-blatt { box-sizing: border-box; width: min(560px, calc(100vw - 32px)); max-width: none; max-height: min(720px, 86vh); padding: 0; border: 0; border-radius: 20px; background: var(--pt-bg); color: var(--pt-text); box-shadow: 0 24px 60px rgba(0,0,0,.3); overflow: hidden; }
+        .pt-bk-blatt[open] { display: flex; flex-direction: column; }
+        .pt-bk-blatt::backdrop { background: rgba(0,0,0,.45); }
+        .pt-bk-blatt-kopf { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 18px 12px 12px 24px; border-bottom: 1px solid var(--pt-line); }
+        .pt-bk-blatt-kopf h3 { margin: 0; font-size: 1.2rem; line-height: 1.3; }
+        .pt-bk-blatt-kopf p { margin: 0; color: var(--pt-muted); font-size: .92rem; }
+        .pt-bk-blatt-zu { width: 44px; height: 44px; border: 0; background: none; color: var(--pt-text); font-size: 1.6rem; line-height: 1; cursor: pointer; }
+        .pt-bk-blatt-liste { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 12px 16px; }
+        .pt-bk-blatt-liste h4 { margin: 18px 12px 4px; font-size: .92rem; font-weight: 600; color: var(--pt-muted); }
+        .pt-bk-blatt-liste .pt-bk-option { align-items: flex-start; padding: 11px 12px; font-size: 1rem; }
+        .pt-bk-blatt-liste .pt-bk-option b { font-weight: 600; }
+        .pt-bk .pt-bk-speise { display: block; margin-top: 3px; padding-left: 10px; text-indent: -10px; color: var(--pt-muted); font-size: .88rem; font-weight: 400; line-height: 1.4; }
+        .pt-bk .pt-bk-speise::before { content: "–"; display: inline-block; width: 10px; text-indent: 0; }
+        .pt-bk-inhalt { grid-column: 1 / -1; }
+        .pt-bk-inhalt summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--pt-primary); font-size: .9rem; font-weight: 600; cursor: pointer; list-style: none; }
+        .pt-bk-inhalt summary::-webkit-details-marker { display: none; }
+        .pt-bk-inhalt summary::after { content: ""; width: 6px; height: 6px; margin: -3px 0 0 9px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+        .pt-bk-inhalt[open] summary::after { margin-top: 3px; transform: rotate(225deg); }
+        .pt-bk-inhalt div { margin-bottom: 12px; }
+        .pt-bk-inhalt .pt-bk-speise { font-size: .92rem; }
+        .pt-bk-blatt-liste .pt-bk-option span { font-size: .95rem; white-space: nowrap; }
+        .pt-bk-blatt-liste .pt-bk-option::before { margin-top: 2px; }
+        .pt-bk-blatt-liste .pt-bk-option[aria-pressed="true"] { background: color-mix(in srgb, var(--pt-primary) 9%, var(--pt-bg)); }
+        .pt-bk-blatt-liste .pt-bk-option[aria-pressed="true"]::after { left: 19px; top: 16px; margin-top: 0; }
+        .pt-bk-option.pt-bk-rund::before { border-radius: 50%; }
+        .pt-bk-blatt-fertig { flex: none; min-height: 52px; margin: 12px 24px calc(18px + env(safe-area-inset-bottom)); border: 0; border-radius: 999px; background: var(--pt-primary); color: var(--pt-on-primary); font: inherit; font-weight: 700; cursor: pointer; }
+        .pt-bk-blatt-fertig.pt-bk-blatt-offen { background: var(--pt-surface); color: var(--pt-text); }
+        @media (max-width: 720px) { .pt-bk-blatt { width: 100vw; max-height: 88vh; margin: auto 0 0; border-radius: 20px 20px 0 0; } }
         .pt-bk-summe { grid-column: auto; margin: 0; scroll-margin-top: calc(72px + var(--pt-oben)); }
         .pt-bk-leeren { min-height: 44px; margin-top: 12px; padding: 0; border: 0; background: none; color: var(--pt-text); font: inherit; text-decoration: underline; cursor: pointer; }
         .pt-bk-fuss { display: none; }

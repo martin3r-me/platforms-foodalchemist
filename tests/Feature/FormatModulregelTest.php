@@ -87,6 +87,10 @@ it('frei: Pakete aller Editionen mischen, erst ab der Mindestzahl zählt die Aus
     $fertig = $dienst->costConcept($this->rootTeam, $this->a->fresh(), 80);
     expect($eigen['hk2'])->toBe($fertig['hk2'])->and(count($eigen['gerichte']))->toBe(3);
 
+    // Was in einem Paket steckt, steht dabei: an der Wahl und an der fertigen Edition
+    expect($e['g'][0]['w'][0][4])->toBe(['Gericht TASTE & FLY 01 – Favourites ITALIEN'])
+        ->and($wahl['TASTE & FLY 01 – Favourites']['d'][1])->toBe(['DEUTSCHLAND', ['Gericht TASTE & FLY 01 – Favourites DEUTSCHLAND']]);
+
     // Ohne Mindestzahl bleiben die Pakete zusätzlich einzeln buchbar
     $this->formate->update($this->rootTeam, $this->format->id, ['module_min' => 0]);
     expect($this->format->fresh()->module_min)->toBeNull()->and(array_keys(($this->wahl)(($this->snap)())))->toContain('Eigenes TASTE & FLY', 'TASTE & FLY Flughafen · USA');
