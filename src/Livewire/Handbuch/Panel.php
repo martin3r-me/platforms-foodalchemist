@@ -29,6 +29,11 @@ class Panel extends Component
     /** @var list<array{gericht:string, fehlt:list<string>}>|null  null = noch nicht geprüft */
     public ?array $luecken = null;
 
+    /** Herkunft der Lücken: live | veroeffentlichung (Stand der letzten Veröffentlichung) */
+    public ?string $lueckenQuelle = null;
+
+    public ?string $lueckenStand = null;
+
     public function mount(string $type, int $quelleId): void
     {
         $this->type = $type;
@@ -59,8 +64,13 @@ class Panel extends Component
         $this->hinweis = null;
         try {
             $res = app(HandbuchService::class)->publish($this->team(), $this->type, $this->quelleId, ['expires_at' => $this->gueltigBis, 'kapitel' => $this->kapitel]);
-            $this->luecken = $res['luecken'];
-            $this->hinweis = 'Handbuch veröffentlicht — der Link ist aktiv.';
+            // Fehler der Erstellung zeigt der Status-Block (bleibt auch nach Neuladen sichtbar)
+            $this->hinweis = $res['status'] === HandbuchService::ERSTELLUNG_FEHLER ? null : $res['hinweis'];
+            if ($res['luecken'] !== null) {
+                $this->luecken = $res['luecken'];
+                $this->lueckenQuelle = 'veroeffentlichung';
+                $this->lueckenStand = $res['published_at'];
+            }
         } catch (\Throwable $e) {
             $this->fehler = $e->getMessage();
         }
@@ -70,7 +80,10 @@ class Panel extends Component
     {
         $this->fehler = null;
         try {
-            $this->luecken = app(HandbuchService::class)->luecken($this->team(), $this->type, $this->quelleId);
+            $l = app(HandbuchService::class)->lueckenMitStand($this->team(), $this->type, $this->quelleId);
+            $this->luecken = $l['luecken'];
+            $this->lueckenQuelle = $l['quelle'];
+            $this->lueckenStand = $l['stand'];
         } catch (\Throwable $e) {
             $this->fehler = $e->getMessage();
         }

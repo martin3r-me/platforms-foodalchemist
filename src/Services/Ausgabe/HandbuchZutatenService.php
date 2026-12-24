@@ -22,6 +22,12 @@ class HandbuchZutatenService
     /** @var array<string,array> */
     private array $basis = [];
 
+    /** @var array<int,?FoodAlchemistRecipe> gebündelt vorgeladene Rezepte samt Basisrezept-Baum (null = nicht sichtbar) */
+    private array $modelle = [];
+
+    /** @var array<string,array> Report-Daten je Rezept und Optionen, einmal je Snapshot */
+    private array $daten = [];
+
     public function __construct(private ReportExportService $report)
     {
     }
@@ -29,6 +35,49 @@ class HandbuchZutatenService
     public function zuruecksetzen(): void
     {
         $this->basis = [];
+        $this->modelle = [];
+        $this->daten = [];
+    }
+
+    /**
+     * Lädt die Gerichte und ihren ganzen Basisrezept-Baum ebenenweise gebündelt (eine Abfrage je Relation und
+     * Ebene statt je Rezept). Große Foodbooks (Foodbook 7, 68 Kapitel) brachen sonst am Zeitlimit ab.
+     *
+     * @param  list<int>  $ids
+     */
+    public function vorladen(Team $team, array $ids): void
+    {
+        $relationen = [...$this->report->rezeptRelationen(), 'stepPhotos.steps'];
+        $offen = array_values(array_diff(array_unique(array_map('intval', $ids)), array_keys($this->modelle)));
+        for ($ebene = 0; $offen !== [] && $ebene < 12; $ebene++) {
+            $neu = collect();
+            foreach (array_chunk($offen, 500) as $teil) {
+                $neu = $neu->concat(FoodAlchemistRecipe::visibleToTeam($team)->with($relationen)->whereIn('id', $teil)->get());
+            }
+            foreach ($offen as $id) {
+                $this->modelle[$id] = null;
+            }
+            foreach ($neu as $r) {
+                $this->modelle[(int) $r->id] = $r;
+            }
+            $offen = $neu->flatMap(fn ($r) => $r->ingredients->pluck('referenced_recipe_id'))
+                ->filter()->map(fn ($id) => (int) $id)->unique()
+                ->reject(fn ($id) => array_key_exists($id, $this->modelle))->values()->all();
+        }
+    }
+
+    /** Report-Daten eines Rezepts: aus dem Vorrat, sonst einzeln; je Rezept und Optionen nur einmal gerechnet. */
+    private function reportDaten(Team $team, int $id, array $zusatz): array
+    {
+        $schluessel = $id . '|' . json_encode($zusatz);
+        if (! isset($this->daten[$schluessel])) {
+            $modell = $this->modelle[$id] ?? null;
+            $this->daten[$schluessel] = $modell !== null
+                ? $this->report->rezeptDatenFuer($team, $modell, $this->optionen($zusatz))
+                : $this->report->rezeptDaten($team, $id, $this->optionen($zusatz));
+        }
+
+        return $this->daten[$schluessel];
     }
 
     /** @return array<string,array> */
@@ -44,7 +93,7 @@ class HandbuchZutatenService
     {
         $leer = ['basis' => 'ansatz', 'ansatz_kg' => null, 'zeilen' => []];
         try {
-            $data = $this->report->rezeptDaten($team, (int) $recipe->id, $this->optionen(['ziel_menge' => 1]));
+            $data = $this->reportDaten($team, (int) $recipe->id, ['ziel_menge' => 1]);
             $knoten = $data['recipe'];
             $portion = (bool) ($data['hochrechnung']['aktiv'] ?? false)
                 || ($dar !== null && (float) $dar->quantity_per_unit_g > 0 && Hochrechnung::ansatzKg($recipe) !== null);
@@ -119,13 +168,15 @@ class HandbuchZutatenService
         }
         $this->basis[$key] = ['name' => '', 'ansatz_kg' => null, 'zeilen' => [], 'schritte' => []];   // Zyklus-Schutz
         try {
-            $recipe = FoodAlchemistRecipe::visibleToTeam($team)->with(['ingredients' => fn ($q) => $q->whereNull('deleted_at'), 'steps.photos', 'platingSteps.photos'])->find($id);
+            $recipe = array_key_exists($id, $this->modelle)
+                ? $this->modelle[$id]
+                : FoodAlchemistRecipe::visibleToTeam($team)->with(['ingredients' => fn ($q) => $q->whereNull('deleted_at'), 'steps.photos', 'platingSteps.photos'])->find($id);
             if ($recipe === null) {
                 unset($this->basis[$key]);
 
                 return null;
             }
-            $knoten = $this->report->rezeptDaten($team, $id, $this->optionen([]))['recipe'];
+            $knoten = $this->reportDaten($team, $id, [])['recipe'];
             $this->basis[$key] = [
                 'name' => (string) $recipe->name,
                 'kennzeichnung' => HandbuchService::kennzeichnungSnapshot($recipe, $team),

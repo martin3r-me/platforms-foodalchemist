@@ -1,12 +1,18 @@
 @php $hinweisKlasse = 'text-[length:var(--fa-text-sm)] text-[var(--fa-ink-3)]'; @endphp
-<div class="flex flex-col gap-3 pt-3 border-t border-[var(--fa-line)]" data-handbuch-panel>
+@php $erstellung = $status['erstellung'] ?? null; $inArbeit = ($erstellung['status'] ?? null) === 'in_arbeit'; @endphp
+<div class="flex flex-col gap-3 pt-3 border-t border-[var(--fa-line)]" data-handbuch-panel @if($inArbeit) wire:poll.5s @endif>
     <div>
         <h4 class="fa-t-h3">Handbuch (Standards zum Nachschlagen)</h4>
         <p class="{{ $hinweisKlasse }}">Eigener Link mit Zubereitung, Anrichten, Regeneration, Bestandteilen und Allergenen je Gericht, für Tablet und Handy. Eingefroren, ohne Preise. Der Kundenlink bleibt davon unberührt.</p>
     </div>
 
     @if($fehler)<x-fa::signal tone="warn">{{ $fehler }}</x-fa::signal>@endif
-    @if($hinweis)<x-fa::signal tone="ok">{{ $hinweis }}</x-fa::signal>@endif
+    @if($inArbeit)
+        <x-fa::signal tone="info" data-handbuch-erstellung="in_arbeit">Handbuch wird im Hintergrund erstellt (gestartet {{ \Illuminate\Support\Carbon::parse($erstellung['gestartet_at'])->format('H:i') }} Uhr).
+            {{ ($status['veroeffentlicht'] ?? false) ? 'Bis es fertig ist, zeigt der Link den bisherigen Stand.' : 'Der Link wird erreichbar, sobald es fertig ist.' }}</x-fa::signal>
+    @elseif(($erstellung['status'] ?? null) === 'fehler')
+        <x-fa::signal tone="warn" data-handbuch-erstellung="fehler">Letzte Erstellung fehlgeschlagen: {{ $erstellung['fehler'] }}</x-fa::signal>
+    @elseif($hinweis)<x-fa::signal tone="ok">{{ $hinweis }}</x-fa::signal>@endif
 
     <div class="flex flex-col gap-2" data-handbuch-kapitel>
         <div class="flex items-center gap-2">
@@ -33,7 +39,7 @@
             <x-fa::button variant="danger" wire:click="zurueckziehen" wire:confirm="Handbuch zurückziehen? Der Link ist dann nicht mehr erreichbar." data-handbuch-withdraw>Zurückziehen</x-fa::button>
         @endif
         <x-fa::button variant="primary" icon="heroicon-m-book-open" wire:click="veroeffentlichen"
-            wire:confirm="Diesen Stand als Handbuch veröffentlichen? Der Stand wird eingefroren." data-handbuch-publish :disabled="! $gueltigBis">
+            wire:confirm="Diesen Stand als Handbuch veröffentlichen? Der Stand wird eingefroren." data-handbuch-publish :disabled="! $gueltigBis || $inArbeit">
             {{ ($status['veroeffentlicht'] ?? false) ? 'Neu veröffentlichen' : 'Veröffentlichen' }}
         </x-fa::button>
     </div>
@@ -61,7 +67,7 @@
         @if($luecken !== null && $luecken === [])
             <p class="{{ $hinweisKlasse }}">Alle Gerichte haben Zubereitung, Anrichten und Regeneration.</p>
         @elseif(! empty($luecken))
-            <p class="text-[length:var(--fa-text-md)] font-semibold text-[var(--fa-ink)]">Lücken im aktuellen Stand ({{ count($luecken) }} Gerichte)</p>
+            <p class="text-[length:var(--fa-text-md)] font-semibold text-[var(--fa-ink)]">@if($lueckenQuelle === 'veroeffentlichung')Lücken im veröffentlichten Stand{{ $lueckenStand ? ' vom ' . \Illuminate\Support\Carbon::parse($lueckenStand)->format('d.m.Y H:i') : '' }}@else Lücken im aktuellen Stand @endif({{ count($luecken) }} Gerichte)</p>
             <p class="{{ $hinweisKlasse }}">Diese Abschnitte erscheinen im Handbuch nicht, weil sie am Gericht nicht gepflegt sind.</p>
             <ul class="{{ $hinweisKlasse }} list-disc pl-5">
                 @foreach($luecken as $l)

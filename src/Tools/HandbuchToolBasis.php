@@ -31,9 +31,11 @@ abstract class HandbuchToolBasis extends FoodAlchemistTool
 
         return match ($this->verb()) {
             'PUBLISH' => "Veröffentlicht das Handbuch (Standards zum Nachschlagen: Zubereitung, Anrichten, Regeneration, Gefäß mit Zubehör, Allergene je Gericht) zu einer {$dok} als eigenen Lese-Link ohne Login, "
-                . 'getrennt vom Kundenlink. Eingefroren, ohne Preise. expires_at (gültig bis) ist Pflicht. Antwort enthält die Lücken (Gerichte ohne Zubereitung/Anrichten/Regeneration).',
+                . 'getrennt vom Kundenlink. Eingefroren, ohne Preise. expires_at (gültig bis) ist Pflicht. Der Stand wird im Hintergrund erstellt: Antwort status=in_arbeit, '
+                . 'dann per GET abfragen (erstellung.status fertig|fehler); ein bereits veröffentlichter Link zeigt bis dahin den alten Stand. Ist die Erstellung sofort fertig, enthält die Antwort die Lücken.',
             'WITHDRAW' => "Zieht das Handbuch einer {$dok} zurück (Link → 404). Snapshot und Token bleiben erhalten, erneutes Veröffentlichen behält den Link.",
-            default => "Liefert den Handbuch-Status einer {$dok}: veröffentlicht/erreichbar, Link, Ablauf; mit luecken=true zusätzlich die Gerichte mit fehlenden Abschnitten.",
+            default => "Liefert den Handbuch-Status einer {$dok}: veröffentlicht/erreichbar, Link, Ablauf, Stand der Erstellung im Hintergrund (erstellung: in_arbeit|fertig|fehler mit Grund); "
+                . 'mit luecken=true zusätzlich die Gerichte mit fehlenden Abschnitten (aus der letzten Veröffentlichung, ohne Veröffentlichung live gerechnet).',
         };
     }
 
@@ -46,7 +48,7 @@ abstract class HandbuchToolBasis extends FoodAlchemistTool
                 'items' => ['type' => 'object', 'properties' => ['title' => ['type' => 'string'], 'text' => ['type' => 'string']]]];
         }
         if ($this->verb() === 'GET') {
-            $props['luecken'] = ['type' => 'boolean', 'description' => 'Zusätzlich die Lücken des aktuellen Standes rechnen (rechnet die ganze Komposition, nur bei Bedarf).'];
+            $props['luecken'] = ['type' => 'boolean', 'description' => 'Zusätzlich die Lücken liefern: aus der letzten Veröffentlichung (luecken_stand), ohne Veröffentlichung live gerechnet.'];
         }
 
         return [
@@ -69,15 +71,24 @@ abstract class HandbuchToolBasis extends FoodAlchemistTool
                 'PUBLISH' => ToolResult::success($svc->publish($team, $this->typ(), $id, ['expires_at' => $arguments['expires_at'] ?? null]
                     + (array_key_exists('kapitel', $arguments) ? ['kapitel' => (array) $arguments['kapitel']] : []))),
                 'WITHDRAW' => $this->zurueckziehen($svc, $team, $id),
-                default => ToolResult::success($svc->status($team, $this->typ(), $id) + (
-                    ($arguments['luecken'] ?? false) ? ['luecken' => $svc->luecken($team, $this->typ(), $id)] : []
-                )),
+                default => ToolResult::success($svc->status($team, $this->typ(), $id) + $this->lueckenTeil($svc, $team, $id, (bool) ($arguments['luecken'] ?? false))),
             };
         } catch (ModelNotFoundException) {
             return ToolResult::error('Dokument nicht gefunden oder nicht sichtbar.', 'NOT_FOUND');
         } catch (\Throwable $e) {
             return ToolResult::error($e->getMessage(), 'VALIDATION_ERROR');
         }
+    }
+
+    /** @return array<string,mixed> */
+    private function lueckenTeil(HandbuchService $svc, $team, int $id, bool $mit): array
+    {
+        if (! $mit) {
+            return [];
+        }
+        $l = $svc->lueckenMitStand($team, $this->typ(), $id);
+
+        return ['luecken' => $l['luecken'], 'luecken_stand' => ['quelle' => $l['quelle'], 'stand' => $l['stand']]];
     }
 
     private function zurueckziehen(HandbuchService $svc, $team, int $id): ToolResult
