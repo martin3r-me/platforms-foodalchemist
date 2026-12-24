@@ -21,6 +21,8 @@ use Platform\FoodAlchemist\Models\FoodAlchemistSpeiseplan;
  */
 class HandbuchQuellenService
 {
+    private const EINZELN = 'Einzelne Speisen';
+
     /** @var array<string,true> */
     private array $usedAlg = [];
 
@@ -66,12 +68,35 @@ class HandbuchQuellenService
             $konzepte = [];
             // Format-Kapitel (live, Entscheid B 31.08.): Gerichte stehen in den Editionen, nicht in Blöcken — wie beim Angebot lesen (18.11.2026)
             $istFormat = (bool) ($k['ist_format'] ?? false);
+            // Einzelgerichte (recipe_ref) stehen direkt am Kapitel, ohne Konzept (24.12.2026: fehlten im Handbuch). Sie bilden eine
+            // Gruppe, benannt nach der Überschrift davor; hat das Kapitel nur Einzelgerichte ohne Überschrift, bleibt es eine flache Liste.
+            $ueberschrift = $einzeln = null;
             foreach (($istFormat ? ($k['editionen'] ?? []) : ($k['bloecke'] ?? [])) as $b) {
+                if (! $istFormat && ($b['ist_header'] ?? false)) {
+                    [$ueberschrift, $einzeln] = [(string) $b['label'], null];
+                }
+                if (! $istFormat && ! empty($b['recipe_id'])) {
+                    $it = $this->item((int) $b['recipe_id'], (string) $b['label'], 0, $this->codesFuer((int) $b['recipe_id']))
+                        + ['menge_pro_gast' => 1.0, 'einheit' => 'Teile', 'portionen_pro_gast' => 1.0];   // eine Portion, wie im Konfigurator
+                    $items[] = $it;
+                    if ($einzeln === null) {
+                        $einzeln = count($konzepte);
+                        $konzepte[] = ['title' => $ueberschrift ?? self::EINZELN, 'items' => [], 'nodes' => []];
+                    }
+                    $konzepte[$einzeln]['items'][] = $it;
+                    $konzepte[$einzeln]['nodes'][] = ['kind' => 'gericht', 'key' => $it['key']];
+
+                    continue;
+                }
                 $gruppe = $this->konzeptGruppe($b['gerichte'] ?? [], (string) ($b['name'] ?? $b['label'] ?? 'Konzept'));
                 if ($gruppe['items'] !== []) {
                     array_push($items, ...$gruppe['items']);
                     $konzepte[] = $gruppe;
+                    $einzeln = null;
                 }
+            }
+            if (count($konzepte) === 1 && $konzepte[0]['title'] === self::EINZELN) {
+                $konzepte = [];
             }
             $sections[] = ['title' => (string) ($k['title'] ?? ''), 'text' => $k['text'] ?? null, 'items' => $items, 'groups' => $konzepte];
         }

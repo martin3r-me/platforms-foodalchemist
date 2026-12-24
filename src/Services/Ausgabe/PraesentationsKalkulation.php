@@ -43,7 +43,7 @@ class PraesentationsKalkulation
         $outlet = $quelle['outlet_id'] !== null ? FoodAlchemistOutlet::visibleToTeam($team)->find($quelle['outlet_id']) : null;
         $pax = max(1, min(self::MAX_PAX, $pax));
 
-        return Cache::remember("fa:link-kalkulation:{$team->id}:{$concept->id}:" . ($outlet?->id ?? 0) . ":{$pax}", 300,
+        return Cache::remember("fa:link-kalkulation:2:{$team->id}:{$concept->id}:" . ($outlet?->id ?? 0) . ":{$pax}", 300,
             fn () => self::auszug($this->costing->costConcept($team, $concept, $pax, $outlet)));
     }
 
@@ -62,7 +62,7 @@ class PraesentationsKalkulation
         }
         $outlet = $quelle['outlet_id'] !== null ? FoodAlchemistOutlet::visibleToTeam($team)->find($quelle['outlet_id']) : null;
 
-        return Cache::remember('fa:link-auswahl:' . $team->id . ':' . ($outlet?->id ?? 0) . ':' . $pax . ':' . md5((string) json_encode($ziele)), 300,
+        return Cache::remember('fa:link-auswahl:2:' . $team->id . ':' . ($outlet?->id ?? 0) . ':' . $pax . ':' . md5((string) json_encode($ziele)), 300,
             fn () => self::auszug($this->costing->costAuswahl($team, $ziele, $pax, $outlet)));
     }
 
@@ -70,12 +70,35 @@ class PraesentationsKalkulation
      * Fehlende Daten meldet ein Signal ({@see \Platform\FoodAlchemist\Services\Pruefung\KalkulationLueckenService}), nicht der Link. */
     private static function auszug(array $k): array
     {
+        $zeilen = array_values(array_filter($k['cost_breakdown'], fn ($z) => ! in_array($z['stage'] ?? '', ['separat', 'detail'], true) && (($z['stage'] ?? '') === 'total' || abs((float) $z['amount']) >= 0.005)));
+        $namen = self::kurzeNamen($zeilen);
+
         return [
             'pax' => (int) $k['pax'],
             'selbstkosten' => round((float) $k['hk2'], 2),
-            'zeilen' => array_values(array_map(fn ($z) => ['label' => (string) $z['label'], 'betrag' => round((float) $z['amount'], 2), 'stufe' => (string) $z['stage']],
-                array_filter($k['cost_breakdown'], fn ($z) => ! in_array($z['stage'] ?? '', ['separat', 'detail'], true) && (($z['stage'] ?? '') === 'total' || abs((float) $z['amount']) >= 0.005)))),
+            'zeilen' => array_map(fn ($z, $name) => ['label' => $name, 'betrag' => round((float) $z['amount'], 2), 'stufe' => (string) $z['stage']], $zeilen, $namen),
             'gerichte' => array_values(array_map(fn ($g) => ['name' => (string) $g['gericht'], 'portionen' => $g['portionen'], 'betrag' => (float) $g['hk2']], $k['gerichte'])),
         ];
+    }
+
+    /**
+     * Im Link steht nur, was es ist, nicht wofür (Dominique 24.12.2026): Klammerzusätze entfallen, und gibt es nur eine Zeile
+     * Gemeinkosten, heißt sie so. Reine Anzeige; Einstellungen, Schema und Preise bleiben unberührt, die App zeigt weiter die vollen Namen.
+     *
+     * @return list<string>
+     */
+    private static function kurzeNamen(array $zeilen): array
+    {
+        $namen = array_map(function ($z) {
+            $voll = trim((string) $z['label']);
+
+            return ($z['stage'] ?? '') === 'total' ? $voll : (trim((string) preg_replace('/\s*\([^()]*\)\s*$/u', '', $voll)) ?: $voll);
+        }, $zeilen);
+        $gemein = array_keys(array_filter($namen, fn ($n) => preg_match('/^\p{L}+-Gemeinkosten$/u', $n) === 1));
+        if (count($gemein) === 1) {
+            $namen[$gemein[0]] = 'Gemeinkosten';
+        }
+
+        return $namen;
     }
 }
