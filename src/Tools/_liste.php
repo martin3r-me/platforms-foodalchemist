@@ -74,6 +74,7 @@ return [
     \Platform\FoodAlchemist\Tools\BestellvorschlagGetTool::class,
     \Platform\FoodAlchemist\Tools\BilderFokusTool::class,   // Bildausschnitt (Fokuspunkt) setzen
     \Platform\FoodAlchemist\Tools\BilderUploadTool::class,   // Bild per MCP: Cover/Logo/Präsentationsbild/Gericht-Foto/Design-Block
+    \Platform\FoodAlchemist\Tools\BilderVorlageTool::class,   // Bildvorgabe (Prompt im Hausstil) für selbst erzeugte Bilder
     \Platform\FoodAlchemist\Tools\BriefTemplatesDeleteTool::class,
     \Platform\FoodAlchemist\Tools\BriefTemplatesListTool::class,
     \Platform\FoodAlchemist\Tools\BriefTemplatesPostTool::class,

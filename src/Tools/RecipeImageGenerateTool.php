@@ -30,7 +30,8 @@ class RecipeImageGenerateTool extends FoodAlchemistTool implements ToolContract,
             .'step (EIN Schritt — step_id oder position), all (Titel + je Schritt). replace=true '
             .'löscht vorher die bisherigen KI-Fotos (Ersetzen statt Anhäufen). Synchron; „all" dauert '
             .'bei vielen Schritten. Kosten je Bild (gpt-image-1.5). Nur eigene Rezepte; '
-            .'respektiert den KI-Kill-Switch (Einstellungen › KI).';
+            .'respektiert den KI-Kill-Switch (Einstellungen › KI). Ohne Plattform-KI: Prompt über '
+            .'foodalchemist.bilder.VORLAGE holen, Bild selbst erzeugen und hochladen.';
     }
 
     public function getSchema(): array

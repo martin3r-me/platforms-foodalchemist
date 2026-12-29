@@ -187,7 +187,7 @@ class FoodbooksImageTool extends FoodAlchemistTool implements ToolContract, Tool
             'confirmation_required' => true,
             'requires_auth' => true, 'requires_team' => true, 'cost_class' => 'external_io',
             'side_effects' => ['creates', 'updates', 'deletes'],
-            'related_tools' => ['foodalchemist.foodbooks.BRANDING', 'foodalchemist.foodbook_presentation.PUBLISH', 'foodalchemist.bilder.UPLOAD'],
+            'related_tools' => ['foodalchemist.bilder.VORLAGE', 'foodalchemist.foodbooks.BRANDING', 'foodalchemist.foodbook_presentation.PUBLISH', 'foodalchemist.bilder.UPLOAD'],
             'examples' => ['Setze https://…/logo.png als Logo von Foodbook 5.', 'Entferne das Kapitelbild von Kapitel 12 in Foodbook 5 (confirm=true).'],
         ];
     }
