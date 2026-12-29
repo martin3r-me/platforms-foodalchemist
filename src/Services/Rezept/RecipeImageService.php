@@ -336,7 +336,7 @@ class RecipeImageService
         if ($kanon['text'] !== null) {
             $filesUsed = $kanon['files_used'];
 
-            return $this->kappeAnAbsatzgrenze($kanon['text'], self::STIL_MAX_CHARS);
+            return self::kappeStil($kanon['text']);
         }
 
         $filesUsed = [];
@@ -345,8 +345,14 @@ class RecipeImageService
         return $fallbackStyleSuffix !== '' ? $anker."\n".$fallbackStyleSuffix : $anker;
     }
 
+    /** Bildstil-Dossier auf den Prompt-Deckel kappen (auch für Konzept- und Foodbookbilder). */
+    public static function kappeStil(string $text): string
+    {
+        return self::kappeAnAbsatzgrenze($text, self::STIL_MAX_CHARS);
+    }
+
     /** Kappt an der letzten vollständigen Absatzgrenze (Doppel-Zeilenumbruch) im Limit — nie mitten im Satz. */
-    private function kappeAnAbsatzgrenze(string $text, int $maxChars): string
+    private static function kappeAnAbsatzgrenze(string $text, int $maxChars): string
     {
         if (mb_strlen($text) <= $maxChars) {
             return $text;
@@ -360,17 +366,28 @@ class RecipeImageService
     /** Ein Foto des fertig angerichteten Gerichts (Hero/Endergebnis, ohne Schritt-Kopplung → is_result). */
     public function produktFoto(Team $team, FoodAlchemistRecipe $recipe): FoodAlchemistRecipeStepPhoto
     {
+        $stilFiles = [];
+        $prompt = $this->produktPrompt($team, $recipe, $stilFiles);
+
+        return $this->generiereFoto($team, $recipe, $prompt, 'KI-Produktfoto', 0, true, self::FEATURE_PRODUKTFOTO, null, $stilFiles);
+    }
+
+    /**
+     * Prompt des Produktfotos — für die Plattform-Erzeugung und die Bildvorgabe per MCP (`bilder.VORLAGE`).
+     *
+     * @param  list<string>  $filesUsed  OUT: gebundene Kanon-Dossiers (slug@version) — leer ohne Bindung.
+     */
+    public function produktPrompt(Team $team, FoodAlchemistRecipe $recipe, array &$filesUsed = []): string
+    {
         // Englisch und mit demselben Anker wie die Schritte: der Hero ist Bild 0 derselben Serie,
         // nicht ein Bild aus einer anderen Welt. Vorher war dies der einzige deutsche Prompt ohne
         // jede Stilregel — entsprechend passte er zu keinem Schrittbild.
-        $stilFiles = [];
-        $stilBlock = $this->stilBlock($team, $recipe, self::FEATURE_PRODUKTFOTO, filesUsed: $stilFiles);
-        $prompt = trim('Photorealistic professional food photo of the finished, plated dish «'.$recipe->name.'». '
+        $stilBlock = $this->stilBlock($team, $recipe, self::FEATURE_PRODUKTFOTO, filesUsed: $filesUsed);
+
+        return trim('Photorealistic professional food photo of the finished, plated dish «'.$recipe->name.'». '
             .mb_strimwidth((string) ($recipe->description ?? ''), 0, 280)
             ."\n\n".$stilBlock
             ."\n\nNo people, no hands, no text, no labels, no logos, no packaging.");
-
-        return $this->generiereFoto($team, $recipe, $prompt, 'KI-Produktfoto', 0, true, self::FEATURE_PRODUKTFOTO, null, $stilFiles);
     }
 
     /** Ein Foto zu einem Zubereitungsschritt (an den Schritt gehängt). Rückgabe: true = Foto erzeugt,

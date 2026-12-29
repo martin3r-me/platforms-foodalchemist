@@ -27,7 +27,7 @@ class BilderUploadTool extends FoodAlchemistTool implements ToolContract, ToolMe
 {
     use DateiAusArgumenten;
 
-    private const ZIELE = ['angebot_cover', 'angebot_logo', 'angebot_bild', 'gericht_foto', 'konzept_bild', 'design_block', 'design_film', 'kapitel_logo'];
+    private const ZIELE = ['angebot_cover', 'angebot_logo', 'angebot_bild', 'gericht_foto', 'konzept_bild', 'konzept_galerie', 'design_block', 'design_film', 'kapitel_logo'];
 
     public function getName(): string
     {
@@ -40,12 +40,14 @@ class BilderUploadTool extends FoodAlchemistTool implements ToolContract, ToolMe
             . 'ziel: angebot_cover / angebot_logo (id = Angebots-Id; erscheint im Cover der Angebots-Präsentation nach erneutem Veröffentlichen), '
             . 'angebot_bild (id = Angebots-Id, nummer 1–3; erscheint in image-Blöcken des Designs mit style.quelle=angebot_<nummer>), '
             . 'gericht_foto (id = Gericht-/Rezept-Id; sichtbar mit Design-Option show_dish_photos, auch im Angebot), konzept_bild (id = Konzept-Id), '
+            . 'konzept_galerie (id = Konzept-Id; fügt ein weiteres Bild hinzu, liefert image_id), '
             . 'design_block (ohne id; liefert context_file_id + path für einen image-Block in presentation_designs layout_json: style{context_file_id, path}). '
             . 'design_film (ohne id; Film-Loop als MP4 oder WebM, max. 14 MB; liefert context_file_id + path für den cover-Block: style{film{context_file_id, path}}). '
             . 'kapitel_logo (id = Kapitel-Id, kapitel_art = foodbook|angebot|speisekarte für Foodbook-Kapitel, Angebots-Kapitel oder Speisekarten-Rubrik; '
             . 'kleines Logo im Kapitel zusätzlich zu den Kapitelbildern, Anzeige per Design chapter_loop{show_chapter_logo, chapter_logo_position}; '
             . 'entfernen=true ohne datei löscht es). '
-            . 'Ersetzt ein vorhandenes Bild am Ziel.';
+            . 'Ersetzt ein vorhandenes Bild am Ziel (Ausnahme konzept_galerie). '
+            . 'Bild erst erzeugen? Prompt im Hausstil über foodalchemist.bilder.VORLAGE holen.';
     }
 
     public function getSchema(): array
@@ -89,7 +91,7 @@ class BilderUploadTool extends FoodAlchemistTool implements ToolContract, ToolMe
         $guard = match ($ziel) {
             'angebot_cover', 'angebot_logo', 'angebot_bild' => $this->guardOwned($team, FoodAlchemistAngebot::class, $id, 'Angebot'),
             'gericht_foto' => $this->guardOwned($team, FoodAlchemistRecipe::class, $id, 'Gericht'),
-            'konzept_bild' => $this->guardOwned($team, FoodAlchemistConcept::class, $id, 'Konzept'),
+            'konzept_bild', 'konzept_galerie' => $this->guardOwned($team, FoodAlchemistConcept::class, $id, 'Konzept'),
             default => null,
         };
         if ($guard !== null) {
@@ -116,6 +118,7 @@ class BilderUploadTool extends FoodAlchemistTool implements ToolContract, ToolMe
             if ($ziel === 'angebot_bild' && ($nummer < 1 || $nummer > 3)) {
                 return ToolResult::error('nummer (1–3) ist für ziel=angebot_bild Pflicht.', 'VALIDATION_ERROR');
             }
+            $imageId = null;
             [$contextFileId, $pfad] = match ($ziel) {
                 'angebot_bild' => (function () use ($team, $id, $nummer, $datei) {
                     $m = app(AngebotService::class)->storePraesentationsBild($team, $id, $nummer, $datei);
@@ -128,6 +131,12 @@ class BilderUploadTool extends FoodAlchemistTool implements ToolContract, ToolMe
                     fn () => FoodAlchemistRecipe::visibleToTeam($team)->whereKey($id)->value('image_context_file_id')),
                 'konzept_bild' => $this->nachSpeichern(fn () => app(ConceptService::class)->storeImage($team, $id, $datei),
                     fn () => FoodAlchemistConcept::visibleToTeam($team)->whereKey($id)->value('image_context_file_id')),
+                'konzept_galerie' => (function () use ($team, $id, $datei, &$imageId) {
+                    $bild = app(ConceptService::class)->addGalleryImage($team, $id, $datei);
+                    $imageId = (int) $bild->id;
+
+                    return [$bild->context_file_id, (string) $bild->path];
+                })(),
                 'design_block', 'design_film' => (function () use ($team, $datei, $ziel) {
                     $svc = app(PresentationDesignService::class);
                     $m = $ziel === 'design_film' ? $svc->storeBlockFilm($team, $datei) : $svc->storeBlockImage($team, $datei);
@@ -146,6 +155,7 @@ class BilderUploadTool extends FoodAlchemistTool implements ToolContract, ToolMe
         return ToolResult::success(array_filter([
             'ziel' => $ziel,
             'id' => $id ?: null,
+            'image_id' => $imageId,
             'context_file_id' => $contextFileId !== null ? (int) $contextFileId : null,
             'path' => $pfad,
             'url' => app(FoodAlchemistMediaService::class)->url($contextFileId !== null ? (int) $contextFileId : null, $pfad),
@@ -216,7 +226,7 @@ class BilderUploadTool extends FoodAlchemistTool implements ToolContract, ToolMe
             'read_only' => false, 'idempotent' => false, 'risk_level' => 'write',
             'requires_auth' => true, 'requires_team' => true, 'cost_class' => 'external_io',
             'side_effects' => ['creates', 'updates'],
-            'related_tools' => ['foodalchemist.angebot_presentation.PUBLISH', 'foodalchemist.presentation_designs.PUT'],
+            'related_tools' => ['foodalchemist.bilder.VORLAGE', 'foodalchemist.angebot_presentation.PUBLISH', 'foodalchemist.presentation_designs.PUT'],
             'examples' => ['Setze https://…/cover.jpg als Cover von Angebot 2.', 'Lade das Logo als Angebots-Logo für Angebot 2 hoch.', 'Setze das Partner-Logo ins Foodbook-Kapitel 14.'],
         ];
     }

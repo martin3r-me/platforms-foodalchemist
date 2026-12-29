@@ -120,7 +120,7 @@ final class KiUmleitung
      * @var array<string, string>
      */
     public const KI_AUSNAHMEN = [
-        'foodalchemist.recipe_images.GENERATE' => 'ABGENOMMEN: Bildgenerierung (RecipeImageService, Core-Bilddienst) bleibt Plattform — Claude erzeugt keine Bilder (Dominique 03.11.: „Bilder bleiben so“). Pflichtliste Nr. 84.',
+        'foodalchemist.recipe_images.GENERATE' => 'ABGENOMMEN: Bildgenerierung (RecipeImageService, Core-Bilddienst) bleibt Plattform — Claude erzeugt keine Bilder (Dominique 03.11.: „Bilder bleiben so“). Zusätzlicher Weg ohne Plattform-KI: bilder.VORLAGE liefert den Prompt, der Client erzeugt und lädt hoch (Dominique 29.12.). Pflichtliste Nr. 84.',
     ];
 
     /** Soll ein Lauf, den dieser Aufruf startet, extern laufen? (nur Aufruf über den externen MCP-Server, Schalter an) */
