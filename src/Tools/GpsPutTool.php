@@ -7,8 +7,10 @@ use Platform\Core\Contracts\ToolContext;
 use Platform\Core\Contracts\ToolMetadataContract;
 use Platform\Core\Contracts\ToolResult;
 use Platform\FoodAlchemist\Models\FoodAlchemistGp;
+use Platform\FoodAlchemist\Services\GpStamm\GpAggregateService;
 use Platform\FoodAlchemist\Services\GpStamm\GpNamingService;
 use Platform\FoodAlchemist\Services\GpStamm\GpService;
+use Platform\FoodAlchemist\Support\GpMerkmale;
 
 /**
  * MCP-Steuerbarkeit · D1: Grundprodukt bearbeiten (Strukturfelder, §6-Naming).
@@ -40,6 +42,7 @@ class GpsPutTool extends FoodAlchemistTool implements ToolContract, ToolMetadata
             . 'Bei leerem `name` wird der Name aus den Feldern neu gerendert — dann `hauptzutat` mitgeben (optional `flavor` = Geschmackszutat §6.6, steht vor dem Zustand). '
             . 'Klammern hinter dem Namen in fester Reihenfolge (Regel 94): / (Marke) / (Land) / (Bio) / (MSC|ASC) / (Vegan) / (Glutenfrei) / (Laktosefrei). '
             . 'Pflichtangabe ohne Beleg: angabe_status angenommen|offen + angabe_grund (Regel 91, nie im Namen). '
+            . 'Merkmale (glutenfrei, laktosefrei, vegan …) setzt `merkmale`; dafür genügt die id, der Name bleibt. '
             . 'Globale/geerbte GPs sind read-only. Status ändern → gps.STATUS.';
     }
 
@@ -68,8 +71,10 @@ class GpsPutTool extends FoodAlchemistTool implements ToolContract, ToolMetadata
                 'pflichtangabe' => ['type' => 'string', 'description' => 'Kategorie-Pflichtangabe (§8). Wird gespeichert; ohne den Parameter bleibt der Wert stehen.'],
                 'bio' => ['type' => 'boolean', 'description' => 'Namensmarker „/ (Bio)“ (Feld am GP; ohne den Parameter bleibt der Wert stehen).'],
                 'vegan' => ['type' => 'boolean', 'description' => 'Namensmarker „/ (Vegan)“ (Feld namens_vegan, getrennt vom Artikel-Tag).'],
-                'glutenfrei' => ['type' => 'boolean', 'description' => 'Namensmarker „/ (Glutenfrei)“ (Feld namens_glutenfrei).'],
-                'laktosefrei' => ['type' => 'boolean', 'description' => 'Namensmarker „/ (Laktosefrei)“ (Feld namens_laktosefrei).'],
+                'glutenfrei' => ['type' => 'boolean', 'description' => 'Namensmarker „/ (Glutenfrei)“ (Feld namens_glutenfrei). Ändert nicht das Merkmal, dafür merkmale.is_gluten_free.'],
+                'laktosefrei' => ['type' => 'boolean', 'description' => 'Namensmarker „/ (Laktosefrei)“ (Feld namens_laktosefrei). Ändert nicht das Merkmal, dafür merkmale.is_lactose_free.'],
+                'merkmale' => ['type' => 'object', 'description' => 'Merkmale direkt setzen, z. B. {"is_gluten_free": false}. Je Merkmal true, false oder null (= offen); nicht genannte bleiben. '
+                    . 'Erlaubt: ' . implode(', ', FoodAlchemistGp::TAG_FIELDS) . '. Gilt danach als von Hand gepflegt: Die KI (gps.ENRICH tags) überschreibt die Merkmale dieses GP nicht mehr. Rezepte übernehmen es beim nächsten Recompute.'],
                 'msc' => ['type' => 'boolean', 'description' => 'Siegel-Klammer „/ (MSC)“ (Regel 94, Feld namens_msc): nur wenn der Artikel das Siegel belegt; Fisch mit und ohne Siegel sind zwei GPs. Ohne den Parameter bleibt der Wert stehen.'],
                 'asc' => ['type' => 'boolean', 'description' => 'Siegel-Klammer „/ (ASC)“ (Regel 94, Feld namens_asc), steht am Platz von (MSC). Ohne den Parameter bleibt der Wert stehen.'],
                 'herkunft_land' => ['type' => 'string', 'description' => 'Länder-Klammer „/ (Land)“ (Regel 94/823): nur rohe Fleisch-Teilstücke aus belegten Ländern AUSSERHALB der EU, z. B. Argentinien. Deutschland, EU und regional nie; Wurst und Hack nie. Verschiedene Länder = verschiedene GPs. Leer löscht; ohne den Parameter bleibt der Wert stehen.'],
@@ -102,7 +107,15 @@ class GpsPutTool extends FoodAlchemistTool implements ToolContract, ToolMetadata
             return ToolResult::error('GP gehört einem anderen/globalen Team — nur eigene GPs editierbar.', 'ACCESS_DENIED');
         }
 
-        if (trim((string) ($arguments['name'] ?? '')) === '' && trim((string) ($arguments['hauptzutat'] ?? '')) === '') {
+        try {
+            $merkmale = array_key_exists('merkmale', $arguments) ? GpMerkmale::ausEingabe($arguments['merkmale']) : null;
+        } catch (\RuntimeException $e) {
+            return ToolResult::error($e->getMessage(), 'VALIDATION_ERROR');
+        }
+        // Nur Merkmale: der Name wird nicht angefasst, also braucht es auch keine hauptzutat
+        $nurMerkmale = $merkmale !== null && array_diff(array_keys($arguments), ['id', 'merkmale']) === [];
+
+        if (! $nurMerkmale && trim((string) ($arguments['name'] ?? '')) === '' && trim((string) ($arguments['hauptzutat'] ?? '')) === '') {
             return ToolResult::error('Bei leerem name bitte hauptzutat mitgeben, sonst würde der Name falsch neu gerendert.', 'VALIDATION_ERROR');
         }
 
@@ -116,7 +129,9 @@ class GpsPutTool extends FoodAlchemistTool implements ToolContract, ToolMetadata
         $in = array_intersect_key($arguments, array_flip(self::IN_KEYS));
 
         try {
-            $gp = app(GpNamingService::class)->updateGp($team, $gp, $in);
+            if (! $nurMerkmale) {
+                $gp = app(GpNamingService::class)->updateGp($team, $gp, $in);
+            }
             // Maße (nur Non-Food, WG 16) in cm/ml; der Name wird dadurch NICHT umgeschrieben — Größe ggf. über pflichtangabe mitgeben
             $gp = app(\Platform\FoodAlchemist\Services\GpStamm\GpMasseService::class)->setze($gp, array_intersect_key($arguments, \Platform\FoodAlchemist\Support\NonFoodMasse::EINGABE));
             if (array_key_exists('is_kochmedium', $arguments)) {
@@ -124,6 +139,10 @@ class GpsPutTool extends FoodAlchemistTool implements ToolContract, ToolMetadata
             }
             if (array_key_exists('serving_vehicle', $arguments)) {
                 $gp = app(\Platform\FoodAlchemist\Services\GpStamm\GpMasseService::class)->setzeServierTyp($gp, $arguments['serving_vehicle']);
+            }
+            if ($merkmale !== null) {
+                app(GpService::class)->setzeTags($team, (int) $gp->id, 'manual', $merkmale);
+                $gp->refresh();
             }
         } catch (\RuntimeException $e) {
             return ToolResult::error($e->getMessage(), 'VALIDATION_ERROR');
@@ -141,6 +160,8 @@ class GpsPutTool extends FoodAlchemistTool implements ToolContract, ToolMetadata
             'derivat_von_gp_id' => $gp->derivat_von_gp_id !== null ? (int) $gp->derivat_von_gp_id : null,
             'is_kochmedium' => (bool) $gp->is_kochmedium,
             'groesse' => $gp->masseText(),
+            'tags' => collect(FoodAlchemistGp::TAG_FIELDS)->mapWithKeys(fn ($t) => [$t => $gp->getAttribute("tag_{$t}")])->all(),
+            'warnungen' => GpMerkmale::widersprueche($gp, app(GpAggregateService::class)->allergene($gp)),
         ]);
     }
 
@@ -153,7 +174,7 @@ class GpsPutTool extends FoodAlchemistTool implements ToolContract, ToolMetadata
             'requires_auth' => true, 'requires_team' => true, 'cost_class' => 'local_db',
             'side_effects' => ['updates'],
             'related_tools' => ['foodalchemist.gps.POST', 'foodalchemist.gps.STATUS', 'foodalchemist.gps.GET'],
-            'examples' => ['Ändere bei GP 123 den Zustand auf TK.'],
+            'examples' => ['Ändere bei GP 123 den Zustand auf TK.', 'GP 8397 ist nicht glutenfrei: merkmale {"is_gluten_free": false}.'],
         ];
     }
 }

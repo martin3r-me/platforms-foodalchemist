@@ -59,7 +59,12 @@ class GpEnrichResolveTool extends FoodAlchemistTool implements ToolContract, Too
             }
             $n = $svc->alleUebernehmenGp($team, $runId);
 
-            return ToolResult::success(['action' => $action, 'run_id' => $runId, 'uebernommen' => $n]);
+            $offen = $svc->offeneGpVorschlaege($team, $runId);
+            $fehler = $svc->gpLaufFehler($team, $runId);
+
+            return ToolResult::success(['action' => $action, 'run_id' => $runId, 'uebernommen' => $n, 'offen' => $offen]
+                + ($fehler !== [] ? ['schritte_ohne_ergebnis' => $fehler] : [])
+                + ($offen > 0 ? ['hinweis' => 'Offene Vorschläge wurden nicht übernommen: Von Hand gepflegte Werte und fremde GPs überschreibt die KI nicht. Merkmale direkt setzen: foodalchemist.gps.PUT mit merkmale.'] : []));
         }
 
         if ($action === 'accept' || $action === 'reject') {

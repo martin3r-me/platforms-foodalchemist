@@ -774,8 +774,7 @@ class GpModal extends Component
         if ($vorschlag === null) {
             return;
         }
-        $tagWerte = $vorschlag['werte']['tags'] ?? $vorschlag['werte'];      // Fake-Echo packt sie unter 'tags'
-        $tags = array_map(fn ($v) => (bool) $v, array_intersect_key((array) $tagWerte, array_flip(FoodAlchemistGp::TAG_FIELDS)));
+        $tags = \Platform\FoodAlchemist\Support\GpMerkmale::ausAntwort((array) $vorschlag['werte']) ?? [];
         $ok = $this->gpSchreiben(fn ($svc, $team, $id) => $svc->setzeTags($team, $id, 'ki', $tags, $vorschlag['confidence'], $vorschlag['reasoning'] ?? null));
         if ($ok !== null) {
             foreach ($tags as $tag => $wert) {

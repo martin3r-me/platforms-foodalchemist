@@ -1118,7 +1118,8 @@ class BulkEnrichService
                 fn (array $w) => $w['condition'] ?? null],
             'tags' => ['gp.tags', ['name' => $gp->name,
                 'tags' => collect(FoodAlchemistGp::TAG_FIELDS)->mapWithKeys(fn ($t) => [$t => $gp->getAttribute("tag_{$t}")])->filter(fn ($v) => $v !== null)->all()],
-                fn (array $w) => $w['tags'] ?? null],
+                // Roh gespeichert wie geliefert (flach oder unter `tags`); gelesen wird beim Übernehmen
+                fn (array $w) => \Platform\FoodAlchemist\Support\GpMerkmale::ausAntwort($w) === null ? null : ($w['tags'] ?? $w)],
             'allergene' => ['gp.allergene', $basis,
                 fn (array $w) => $w['allergene'] ?? null],
             'naehrwerte' => ['gp.naehrwerte', $basis,
@@ -1172,7 +1173,9 @@ class BulkEnrichService
                 : 'KI-Antwort ohne anchor_slug';
         }
 
-        return 'KI-Antwort ohne Feld „'.$feld.'“';
+        return $feld === 'tags'
+            ? 'KI-Antwort ohne bekanntes Merkmal (erwartet: '.implode(', ', FoodAlchemistGp::TAG_FIELDS).')'
+            : 'KI-Antwort ohne Feld „'.$feld.'“';
     }
 
     /**
@@ -1207,12 +1210,9 @@ class BulkEnrichService
                 $ok = true;
             }
         } elseif ($prop->field === 'tags' && is_array($wert) && $gp->tag_source !== 'manual') {
-            $tagWerte = $wert['tags'] ?? $wert;
             $update = [];
-            foreach (FoodAlchemistGp::TAG_FIELDS as $tag) {
-                if (array_key_exists($tag, $tagWerte)) {
-                    $update["tag_{$tag}"] = (bool) $tagWerte[$tag];
-                }
+            foreach (\Platform\FoodAlchemist\Support\GpMerkmale::ausAntwort($wert) ?? [] as $tag => $tagWert) {
+                $update["tag_{$tag}"] = $tagWert;
             }
             if ($update !== []) {
                 $gp->update([...$update, 'tag_source' => 'ki', 'tag_ai_confidence' => $prop->confidence, 'tag_ai_reasoning' => $prop->reasoning, 'tag_aggregated_at' => now()]);
