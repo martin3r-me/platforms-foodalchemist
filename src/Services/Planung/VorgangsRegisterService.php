@@ -120,7 +120,7 @@ class VorgangsRegisterService
             'doc_slugs' => ['workflow.ki_auftrag_beantworten_mcp', 'workflow.ki_auftraege_beantworten_stufen'],
             'feature' => null,
             'prompt_keys' => [],
-            'antwort_features' => ['recipe.', 'vk.', 'gp.'],
+            'antwort_features' => ['recipe.', 'vk.', 'gp.', 'produktpass.'],
             'einstieg' => 'foodalchemist.ki_auftraege.GET',
         ],
         'sammelimport' => [

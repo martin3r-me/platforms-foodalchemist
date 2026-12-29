@@ -178,7 +178,7 @@ it('Wächter: im Verzeichnis Jobs bleibt kein Job mit KI-Aufruf ohne KiExternWie
     // Jobs, die KI nutzen (Gateway, Generator, Service-Aufrufe mit propose) und bewusst Plattform bleiben, stehen hier mit Grund; neue Jobs müssen sich einreihen
     $ausnahmen = [
         'BulkEnrichJob' => 'Mandanten-Bulk, kein MCP-Weg (Tabelle D)', 'BulkEnrichGpJob' => 'GP-Bulk, kein MCP-Weg (Tabelle D)', 'NectaPruefallSammelJob' => 'Prüf-Sammellauf',
-        'ProduktpassLesenJob' => 'Dateien/Storage, ausgenommen', 'ProduktpassRechercheJob' => 'Websuche, 2d-2', 'ImportArticlesJob' => 'Import/Websuche, Paket LA offen',
+        'ProduktpassLesenJob' => 'bereits KiExternWiederholbar', 'ProduktpassRechercheJob' => 'Websuche, 2d-2', 'ImportArticlesJob' => 'Import/Websuche, Paket LA offen',
         'QualityRunJob' => 'Qualitätslauf ohne Generierung', 'RecipeFindingsRunJob' => 'Befund-Lauf', 'RecomputeTeamRecipesJob' => 'reine Berechnung',
         'LeadRepickJob' => 'reine Berechnung', 'SignalFixJob' => 'deterministisch', 'MandantExportJob' => 'Export', 'BestellMailSendenJob' => 'Mail',
         'QueueKnowledgeEmbedJob' => 'Embedding, ausgenommen', 'InhaltsFreigabeHuelleJob' => 'Freigabe-Hülle', 'BausteinFolgeJob' => 'Folge-Berechnung', 'RezeptFolgeJob' => 'Folge-Berechnung',

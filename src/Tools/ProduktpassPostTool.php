@@ -9,6 +9,7 @@ use Platform\Core\Contracts\ToolResult;
 use Platform\FoodAlchemist\Exceptions\FaRechtFehltException;
 use Platform\FoodAlchemist\Models\FoodAlchemistSupplierItem;
 use Platform\FoodAlchemist\Services\Produktpass\ProduktpassService;
+use Platform\FoodAlchemist\Support\KiUmleitung;
 
 /** Produktpass (PDF/Foto) an einen Lieferantenartikel hängen; die KI liest ihn im Hintergrund. */
 class ProduktpassPostTool extends FoodAlchemistTool implements ToolContract, ToolMetadataContract
@@ -23,9 +24,10 @@ class ProduktpassPostTool extends FoodAlchemistTool implements ToolContract, Too
     public function getDescription(): string
     {
         return 'Lädt den Produktpass bzw. das Datenblatt eines Lieferantenartikels hoch (datei als base64 oder url; PDF, JPG, PNG, WebP, max. 15 MB) '
-            .'und startet das Lesen im Hintergrund. Die KI liest Allergene (nur Vorschlag), Zusatzstoffe, Nährwerte, Zutatenliste, Gebinde, Haltbarkeit, '
-            .'Herkunft und Marke; Nährwerte/Zutatenliste/Zusatzstoffe/Haltbarkeit trägt sie bei Konfidenz ≥ 0,8 direkt ein (Quelle produktpass_ki), '
-            .'Gebinde nur in leere Felder, Allergene erst nach Bestätigung. Nur das Team, dem der Artikel gehört (Master: globale Stamm-Artikel). '
+            .'und startet das Lesen im Hintergrund. Per MCP liest du selbst: es entsteht ein KI-Auftrag `produktpass.extract` (foodalchemist.ki_auftraege.GET), '
+            .'die Datei gibt es mit foodalchemist.produktpass.DATEI, die Antwort geht an foodalchemist.ki_auftraege.ANTWORT. Gelesen werden Allergene und Zusatzstoffe (nur Vorschlag), Nährwerte, Zutatenliste, Gebinde, Haltbarkeit, '
+            .'Herkunft und Marke; Nährwerte/Zutatenliste/Haltbarkeit werden bei Konfidenz ≥ 0,8 direkt eingetragen (Quelle produktpass_ki), '
+            .'Gebinde nur in leere Felder, Allergene und Zusatzstoffe erst nach Bestätigung. Nur das Team, dem der Artikel gehört (Master: globale Stamm-Artikel). '
             .'Stand und Vorschlag danach mit foodalchemist.produktpass.GET.';
     }
 
@@ -66,7 +68,9 @@ class ProduktpassPostTool extends FoodAlchemistTool implements ToolContract, Too
         }
 
         return ToolResult::success(['produktpass_id' => $pass->id, 'version' => $pass->version, 'status' => $pass->status,
-            'hinweis' => 'Die KI liest die Datei im Hintergrund. Stand: foodalchemist.produktpass.GET.']);
+            'hinweis' => KiUmleitung::externFuerLauf($context)
+                ? 'Gleich liegt ein KI-Auftrag produktpass.extract bereit: ki_auftraege.GET(ziel={tabelle: "foodalchemist_produktpaesse", ids: ['.$pass->id.']}), Datei lesen, ki_auftraege.ANTWORT. Danach Stand mit produktpass.GET.'
+                : 'Die KI liest die Datei im Hintergrund. Stand: foodalchemist.produktpass.GET.']);
     }
 
     public function getMetadata(): array
@@ -75,7 +79,7 @@ class ProduktpassPostTool extends FoodAlchemistTool implements ToolContract, Too
             'category' => 'action', 'tags' => ['foodalchemist', 'produktpass', 'lieferantenartikel', 'upload', 'write'],
             'read_only' => false, 'idempotent' => false, 'risk_level' => 'write',
             'requires_auth' => true, 'requires_team' => true, 'cost_class' => 'ai_call', 'side_effects' => ['creates', 'queues'],
-            'related_tools' => ['foodalchemist.produktpass.GET', 'foodalchemist.produktpass.ALLERGENE_BESTAETIGEN'],
+            'related_tools' => ['foodalchemist.ki_auftraege.GET', 'foodalchemist.produktpass.DATEI', 'foodalchemist.produktpass.GET', 'foodalchemist.produktpass.ALLERGENE_BESTAETIGEN'],
             'examples' => ['Lade den Produktpass als PDF an Artikel 4711 hoch.'],
         ];
     }

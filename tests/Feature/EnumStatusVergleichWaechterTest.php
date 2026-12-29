@@ -22,7 +22,7 @@ const ENUM_STATUS_GEPRUEFT = [
     'resources/views/livewire/trendradar/eingang.blade.php',   // Spec 93: FoodAlchemistTrendEingang.status ist eine String-Spalte
     'src/Services/Trend/TrendVertiefungService.php',   // Vertiefung nur für status=gebuendelt (07.11.2026), TrendEingang.status = String-Spalte
     'src/Services/Trends/TrendAutomatikService.php',   // Spec 93 C: FoodAlchemistTrend.status ist eine String-Spalte (wie TrendService)
-    'src/Livewire/Suppliers/ProduktpassPanel.php', 'src/Jobs/ProduktpassLesenJob.php', 'src/Services/Produktpass/ProduktpassService.php',
+    'src/Livewire/Suppliers/ProduktpassPanel.php', 'src/Jobs/ProduktpassLesenJob.php', 'src/Services/Produktpass/ProduktpassService.php', 'src/Tools/ProduktpassLesenTool.php',
     'src/Services/Produktpass/ProduktpassAbweichungService.php', 'src/Livewire/Suppliers/NectaPruefaelle.php',
     'src/Services/Bestellung/OrderMailService.php', 'resources/views/livewire/orders/editor.blade.php', 'src/Services/Pruefung/RecipeFindingService.php',
     'src/Services/Conformance/ConformanceService.php', 'src/Models/FoodAlchemistInventoryCount.php', 'resources/views/livewire/projekte/index.blade.php',
