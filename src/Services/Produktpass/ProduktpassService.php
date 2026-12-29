@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Log;
 use Platform\Core\Models\Team;
 use Platform\Core\Services\ContextFileService;
 use Platform\FoodAlchemist\Enums\FaRolle;
+use Platform\FoodAlchemist\Exceptions\KiAuftragAusstehendException;
 use Platform\FoodAlchemist\Jobs\ProduktpassLesenJob;
 use Platform\FoodAlchemist\Models\FoodAlchemistItemAllergen;
 use Platform\FoodAlchemist\Models\FoodAlchemistItemDeclaration;
@@ -16,6 +17,7 @@ use Platform\FoodAlchemist\Models\FoodAlchemistItemNutritional;
 use Platform\FoodAlchemist\Models\FoodAlchemistProduktpass;
 use Platform\FoodAlchemist\Models\FoodAlchemistProduktpassFeld;
 use Platform\FoodAlchemist\Models\FoodAlchemistSupplierItem;
+use Platform\FoodAlchemist\Services\Ai\KiExternModus;
 use Platform\FoodAlchemist\Services\FaRechte;
 use Platform\FoodAlchemist\Services\TeamSettingsService;
 use Platform\FoodAlchemist\Support\MasterTeam;
@@ -89,9 +91,15 @@ class ProduktpassService
             $pass->forceDelete();
             throw new \RuntimeException('Die Datei konnte nicht gespeichert werden: '.$e->getMessage());
         }
-        ProduktpassLesenJob::dispatch((int) $pass->id)->onQueue(Warteschlange::interaktiv());
+        $this->lesenAnstossen($team, $pass);
 
         return $pass->refresh();
+    }
+
+    /** Lese-Job starten: aus der Oberfläche mit Plattform-KI, aus einem MCP-Aufruf extern (KI-Auftrag an den MCP-Client, #1002). */
+    private function lesenAnstossen(Team $team, FoodAlchemistProduktpass $pass): void
+    {
+        ProduktpassLesenJob::dispatch((int) $pass->id, app(KiExternModus::class)->fuerDispatch(), (int) $team->id)->onQueue(Warteschlange::interaktiv());
     }
 
     public function downloadUrl(FoodAlchemistProduktpass $pass): ?string
@@ -108,7 +116,7 @@ class ProduktpassService
             throw new \RuntimeException('Zu diesem Vorschlag gibt es keine Datei zum Lesen.');
         }
         $pass->update(['status' => 'hochgeladen', 'fehler' => null]);
-        ProduktpassLesenJob::dispatch((int) $pass->id)->onQueue(Warteschlange::interaktiv());
+        $this->lesenAnstossen($team, $pass);
 
         return $pass->refresh();
     }
@@ -135,7 +143,7 @@ class ProduktpassService
                 if (! app(TeamSettingsService::class)->kiAktiv($team)) {
                     throw new \RuntimeException('Die KI ist für dieses Team ausgeschaltet.');
                 }
-                if ($this->rechte->kiBudgetErschoepft($team)) {
+                if (! app(KiExternModus::class)->aktiv() && $this->rechte->kiBudgetErschoepft($team)) {   // extern kostet die Plattform nichts
                     throw new \RuntimeException('Das KI-Budget dieses Monats ist aufgebraucht.');
                 }
             }
@@ -145,6 +153,8 @@ class ProduktpassService
                 'allergene_status' => $this->hatKennzeichnung($extrakt) ? 'vorschlag' : 'keine',
             ]);
             $this->anwenden($pass->refresh(), false);
+        } catch (KiAuftragAusstehendException $e) {
+            throw $e;   // extern: wartet auf die Antwort des MCP-Clients, der Lauf rollt zurück — kein Fehler
         } catch (Throwable $e) {
             $pass->update(['status' => 'fehler', 'fehler' => mb_substr($e->getMessage(), 0, 500)]);
             Log::warning('Produktpass lesen fehlgeschlagen', ['produktpass_id' => $pass->id, 'fehler' => $e->getMessage()]);

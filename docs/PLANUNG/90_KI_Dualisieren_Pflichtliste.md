@@ -79,7 +79,7 @@ Status: `angeschlossen` · `offen` · `Ausnahme (Vorschlag)`. Ausnahmen gelten e
 | 55 | `src/Services/Ausgabe/OfferCompositionService.php::kapitelWordingRegenerieren` | concept.wording | 1 | b | P2 | kein Tool (nur UI: Angebote-Editor) | offen | Geprüft 30.10.: kein MCP-Tool ruft diese Methode (per grep), nur `Angebote/Editor.php`. Bleibt Plattform-KI (UI). |
 | 56 | `src/Services/Pairing/AnkerWissenAuslese.php::lese` | anker.wissen_auslese | 1 | a | P1 | Artisan AnkerWissenCommand | offen | Anker-Pfad |
 | 57 | `src/Services/Ausgabe/PresentationDesignService.php::generateCss` | praesentation.design_css | 1 | a | P2 | PresentationDesignsGenerateCssTool | angeschlossen | MCP-Umleitung (Tabelle D). |
-| 58 | `src/Services/Produktpass/ProduktpassLeser.php::liefere` | produktpass.extract | 1 | b | P2 | kein Tool (nur UI) | Ausnahme | ANHANG (PDF/Bild): ABGENOMMEN (Dominique 03.11.2026), bleibt Plattform |
+| 58 | `src/Services/Produktpass/ProduktpassLeser.php::liefere` | produktpass.extract | 1 | b | P2 | produktpass.POST, produktpass.LESEN, lieferanten_dokument.ENTSCHEIDEN, Produktpass-Panel (UI) | angeschlossen | MCP: Job-Weg (`ProduktpassLesenJob`), der Auftrag verweist auf die Datei (`produktpass.DATEI`), Dominique 29.12.2026 (ersetzt die Ausnahme vom 03.11.); UI bleibt Plattform |
 | 59 | `src/Services/Rezept/RecipeBauartService.php::pruefe` | recipe.bauart | 1 | a | P2 | recipe_findings_run.POST (pass=bauart), Cockpit-Knopf, Befehl recipe-findings | angeschlossen | 03.11.: einziger Aufrufer ist der Befunde-Batch (`RecipeFindingService::pruefeUndAblegen`), nicht der Generator. MCP: `RecipeFindingsRunJob` ist `KiExternWiederholbar` (`recipe-findings:{team}:{run}`, `KiUmleitung::LAUF_FLAG`), KiExternFindingsRunTest. Cockpit-Knopf und Befehl bleiben Plattform-KI. |
 | 60 | `src/Services/Rezept/RecipeExtractService.php::extrahiere` | recipe.extract | 1 | b | P2 | RecipesExtractTool | angeschlossen | Textweg: Tool-Umleitung recipes.EXTRACT (Tabelle D, KiExternExtractTest Vergleich Plattform/MCP, dry_run und Anlage). Bild/PDF bleiben Plattform (Dateien, Entscheidung Punkt 5); das Tool nimmt nur raw_text, Bilder liest der MCP-Client selbst ab. |
 | 61 | `src/Services/Rezept/RecipeGeneratorService.php::generiereImLaufKern` | dyn. (vk.generator / recipe.generator) | 1 | c | P2 | RecipesGenerateTool, StubAusrezeptierenJob (Import-Hülle, 29.10.) | angeschlossen | Kaskade, mehrere propose + Schreiben Tool-Weg: recipes.GENERATE extern (Tabelle D, KiExternGenerateTest). Job-Weg (GenerateRecipeJob/Planung) folgt in 2c-2. |
@@ -239,7 +239,7 @@ Tabelle D, Nachtrag 03.11. (Lücken aus der Lese-Prüfung, Wächter `KiWegVollst
 | `foodalchemist.verkaufsrezepte.ENRICH` | Job-Weg (`LAUF_FLAG`) | gleiche Tool-Klasse wie `recipes.ENRICH` (`EnrichRecipeJob`), inkl. VK-Schritte `vk.wording`/`vk.plating`/`vk.servier_vehikel`; bisher ohne Test, jetzt KiExternEnrichTest |
 | `gp_aroma_backfill.RUN`, `speiseplan.PLAN_FROM_BRIEF`, `trends.ABLEITUNG`, `trend_eingang.ERSCHLIESSEN` | `LAUF_FLAG` (nur Eintrag) | waren schon extern (Service-Weg bzw. Job erbt `extern`), standen aber nur in Doku/Kommentar; jetzt in der Liste, die der Wächter prüft |
 | `foodalchemist.recipe_images.GENERATE` | `KI_AUSNAHMEN` (ABGENOMMEN) | Bildgenerierung bleibt Plattform (Dominique 03.11.) |
-| `foodalchemist.produktpass.POST` | `KI_AUSNAHMEN` (ABGENOMMEN 03.11.) | Datei-Lesen (PDF/Bild) über `ProduktpassLesenJob`; Anhänge nur über den OpenAI-Weg (Nr. 58, F2) |
+| `foodalchemist.produktpass.POST`, `foodalchemist.produktpass.LESEN` | Job-Weg (`LAUF_FLAG`), seit 29.12.2026 | `ProduktpassLesenJob` (`KiExternWiederholbar`, `produktpass-lesen:{team}:{pass}`); der Auftrag trägt keine Datei, nur ID und Prüfsumme, der Client liest sie über `produktpass.DATEI` (Nr. 58) |
 
 cost_class bereinigt (03.11.): `llm_call` → `llm` (eine KI-Klasse); `recipe_klasse.POST` `external_api_paid` → `llm`; `recipe_findings_run.POST` `external_api_paid` → `llm`; `recipe_feedback.DEVELOP` `llm` → `local_db` (kopiert nur ein Rezept, keine KI); `signale.FIX`, `foodbook_kapitel.WORDING_GENERATE`, `speisekarte_wording.GENERATE` `local_db` → `llm` (umgeleitete KI-Tools). Der Core nutzt `cost_class` nur als Such-Filter (`ToolRegistryService`, Gleichheit), kein Verhalten hängt daran.
 
@@ -323,7 +323,7 @@ Quellen: die 77 Prompt-Keys aus `config/foodalchemist.php`, Tabellen A–D diese
 | `gp.la_abgleich` | 0 | – | 0 | LaGpAbgleichTool | angeschlossen | LA-Wege |
 | `gp.term_la_rank` | 0 | – | 0 | – | tot | tot / Test (nicht löschen in diesem Paket) |
 | `recipe.bauart` | 0 | – | 0 | recipe_findings_run.POST (pass=bauart); Cockpit-Knopf/Befehl (UI) | MCP: angeschlossen, UI: Plattform | erledigt 03.11. |
-| `produktpass.extract` | 0 | – | 0 | ProduktpassLeser::liefere | Plattform | ausgenommen (Anhang/Storage) |
+| `produktpass.extract` | 0 | – | 0 | ProduktpassLeser::liefere | MCP: extern, UI: Plattform | angeschlossen (Datei über `produktpass.DATEI`) |
 | `vk.marketing` | 0 | – | 0 | AngebotKundentextTool; FoodbookKundentextTool | Plattform | 2d (übrige) |
 | `price.plausi` | 0 | – | 0 | SignaleFixTool | angeschlossen | Signale |
 | `chat.message` | 0 | – | 0 | – | tot | tot / Test (nicht löschen in diesem Paket) |
@@ -343,7 +343,7 @@ Summe lokal: 2.612 Aufrufe. 28.218.296 Token. Top-3 lokal: `recipe.generator` 30
 | Voice-Agent (`AiGatewayService::callWithTools`) | `VoiceCommandService` (UI) | Plattform | ausgenommen (Gadget, Claude ist selbst der Loop) |
 | Bildgenerierung (`RecipeImageService` → Core `ImageGenerationService`) | `recipe_images.GENERATE`, `EnrichRecipeJob` (KI-Bilder) | Plattform | ausgenommen, ABGENOMMEN (Dominique 03.11.: „Bilder bleiben so“); im Extern-Lauf aus |
 | Embeddings (Qdrant, `text-embedding-3-large`) | semantische Suche, Wissens-/Pool-Index | Plattform | ausgenommen (Entscheid Dominique); nicht im `ki_verbrauch` erfasst |
-| Bild-/PDF-Anhänge (`recipe.extract` mit Bild, `produktpass.extract`) | Rezept-Import, Produktpass | Plattform | ausgenommen (siehe 2d-1: Text-Pfad anschließen, Bild liest Claude selbst) |
+| Bild-/PDF-Anhänge (`recipe.extract` mit Bild, `produktpass.extract`) | Rezept-Import, Produktpass | UI: Plattform, Produktpass per MCP: extern | `recipe.extract` ausgenommen (siehe 2d-1: Text-Pfad anschließen, Bild liest Claude selbst); `produktpass.extract` per MCP angeschlossen (`produktpass.DATEI`) |
 
 ### F3 · Jobs, Befehle, Zeitplan
 | Job / Befehl | Auslöser | Prompt-Keys | Status | Paket |
@@ -369,7 +369,8 @@ Summe lokal: 2.612 Aufrufe. 28.218.296 Token. Top-3 lokal: `recipe.generator` 30
 | `RecipeFindingsRunJob` | `QualityRunService` (UI-Knopf, `recipe_findings_run.POST`), Befehl recipe-findings | recipe.review, vk.review, recipe.bauart | angeschlossen (MCP: `KiExternWiederholbar`, `recipe-findings:{team}:{run}`); UI-Knopf und Befehl Plattform | 03.11. |
 | `QualityRunJob` | `QualityRunService` (Ampel-Lauf) | – (`SignalDetektorService::laufen`, deterministisch) | keine KI | – |
 | `RezeptFolgeJob`, `BausteinFolgeJob` | Folge-Services (afterCommit) | – (kein KI-Dienst gefunden) | prüfen | – |
-| `ProduktpassLesenJob`, `ProduktpassRechercheJob` | Produktpass (UI) | produktpass.extract, Web | Plattform | ausgenommen |
+| `ProduktpassLesenJob` | Produktpass (UI, MCP) | produktpass.extract | UI: Plattform, MCP: extern | `KiExternWiederholbar` |
+| `ProduktpassRechercheJob` | Produktpass (UI) | Web | Plattform | ausgenommen |
 | `AnkerWissenCommand`, `GeneratorEvalCommand`, `GpSensorikReferenzCommand` (`RecipePackagingUnitsCommand` gelöscht, Plan 98 · 1.2b) | manuell (Artisan) | anker.wissen_auslese; Eval-/Referenz-Werkzeuge | Plattform | 2d (Befehle `--anbieter=extern`) |
 | Zeitplan sonst: `NectaAbgleichCommand`, `WechselkursHolenCommand`, `PlanNutzungZaehlenCommand`, `WissenSteuerdatenW0Command`, `WissenDeckelCheckCommand`, `WissenKanonSicherungCommand`, `AboHuelleNachfuehrenCommand`, `SpeiseplanAushangRollierenCommand` | Zeitplan (nachts/wöchentlich) | – | keine KI-Token (kein propose/Gateway im Befehl) | – |
 

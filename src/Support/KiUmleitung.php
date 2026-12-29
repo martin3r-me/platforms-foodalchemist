@@ -107,6 +107,8 @@ final class KiUmleitung
         'foodalchemist.marktdaten.EINORDNEN' => 'Ruft selbst keine KI: MarktEinordnungService::einordnen → nachAbruf liest fuerDispatch → MarktEinordnungJob (KiExternWiederholbar), Dispatch afterCommit. Ohne Abruf, aus gespeicherten Werten. MarktAnsichtEinordnungTest.',
         'foodalchemist.marktdaten.ABRUF' => 'Ruft selbst keine KI: abrufen(apply) stößt MarktEinordnungService::nachAbruf an, das liest fuerDispatch → MarktEinordnungJob (KiExternWiederholbar, `markt-einordnung:{team}:{einordnung}`), Dispatch afterCommit. Probelauf und Erkunden ohne KI. MarktEinordnungTest.',
         'foodalchemist.trend_eingang.ERSCHLIESSEN' => 'Das Tool ruft keine KI; erschliessenDispatchen liest fuerDispatch → TrendEingangErschliessenJob (KiExternWiederholbar, `trend-erschliessen:{team}:{eingang}`), Dispatch afterCommit. Spec93BErschliessenBuendelnTest.',
+        'foodalchemist.produktpass.POST' => 'Das Tool ruft keine KI; ProduktpassService::hochladen liest fuerDispatch → ProduktpassLesenJob (KiExternWiederholbar, `produktpass-lesen:{team}:{pass}`). Der Auftrag trägt nur den Verweis auf die Datei, der Client holt sie mit produktpass.DATEI (Dominique 29.12.2026, ersetzt die Ausnahme vom 03.11.). KiExternProduktpassTest.',
+        'foodalchemist.produktpass.LESEN' => 'Wie produktpass.POST, für schon hochgeladene Pässe: ProduktpassService::erneutLesen → ProduktpassLesenJob (KiExternWiederholbar, `produktpass-lesen:{team}:{pass}`). KiExternProduktpassTest.',
     ];
 
     /**
@@ -119,7 +121,6 @@ final class KiUmleitung
      */
     public const KI_AUSNAHMEN = [
         'foodalchemist.recipe_images.GENERATE' => 'ABGENOMMEN: Bildgenerierung (RecipeImageService, Core-Bilddienst) bleibt Plattform — Claude erzeugt keine Bilder (Dominique 03.11.: „Bilder bleiben so“). Pflichtliste Nr. 84.',
-        'foodalchemist.produktpass.POST' => 'ABGENOMMEN: Dominique 03.11.2026, bleibt Plattform. Datei-Lesen (PDF/Bild) über ProduktpassLesenJob → ProduktpassLeser (produktpass.extract) mit Anhang; Anhänge gehen nur über den OpenAI-Weg der Plattform (pruefeBildWeg), ein KI-Auftrag trägt keine Datei. Pflichtliste Nr. 58 (Entscheidung Punkt 5) / F2 „Bild-/PDF-Anhänge: ausgenommen“.',
     ];
 
     /** Soll ein Lauf, den dieser Aufruf startet, extern laufen? (nur Aufruf über den externen MCP-Server, Schalter an) */
