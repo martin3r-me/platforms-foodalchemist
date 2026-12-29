@@ -341,6 +341,7 @@
             }
         @endphp
         <x-fa::section variant="plain" title="Eigenschaften" icon="heroicon-o-tag" data-tags>
+            @foreach(\Platform\FoodAlchemist\Support\GpMerkmale::widersprueche($gp, $allergene ?? []) as $w)<x-fa::signal tone="warn" data-merkmal-widerspruch="{{ $w['merkmal'] }}">{{ $w['text'] }}</x-fa::signal>@endforeach
             @if($tagJa !== [])
                 <div class="flex flex-wrap gap-1.5">
                     @foreach($tagJa as $tag => $text)<x-fa::badge tone="ok" icon="heroicon-m-check" title="trifft zu">{{ $text }}</x-fa::badge>@endforeach

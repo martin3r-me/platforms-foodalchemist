@@ -21,7 +21,7 @@ class GpsGetTool extends FoodAlchemistTool implements ToolContract, ToolMetadata
     public function getDescription(): string
     {
         return 'Liefert ein Grundprodukt im Detail: Stammdaten, Status, Taxonomie (Warengruppe/Sub-Kategorie), '
-            . 'Zustand/Bio, Namens-Klammern (Land, MSC/ASC, Vegan …) und Kennzeichen angenommen/offen (Regel 91), Derivat-Herkunft (§11.2: is_derivat/derivat_von_gp_id/requires_la), Tags (tri-state), '
+            . 'Zustand/Bio, Namens-Klammern (Land, MSC/ASC, Vegan …) und Kennzeichen angenommen/offen (Regel 91), Derivat-Herkunft (§11.2: is_derivat/derivat_von_gp_id/requires_la), Tags (tri-state), warnungen (Merkmal gegen Allergen), '
             . 'Lead-LA-Referenz und das ALL-MAXIMAL-Allergen-Aggregat (GL-01) mit Konfidenz. Platzhalter: `platzhalter_deklaration` (von Hand, '
             . 'Setzen: foodalchemist.platzhalter_deklaration.PUT).';
     }
@@ -52,6 +52,7 @@ class GpsGetTool extends FoodAlchemistTool implements ToolContract, ToolMetadata
         }
 
         $freiwillig = app(GpAggregateService::class)->freiwillig($gp);
+        $allergene = app(GpAggregateService::class)->allergene($gp);
 
         return ToolResult::success([
             'id' => $gp->id, 'name' => $gp->name,
@@ -79,7 +80,8 @@ class GpsGetTool extends FoodAlchemistTool implements ToolContract, ToolMetadata
             'tags' => $tags,
             // Non-Food (WG 16): Maße in mm/ml wie gespeichert, dazu die Größe in Betriebs-Einheiten (Ø 27 cm); sonst null
             'masse' => $gp->istNonFood() ? array_merge(array_map(fn ($v) => $v !== null ? (float) $v : null, $gp->only(\Platform\FoodAlchemist\Support\NonFoodMasse::FELDER)), ['groesse' => $gp->masseText(), 'serving_vehicle_vocab_id' => $gp->serving_vehicle_vocab_id !== null ? (int) $gp->serving_vehicle_vocab_id : null]) : null,
-            'allergene' => app(GpAggregateService::class)->allergene($gp),
+            'allergene' => $allergene,
+            'warnungen' => \Platform\FoodAlchemist\Support\GpMerkmale::widersprueche($gp, $allergene),
             'allergen_konfidenz' => app(GpAggregateService::class)->allergenKonfidenz($gp)['confidence'],   // high|medium|low|none; Platzhalter von Hand vollständig = high
             // Freiwillige Angaben (Jod), getrennt von der Pflicht-Kennzeichnung; MAX über die Artikel des GP
             'freiwillig' => \Platform\FoodAlchemist\Models\FoodAlchemistItemDeclaration::freiwilligFuerMcp(fn ($f) => $freiwillig[$f] ?? null),

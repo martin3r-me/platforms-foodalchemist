@@ -5,6 +5,8 @@ namespace Platform\FoodAlchemist\Services\Plattform;
 use Platform\Core\Models\Team;
 use Platform\FoodAlchemist\Enums\BulkRunStatus;
 use Platform\FoodAlchemist\Enums\BulkRunType;
+use Platform\FoodAlchemist\Models\FoodAlchemistBulkGpProposal;
+use Platform\FoodAlchemist\Models\FoodAlchemistBulkProposal;
 use Platform\FoodAlchemist\Models\FoodAlchemistBulkRun;
 
 /**
@@ -68,11 +70,41 @@ final class BulkRunStatusService
             $q->where('status', BulkRunStatus::Running->value);
         }
 
-        return $q->orderByDesc('id')
-            ->limit(max(1, min(self::MAX_LIMIT, $limit)))
-            ->get()
-            ->map(fn (FoodAlchemistBulkRun $r) => $this->zeile($r))
-            ->all();
+        $laeufe = $q->orderByDesc('id')->limit(max(1, min(self::MAX_LIMIT, $limit)))->get();
+        $gruende = $this->schrittGruende($team, $laeufe->filter(fn (FoodAlchemistBulkRun $r) => (int) $r->failed > 0));
+
+        return $laeufe->map(function (FoodAlchemistBulkRun $r) use ($gruende) {
+            $zeile = $this->zeile($r);
+            $zeile['fehler_grund'] ??= $gruende[(int) $r->id] ?? null;
+
+            return $zeile;
+        })->all();
+    }
+
+    /**
+     * Ein Lauf kann `done` sein und trotzdem `fehler > 0` haben: dann ist nicht der Lauf gescheitert, sondern ein Schritt, und der
+     * Grund steht am Vorschlag (`error`), nicht im Kontext. Bis 29.12.2026 blieb er für MCP unsichtbar (Lauf 38047).
+     *
+     * @param  \Illuminate\Support\Collection<int, FoodAlchemistBulkRun>  $laeufe
+     * @return array<int, string>  run_id → bis zu drei verschiedene Gründe
+     */
+    private function schrittGruende(Team $team, \Illuminate\Support\Collection $laeufe): array
+    {
+        $out = [];
+        foreach ([FoodAlchemistBulkGpProposal::class => true, FoodAlchemistBulkProposal::class => false] as $modell => $gp) {
+            $ids = $laeufe->filter(fn (FoodAlchemistBulkRun $r) => ($r->type === BulkRunType::EnrichGp) === $gp)->pluck('id');
+            if ($ids->isEmpty()) {
+                continue;
+            }
+            $zeilen = $modell::query()->where('team_id', $team->id)->whereIn('run_id', $ids)->whereNotNull('error')
+                ->distinct()->orderBy('field')->get(['run_id', 'field', 'error']);
+            foreach ($zeilen->groupBy('run_id') as $runId => $gruppe) {
+                $texte = $gruppe->map(fn ($p) => "{$p->field}: {$p->error}");
+                $out[(int) $runId] = $texte->take(3)->implode(' · ').($texte->count() > 3 ? ' · … ('.$texte->count().' Gründe)' : '');
+            }
+        }
+
+        return $out;
     }
 
     /**
