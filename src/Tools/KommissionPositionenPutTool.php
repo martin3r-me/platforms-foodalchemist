@@ -27,12 +27,12 @@ class KommissionPositionenPutTool extends WareneingangTool implements ToolContra
         return ['type' => 'object', 'properties' => [
             'id' => ['type' => 'integer', 'description' => 'Packliste (kommissionen.GET)'],
             'position_id' => ['type' => 'integer', 'description' => 'positionen[].id'],
-            'soll' => ['type' => ['number', 'null']],
+            'soll' => ['description' => 'Zahl oder null: Menge in einheit; null = wieder berechnet'],
             'einheit' => ['type' => 'string'],
-            'lieferart' => ['type' => ['string', 'null'], 'enum' => [...array_keys(KommissionService::LIEFERARTEN), null]],
-            'zone' => ['type' => ['string', 'null'], 'enum' => [...array_keys(KommissionService::ZONEN), null]],
+            'lieferart' => ['enum' => [...array_keys(KommissionService::LIEFERARTEN), null], 'description' => 'null = wie die Packliste'],
+            'zone' => ['enum' => [...array_keys(KommissionService::ZONEN), null], 'description' => 'null = wieder abgeleitet'],
             'gestrichen' => ['type' => 'boolean'],
-            'gepackt' => ['type' => ['number', 'null'], 'description' => 'Tatsächlich gepackte Menge in einheit'],
+            'gepackt' => ['description' => 'Zahl oder null: tatsächlich gepackte Menge in einheit; null = Haken zurücknehmen'],
             'fehl_grund' => ['type' => 'string'],
         ], 'required' => ['id', 'position_id']];
     }

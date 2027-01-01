@@ -40,6 +40,8 @@ const ENUM_STATUS_GEPRUEFT = [
     'src/Models/FoodAlchemistPreservationMethod.php', 'src/Services/Produktion/HaltbarmachungService.php',
     'src/Tools/HaltbarmachungVerfahrenPostTool.php', 'src/Livewire/Settings/Haltbarmachung.php',
     'resources/views/livewire/settings/haltbarmachung.blade.php',
+    // Packliste je Veranstaltung: FoodAlchemistKommission.status ist eine String-Spalte, kein Enum-Cast
+    'src/Services/Produktion/KommissionService.php',
     'src/Livewire/Recipes/HaltbarmachungEditor.php', 'resources/views/livewire/recipes/haltbarmachung-editor.blade.php',
 ];
 

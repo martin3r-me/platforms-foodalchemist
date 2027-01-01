@@ -61,12 +61,12 @@
                     <ul class="divide-y divide-[var(--fa-line)]">
                         @foreach($listen as $l)
                             <li wire:key="pl-{{ $l['id'] }}">
-                                <button type="button" wire:click="oeffnen({{ $l['id'] }})" class="flex w-full flex-wrap items-center gap-2 px-4 py-3 text-left hover:bg-[var(--fa-hover)]" data-packliste="{{ $l['id'] }}">
+                                <a href="{{ route('foodalchemist.produktion.kommissionen', ['liste' => $l['id']]) }}" wire:navigate class="flex w-full flex-wrap items-center gap-2 px-4 py-3 text-left hover:bg-[var(--fa-hover)]" data-packliste="{{ $l['id'] }}">
                                     <span class="min-w-0 flex-1"><span class="font-medium">{{ $l['name'] }}</span><span class="fa-t-muted block">{{ $tag($l['datum']) }}{{ $l['ort'] ? ' · '.$l['ort'] : '' }}</span></span>
                                     @if($l['gesperrt'] > 0)<x-fa::badge tone="crit">{{ $l['gesperrt'] }} gesperrt</x-fa::badge>@endif
                                     <span class="fa-t-muted tabular-nums">{{ $l['gepackt'] }} von {{ $l['gesamt'] }} gepackt</span>
                                     <x-fa::badge :tone="$ton[$l['status']] ?? 'neutral'">{{ $l['status_label'] }}</x-fa::badge>
-                                </button>
+                                </a>
                             </li>
                         @endforeach
                     </ul>
@@ -121,8 +121,8 @@
                             <li class="space-y-2 px-4 py-3 {{ $p['gestrichen'] ? 'opacity-60' : '' }}" wire:key="p-{{ $p['id'] }}" data-position="{{ $p['id'] }}">
                                 <div class="flex items-start gap-3">
                                     @if($packbar && ! $p['gestrichen'] && ! $p['gesperrt'])
-                                        <button type="button" wire:click="abhaken({{ $p['id'] }})" role="checkbox" aria-checked="{{ $p['gepackt'] !== null ? 'true' : 'false' }}" aria-label="{{ $p['name'] }} gepackt" data-abhaken
-                                                class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--fa-radius-control)] border border-[var(--fa-line)] {{ $p['gepackt'] !== null ? 'bg-[var(--fa-accent)] text-[var(--fa-surface)]' : '' }}">@if($p['gepackt'] !== null)@svg('heroicon-m-check', 'h-6 w-6')@endif</button>
+                                        <x-fa::button :variant="$p['gepackt'] !== null ? 'primary' : 'secondary'" :icon="$p['gepackt'] !== null ? 'heroicon-m-check' : null" class="h-11 w-11 shrink-0"
+                                                      wire:click="abhaken({{ $p['id'] }})" role="checkbox" aria-checked="{{ $p['gepackt'] !== null ? 'true' : 'false' }}" aria-label="{{ $p['name'] }} gepackt" data-abhaken></x-fa::button>
                                     @endif
                                     <div class="min-w-0 flex-1">
                                         <div class="font-medium {{ $p['gestrichen'] ? 'line-through' : '' }}">{{ $p['name'] }}</div>

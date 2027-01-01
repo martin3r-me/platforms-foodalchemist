@@ -746,13 +746,16 @@ Route::get('/produktion/kommissionen/{kommission}/dokument', function (int $komm
     } catch (\RuntimeException) {
         abort(404);
     }
+    $data = ['typ' => 'packliste', 'd' => $d, 'titel' => 'Packliste '.$d['name'], 'blatt' => ['warnungen' => [$d['hygiene_hinweis']]],
+        'untertitel' => implode(' · ', array_filter([$d['datum'] ? \Illuminate\Support\Carbon::parse($d['datum'])->format('d.m.Y') : null, $d['ort'], $d['status_label'],
+            $d['lieferart'] ? \Platform\FoodAlchemist\Services\Produktion\KommissionService::LIEFERARTEN[$d['lieferart']] : 'Lieferart offen']))];
     if (request()->boolean('pdf')) {
         abort_unless(class_exists(\Barryvdh\DomPDF\Facade\Pdf::class), 500, 'PDF-Export nicht verfügbar.');
 
-        return \Barryvdh\DomPDF\Facade\Pdf::loadView('foodalchemist::dokumente.kommission', ['d' => $d, 'istPdf' => true])->download('Packliste-'.$d['id'].'.pdf');
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('foodalchemist::dokumente.blatt', $data + ['istPdf' => true])->download('Packliste-'.$d['id'].'.pdf');
     }
 
-    return view('foodalchemist::dokumente.kommission', ['d' => $d, 'istPdf' => false]);
+    return view('foodalchemist::dokumente.blatt', $data + ['istPdf' => false]);
 })->whereNumber('kommission')->name('foodalchemist.produktion.kommissionen.dokument');
 
 Route::get('/produktion/zeiten-luecken', \Platform\FoodAlchemist\Livewire\Produktion\ZeitenLuecken::class)

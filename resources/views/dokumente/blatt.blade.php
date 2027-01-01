@@ -127,7 +127,8 @@
         <div class="actions">
             <a class="btn primary" href="{{ request()->fullUrlWithQuery(['pdf' => 1]) }}">PDF herunterladen</a>
             <a class="btn" href="javascript:window.print()">Drucken</a>
-            @if($mitFotos ?? true)
+            @if($typ === 'packliste')
+            @elseif($mitFotos ?? true)
                 <a class="btn" href="{{ request()->fullUrlWithQuery(['fotos' => 0]) }}">Anleitung ohne Fotos</a>
             @else
                 <a class="btn" href="{{ request()->fullUrlWithQuery(['fotos' => 1]) }}">Anleitung mit Fotos</a>
@@ -149,7 +150,9 @@
         </div>
     @endif
 
-    @if($typ === 'produktion')
+    @if($typ === 'packliste')
+        @include('foodalchemist::dokumente.partials.packliste')
+    @elseif($typ === 'produktion')
         @forelse($blatt['rezepte'] as $r)
             <div class="rez">
                 <h2>{{ $r['name'] }} @if($r['ist_basisrezept'])<span class="tag basis">Basisrezept</span>@endif</h2>

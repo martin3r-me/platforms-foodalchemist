@@ -187,3 +187,19 @@ it('signale.SEARCH + speiseplaene.LIST über den echten Executor: falscher Statu
     expect($falsch->success)->toBeFalse()->and($falsch->errorCode)->toBe('VALIDATION_ERROR')
         ->and($plaene->success)->toBeTrue()->and(array_column($plaene->data['speiseplaene'], 'name'))->toBe(['Kantine Nord']);
 });
+
+it('kommission_positionen.PUT über den Executor: zone und gepackt mit null zurücksetzen', function () {
+    $k = \Platform\FoodAlchemist\Models\FoodAlchemistKommission::create(['team_id' => $this->rootTeam->id, 'name' => 'Gala', 'datum' => '2027-02-14', 'ziele' => [], 'status' => 'geplant']);
+    $p = \Platform\FoodAlchemist\Models\FoodAlchemistKommissionPosition::create(['team_id' => $this->rootTeam->id, 'kommission_id' => $k->id, 'art' => 'komponente',
+        'name' => 'Sauce', 'soll' => 5, 'einheit' => 'kg', 'zone' => 'gekuehlt', 'zone_von_hand' => true, 'position' => 1]);
+
+    $r = ($this->ausfuehren)('foodalchemist.kommission_positionen.PUT', ['id' => $k->id, 'position_id' => $p->id, 'zone' => null]);
+    expect($r->success)->toBeTrue((string) $r->error)->and($p->fresh()->zone)->toBeNull()->and((bool) $p->fresh()->zone_von_hand)->toBeFalse();
+
+    $k->forceFill(['status' => 'freigegeben'])->save();
+    $p->refresh()->forceFill(['zone' => 'gekuehlt', 'gepackt' => 5])->save();
+    expect(($this->ausfuehren)('foodalchemist.kommission_positionen.PUT', ['id' => $k->id, 'position_id' => $p->id, 'gepackt' => 'viel'])->success)->toBeFalse()
+        ->and((float) $p->fresh()->gepackt)->toBe(5.0);
+    $r = ($this->ausfuehren)('foodalchemist.kommission_positionen.PUT', ['id' => $k->id, 'position_id' => $p->id, 'gepackt' => null]);
+    expect($r->success)->toBeTrue((string) $r->error)->and($p->fresh()->gepackt)->toBeNull();
+});
