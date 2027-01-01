@@ -330,6 +330,19 @@
                     </x-fa::card>
 
                     <main class="min-w-0 space-y-4">
+                        @if($packlisten->isNotEmpty())
+                            <x-fa::card as="section" class="overflow-hidden" data-tagesplan-packlisten>
+                                <h3 class="fa-t-h2 border-b border-[var(--fa-line)] px-4 py-3">Packlisten</h3>
+                                <ul class="divide-y divide-[var(--fa-line)]">
+                                    @foreach($packlisten as $pl)
+                                        <li class="flex flex-wrap items-center gap-2 px-4 py-3" wire:key="tp-pl-{{ $pl->id }}">
+                                            <a class="font-medium text-[var(--fa-accent)]" href="{{ route('foodalchemist.produktion.kommissionen', ['liste' => $pl->id]) }}">{{ $pl->name }}</a>
+                                            <span class="fa-t-muted tabular-nums">packen {{ $pl->plan_date->format('d.m.') }}{{ $pl->abfahrt_zeit ? ', Abfahrt '.$pl->abfahrt_zeit : '' }} · {{ $pl->positionen->where('gestrichen', false)->whereNotNull('gepackt')->count() }} von {{ $pl->positionen->where('gestrichen', false)->count() }} gepackt</span>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </x-fa::card>
+                        @endif
                         @forelse($zeilenNachTag as $tag => $zeilen)
                             @php
                                 $tagC = \Illuminate\Support\Carbon::parse($tag);

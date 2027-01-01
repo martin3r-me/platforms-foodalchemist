@@ -106,6 +106,7 @@
 
     {{-- #1003: am Handy Karten statt Tabelle (wie Rezepte); Status und Zeitraum bleiben in der linken Schublade --}}
     @if(\Platform\FoodAlchemist\Support\HandyLesemodus::anfrageVomHandy())
+        <div class="px-4 pt-3"><x-fa::button variant="secondary" icon="heroicon-o-clipboard-document-check" :href="route('foodalchemist.produktion.kommissionen')" data-handy-packlisten>Packlisten</x-fa::button></div>
         @include('foodalchemist::livewire.handy.karten-liste', [
             'titel' => 'Produktion', 'eintraege' => $auftraege, 'aktivId' => $orderId, 'wahl' => 'waehle', 'scope' => 'activity_produktion',
             'suchHinweis' => 'Auftrag suchen', 'suchFeld' => 'suche',
@@ -120,6 +121,7 @@
         <x-fa::page-header title="Produktion"
             :subtitle="number_format($gesamtCount, 0, ',', '.') . ($gesamtCount === 1 ? ' Auftrag' : ' Aufträge') . ($filterAktiv ? ' im Ausschnitt' : '')">
             <x-slot:actions>
+                <x-fa::button variant="ghost" icon="heroicon-o-clipboard-document-check" :href="route('foodalchemist.produktion.kommissionen')">Packlisten</x-fa::button>
                 <x-fa::button variant="ghost" icon="heroicon-o-clock" :href="route('foodalchemist.produktion.zeiten-luecken')">Zeiten nachtragen</x-fa::button>
                 <x-fa::button variant="secondary" icon="heroicon-o-calendar-days" :href="route('foodalchemist.produktion.tagesplan')">Tagesplan öffnen</x-fa::button>
                 <x-fa::button variant="primary" icon="heroicon-m-plus" wire:click="neuerAuftrag" data-produktion-anlegen>Neuer Produktionsauftrag</x-fa::button>

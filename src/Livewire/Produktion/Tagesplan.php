@@ -247,6 +247,8 @@ class Tagesplan extends Component
             'bis' => $bis,
             'auslastung' => $auslastung,
             'zeilenNachTag' => $zeilenNachTag,
+            'packlisten' => $team !== null ? app(\Platform\FoodAlchemist\Services\Produktion\KommissionService::class)->imZeitraum($team, $von, $bis)
+                ->when($this->postenFilter !== null, fn ($l) => $l->where('station_id', $this->postenFilter)) : collect(),
             'dashboard' => $abfrage->dashboard($zeilen, $auslastung, $von, $bis),
             'tagDetail' => $tagDetail,
             // Stufe 4: freigegebene Haltbarmachungen je Rezept (Auswahl je Zeile)

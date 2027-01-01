@@ -129,11 +129,44 @@ Personalstammdaten. Geplant werden Posten, nicht Menschen. Der Verantwortliche i
 **Abhaken** heißt genau das: ein Haken an der Zeile, ein Zeitstempel, fertig. Bewusst **keine
 Ist-Mengen** — ein halb gepflegtes Zahlenfeld, dem später niemand traut, ist schlechter als keins.
 Ein zweiter Klick nimmt den Haken zurück.
+Das gilt für die Produktionszeilen. Was für eine Veranstaltung wirklich eingepackt wurde, steht auf der
+Packliste, dort mit Menge und Grund einer Fehlmenge.
 
 Der Fortschritt („7/12 erledigt") wird jedes Mal frisch aus den Zeilen gerechnet. Der
 **Auftragsstatus springt nie von allein weiter**: „Fertig melden" bleibt deine Entscheidung. Meldest
 du fertig, während noch Zeilen offen sind, fragt das Modul nach — und lässt die offenen Zeilen offen
 stehen, statt sie stillschweigend abzuhaken.
+
+---
+
+## Packliste je Veranstaltung
+
+Unter **Produktion → Packlisten** legst du aus Konzept und Personenzahl die Liste einer Veranstaltung an. Sie ändert
+weder Produktionsaufträge noch Bestand oder Preis.
+
+**Was darauf steht:** In der Küche abgefüllte Gerichte als Stück, ihre Komponenten nur darunter. Alles andere je Komponente in kg,
+über alle Gerichte zusammen und als Bedarf, nicht als aufgerundete Produktion. Vorprodukte wie Fonds stehen nicht darauf.
+Eine Menge ohne Gewicht ist eine Lücke, keine Null. Ganze Stücke (halber Laib) trägst du von Hand ein, der Verbrauch in kg bleibt sichtbar.
+
+| Status | Was geht |
+|---|---|
+| **Geplant** | Mengen, Zonen, Lieferart ändern, Geräte und Material ergänzen |
+| **Freigegeben** | Mengen sind fest. Abhaken, Fehlmenge mit Grund, Temperatur. Mehr Gäste werden ein Nachtrag. |
+| **Gepackt** | Alles gepackt oder begründet, nichts gesperrt |
+| **Verladen**, **Übergeben**, **Zurück** | Weg zur Veranstaltung, am Ende der Rücklauf geliehener Gefäße |
+
+**Lieferart** (heiß oder kalt) hat keinen Standard. Ohne Wahl gibt es keine Freigabe; einzelne Komponenten dürfen abweichen.
+Daraus und aus der Lagerart am Rezept folgt die Zone. Fehlt die Lagerart, bleibt die Zone offen und du wählst sie.
+
+**Temperatur:** Geprüft wird gegen die Hygieneregeln Heißhalten und Kühlkette deines Teams. Liegt ein Wert daneben, ist die Position
+gesperrt. Auch eine gute zweite Messung hebt das nicht auf: Ein Mensch gibt frei oder verwirft, mit Name und Grund, nur in der
+Oberfläche. Für Tiefgekühltes gibt es noch keine Regel, der Wert wird nur notiert. Die Regeln für Packen und Transport sind noch
+nicht freigegeben, deshalb ersetzt die Liste **noch keinen Hygienenachweis**.
+
+**Arbeitszeit:** Die zusätzliche Packzeit belegt den Posten in der Auslastung. Trage dort nur ein, was nicht schon als Packzeit am
+Gericht steht, sonst zählt es doppelt.
+
+Per MCP: `kommissionen.GET/.POST/.PUT`, `kommission_positionen.POST/.PUT`, `kommission_temperaturen.POST`.
 
 ---
 

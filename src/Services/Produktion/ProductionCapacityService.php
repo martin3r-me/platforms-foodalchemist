@@ -62,6 +62,18 @@ class ProductionCapacityService
                 DB::raw('SUM(CASE WHEN l.arbeitszeit_min IS NULL THEN 1 ELSE 0 END) as ohne_zeit'),
             ])->get();
 
+        // Packlisten belegen ihren Posten mit ihrer zusätzlichen Packzeit; die Packzeit am Gericht steckt schon in den Zeilen.
+        $listen = app(KommissionService::class)->imZeitraum($team, $von, $bis)->groupBy(fn ($k) => $k->plan_date->toDateString().'|'.$k->station_id);
+        foreach ($listen as $gruppe) {
+            $k = $gruppe->first();
+            $r = $roh->first(fn ($r) => Carbon::parse($r->plan_date)->isSameDay($k->plan_date) && ($r->station_id !== null ? (int) $r->station_id : null) === $k->station_id);
+            if ($r === null) {
+                $roh->push($r = (object) ['plan_date' => $k->plan_date->toDateString(), 'station_id' => $k->station_id, 'minuten' => 0, 'zeilen' => 0, 'ohne_zeit' => 0]);
+            }
+            $r->minuten += (int) $gruppe->sum('arbeitszeit_min');
+            $r->packlisten = $gruppe->count();
+        }
+
         $posten = $this->postenDesTeams($team);
 
         $ergebnis = [];
@@ -83,6 +95,7 @@ class ProductionCapacityService
                 'prozent' => $kapazitaet > 0 ? (int) round($minuten / $kapazitaet * 100) : null,
                 'zeilen' => (int) $r->zeilen,
                 'ohne_zeit' => (int) $r->ohne_zeit,
+                'packlisten' => (int) ($r->packlisten ?? 0),
                 'stufe' => $this->stufe($minuten, $kapazitaet),
             ];
         }

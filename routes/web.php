@@ -736,6 +736,25 @@ Route::get('/produktion/tagesplan', \Platform\FoodAlchemist\Livewire\Produktion\
     ->name('foodalchemist.produktion.tagesplan');
 
 // Lückenbericht Zeiten und Behälter (01.01.2027): Arbeitsliste zum Nachtragen, nur lesend.
+// Packlisten je Veranstaltung: Seite und Druck (?pdf=1).
+Route::get('/produktion/kommissionen', \Platform\FoodAlchemist\Livewire\Produktion\Kommissionen::class)
+    ->name('foodalchemist.produktion.kommissionen');
+Route::get('/produktion/kommissionen/{kommission}/dokument', function (int $kommission, \Platform\FoodAlchemist\Services\Produktion\KommissionService $svc) {
+    $team = \Illuminate\Support\Facades\Auth::user()?->currentTeamRelation ?? abort(403, 'Kein Team zugeordnet.');
+    try {
+        $d = $svc->zeigen($team, $kommission);
+    } catch (\RuntimeException) {
+        abort(404);
+    }
+    if (request()->boolean('pdf')) {
+        abort_unless(class_exists(\Barryvdh\DomPDF\Facade\Pdf::class), 500, 'PDF-Export nicht verfügbar.');
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('foodalchemist::dokumente.kommission', ['d' => $d, 'istPdf' => true])->download('Packliste-'.$d['id'].'.pdf');
+    }
+
+    return view('foodalchemist::dokumente.kommission', ['d' => $d, 'istPdf' => false]);
+})->whereNumber('kommission')->name('foodalchemist.produktion.kommissionen.dokument');
+
 Route::get('/produktion/zeiten-luecken', \Platform\FoodAlchemist\Livewire\Produktion\ZeitenLuecken::class)
     ->name('foodalchemist.produktion.zeiten-luecken');
 

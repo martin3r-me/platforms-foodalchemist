@@ -127,7 +127,7 @@ final class FaBereiche
         // Lager
         ['inventory', 'lager'], ['storage_bins', 'lager'], ['eigenproduktion', 'lager'], ['lagerartikel', 'lager'],
         // Produktion
-        ['production_', 'produktion'], ['produktionsblatt', 'produktion'], ['produktionszeit', 'produktion'], ['zeiten_luecken', 'produktion'], ['zeitmessungen', 'produktion'], ['packzeit_preise', 'produktion'], ['labels', 'produktion'], ['label_templates', 'produktion'],
+        ['production_', 'produktion'], ['produktionsblatt', 'produktion'], ['produktionszeit', 'produktion'], ['zeiten_luecken', 'produktion'], ['zeitmessungen', 'produktion'], ['kommission', 'produktion'], ['packzeit_preise', 'produktion'], ['labels', 'produktion'], ['label_templates', 'produktion'],
         ['printers', 'produktion'], ['behaelter_bedarf', 'produktion'],
         ['haltbarmachung', 'produktion'],   // Stufe 4: Verfahren der Haltbarmachung (recipe_haltbarmachungen fällt unter recipe…)
         // Planung (Leitstelle)

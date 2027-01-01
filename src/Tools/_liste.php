@@ -282,6 +282,12 @@ return [
     \Platform\FoodAlchemist\Tools\KnowledgeUpdateTool::class,
     \Platform\FoodAlchemist\Tools\KnowledgeVersorgungGetTool::class,
     \Platform\FoodAlchemist\Tools\KombinationGetTool::class,
+    \Platform\FoodAlchemist\Tools\KommissionenGetTool::class,
+    \Platform\FoodAlchemist\Tools\KommissionenPostTool::class,
+    \Platform\FoodAlchemist\Tools\KommissionenPutTool::class,
+    \Platform\FoodAlchemist\Tools\KommissionPositionenPostTool::class,
+    \Platform\FoodAlchemist\Tools\KommissionPositionenPutTool::class,
+    \Platform\FoodAlchemist\Tools\KommissionTemperaturenPostTool::class,
     \Platform\FoodAlchemist\Tools\KonfiguratorenBrandingTool::class,   // Spec 94
     \Platform\FoodAlchemist\Tools\KonfiguratorenDeleteTool::class,   // Spec 94
     \Platform\FoodAlchemist\Tools\KonfiguratorenGetTool::class,   // Spec 94
