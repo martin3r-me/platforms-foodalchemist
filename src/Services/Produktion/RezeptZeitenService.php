@@ -147,14 +147,14 @@ class RezeptZeitenService
 
     /**
      * Zeiten an Produktionsschritten setzen (Teil-Update per Schritt-id, Texte bleiben unberührt). Von Hand → Quelle manual,
-     * aus der KI → Quelle ki, und die KI überschreibt einen manual-Schritt nie.
+     * mit der Uhr → gemessen, aus der KI → ki; die KI überschreibt manual und gemessen nie.
      *
      * @param  list<array{id:int, zeit_art?:?string, zeit_fix_min?:float|int|string|null, zeit_je_kg_min?:float|int|string|null}>  $zeilen
      * @return array{gesetzt:int, geschuetzt:int, unbekannt:list<int>}
      */
     public function setzeSchrittZeiten(FoodAlchemistRecipe $recipe, array $zeilen, string $quelle = 'manual', bool $nurLeere = false): array
     {
-        $quelle = $quelle === 'ki' ? 'ki' : 'manual';
+        $quelle = in_array($quelle, FoodAlchemistRecipeStep::QUELLEN, true) ? $quelle : 'manual';
         $gesetzt = 0;
         $geschuetzt = 0;
         $unbekannt = [];
@@ -167,7 +167,7 @@ class RezeptZeitenService
                     $unbekannt[] = $id;
                     continue;
                 }
-                if ($quelle === 'ki' && ($step->zeit_quelle === 'manual' || ($nurLeere && $step->zeit_art !== null))) {
+                if ($quelle === 'ki' && (in_array($step->zeit_quelle, FoodAlchemistRecipeStep::QUELLEN_GESCHUETZT, true) || ($nurLeere && $step->zeit_art !== null))) {
                     $geschuetzt++;
                     continue;
                 }

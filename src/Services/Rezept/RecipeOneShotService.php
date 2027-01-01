@@ -651,7 +651,7 @@ class RecipeOneShotService
         if ($steps->isEmpty()) {
             return ['status' => 'keine_schritte'];
         }
-        $offen = $steps->filter(fn ($st) => $st->zeit_art === null && $st->zeit_quelle !== 'manual');
+        $offen = $steps->filter(fn ($st) => $st->zeit_art === null && ! in_array($st->zeit_quelle, FoodAlchemistRecipeStep::QUELLEN_GESCHUETZT, true));
         if ($offen->isEmpty()) {
             return ['status' => 'gefuellt_geschuetzt'];
         }
@@ -931,7 +931,8 @@ class RecipeOneShotService
         // Override. Der Coverage-Pass lief trotzdem im Modus „voll überschreiben" und ersetzte sie — entgegen der
         // Tool-Zusage „gefüllte Felder werden nie angetastet". KI-Schritte aus einem früheren Lauf werden
         // weiterhin nachgezogen (bewusste Aktualisierung nach Zutatenänderung, s. Test „Coverage-Pass …").
-        if ($bestehend > 0 && $recipe->preparation_source === 'manual') {
+        // Ebenso gepflegte oder gemessene Schrittzeiten (01.01.2027): neue Schritte kämen ohne Zeit, die Werte wären weg.
+        if ($bestehend > 0 && ($recipe->preparation_source === 'manual' || app(RecipeStepService::class)->hatGeschuetzteZeiten($recipe))) {
             return ['status' => 'manual_geschuetzt', 'n_steps' => $bestehend];
         }
 

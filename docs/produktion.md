@@ -63,6 +63,12 @@ mehr Einkauf. 10 % Puffer sind der Unterschied zwischen „reicht genau" und „
 
 ---
 
+### Zeiten nachtragen
+
+**Lücken finden:** Produktion → „Zeiten nachtragen“ zählt über alle eigenen Rezepte, wo Schrittzeiten, Regeneration, Behälter oder Packzeit fehlen, und führt zum Rezept. Die Seite ändert nichts. Per MCP: `zeiten_luecken.GET`, auch nur für ein Konzept.
+
+**Herkunft:** `ki` = geschätzt, `manual` = von Hand, `gemessen` = mit der Uhr. Automatische KI-Läufe überschreiben `manual` und `gemessen` nie und ersetzen auch keine Schrittliste, die solche Zeiten trägt. Ersetzt du die Schritte im Editor selbst durch einen KI-Vorschlag oder Import, beginnen die Zeiten neu.
+
 ## Die Zeilen sind dein Arbeitsdokument
 
 Jede Zeile ist anfassbar, solange der Auftrag **geplant** ist:

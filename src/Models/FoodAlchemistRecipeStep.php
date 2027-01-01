@@ -78,6 +78,19 @@ class FoodAlchemistRecipeStep extends Model
 
     public const ZEIT_PASSIV = 'passiv';
 
+    /** Herkunft der Zeit; `manual` und `gemessen` überschreibt die KI nie. */
+    public const QUELLE_KI = 'ki';
+
+    public const QUELLE_MANUAL = 'manual';
+
+    public const QUELLE_GEMESSEN = 'gemessen';
+
+    /** @var list<string> */
+    public const QUELLEN = [self::QUELLE_KI, self::QUELLE_MANUAL, self::QUELLE_GEMESSEN];
+
+    /** @var list<string> */
+    public const QUELLEN_GESCHUETZT = [self::QUELLE_MANUAL, self::QUELLE_GEMESSEN];
+
     /** @var list<string> */
     public const ZEIT_ARTEN = [self::ZEIT_EINMAL, self::ZEIT_JE_DURCHGANG, self::ZEIT_PASSIV];
 

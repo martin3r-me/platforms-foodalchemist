@@ -66,7 +66,7 @@
             ],
         ];
         // Dominique 19.12.2026: Lohn je Portion (Herstellung, Abfüllen, Regenerieren, Anrichten) — gerechnet wie im Konzept
-        $lohnTeilText = ['produktion' => 'Herstellung', 'abfuellen' => 'Abfüllen', 'regenerieren' => 'Regenerieren', 'anrichten' => 'Anrichten', 'service' => 'Service vor Ort'];
+        $lohnTeilText = ['produktion' => 'Herstellung', 'abfuellen' => 'Abfüllen', 'packen' => 'Packen', 'regenerieren' => 'Regenerieren', 'anrichten' => 'Anrichten', 'service' => 'Service vor Ort'];
         $kennzahlen[] = [
             'label' => 'Lohn je Portion',
             'value' => ($lohn ?? null) !== null ? $geld($lohn['eur_je_portion']) : 'fehlt',

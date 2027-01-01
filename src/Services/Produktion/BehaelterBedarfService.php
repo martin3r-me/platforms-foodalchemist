@@ -95,15 +95,7 @@ class BehaelterBedarfService
      */
     public function behaelterFuerGericht(Team $team, FoodAlchemistRecipe $gericht, float $ansaetze, string $zweck): array
     {
-        $recompute = app(\Platform\FoodAlchemist\Services\Rezept\RecipeRecomputeService::class);
-        $komponenten = [];
-        foreach ($gericht->ingredients()->whereNotNull('referenced_recipe_id')->with('referencedRecipe')->get() as $z) {
-            $sub = $z->referencedRecipe;
-            $brutto = $recompute->bruttoMasseG($z);
-            if ($sub !== null && $brutto > 0 && ! $z->is_optional) {
-                $komponenten[] = ['recipe' => $sub, 'label' => (string) ($z->display_name ?: $sub->name), 'menge_kg' => round($brutto * max(0.0, $ansaetze) / 1000, 3)];
-            }
-        }
+        $komponenten = $this->komponenten($gericht, $ansaetze);
         $anzahl = 0;
         $liste = [];
         $offen = [];
@@ -120,6 +112,46 @@ class BehaelterBedarfService
         }
 
         return ['anzahl' => $anzahl, 'komponenten' => $liste, 'nicht_berechenbar' => $offen];
+    }
+
+    /**
+     * Transportbehälter eines GERICHTS für die Packzeit: je Komponente der Behälter mit Zweck `transport`, sonst der zum
+     * Abfüllen (die Ware reist darin). Anders als bei {@see behaelterFuerGericht} ist eine Komponente ohne Behälter eine
+     * Lücke, sonst fiele ihre Packzeit still weg.
+     *
+     * @return array{anzahl:int, komponenten:list<array{label:string, anzahl:?int, zweck:?string}>, nicht_berechenbar:list<string>}
+     */
+    public function transportBehaelter(Team $team, FoodAlchemistRecipe $gericht, float $ansaetze): array
+    {
+        $liste = [];
+        foreach ($this->komponenten($gericht, $ansaetze) as $k) {
+            $b = $this->fuerZweck($team, $k['recipe'], 'transport', $k['menge_kg'], $k['label'])
+                ?? $this->fuerZweck($team, $k['recipe'], 'abfuellen', $k['menge_kg'], $k['label']);
+            $n = ($b['berechenbar'] ?? false) ? (int) ($b['varianten'][0]['anzahl'] ?? 0) : 0;
+            $liste[] = ['label' => $k['label'], 'anzahl' => $n > 0 ? $n : null, 'zweck' => $b['zweck'] ?? null];
+        }
+
+        return [
+            'anzahl' => (int) array_sum(array_column($liste, 'anzahl')),
+            'komponenten' => $liste,
+            'nicht_berechenbar' => array_values(array_column(array_filter($liste, fn ($z) => $z['anzahl'] === null), 'label')),
+        ];
+    }
+
+    /** @return list<array{recipe: FoodAlchemistRecipe, label: string, menge_kg: float}> Sub-Rezepte des Gerichts mit Brutto-Masse × Ansätze */
+    private function komponenten(FoodAlchemistRecipe $gericht, float $ansaetze): array
+    {
+        $recompute = app(\Platform\FoodAlchemist\Services\Rezept\RecipeRecomputeService::class);
+        $komponenten = [];
+        foreach ($gericht->ingredients()->whereNotNull('referenced_recipe_id')->with('referencedRecipe')->get() as $z) {
+            $sub = $z->referencedRecipe;
+            $brutto = $recompute->bruttoMasseG($z);
+            if ($sub !== null && $brutto > 0 && ! $z->is_optional) {
+                $komponenten[] = ['recipe' => $sub, 'label' => (string) ($z->display_name ?: $sub->name), 'menge_kg' => round($brutto * max(0.0, $ansaetze) / 1000, 3)];
+            }
+        }
+
+        return $komponenten;
     }
 
     /**

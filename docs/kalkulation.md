@@ -66,6 +66,13 @@ je Komponente.
 
 „Arbeitsschritte & Zeiten“ erfasst die konkrete Tätigkeit, Zeitbasis und den
 Arbeitsort. Abfüllen kann auch bei Buffet je Glas in der Küche gerechnet werden.
+„Packen“ ist Küchenarbeit bis zur Rampe und zählt als Küchenlohn des Gerichts.
+Mit der Bezugsmenge Transportbehälter zählt das System die Behälter je Komponente:
+den Transportbehälter am Basisrezept, sonst den Abfüllbehälter. Fehlt beides, bleibt
+die Berechnung unvollständig und der Hinweis nennt das Basisrezept. Die Packzeit wirkt
+erst, wenn du sie einträgst; Logistik bleibt in den Verwaltungsgemeinkosten.
+Was eine Packzeit am Preis ändern würde, zeigt vorher `packzeit_preise.PREVIEW` (MCP, liest nur):
+Minuten je Behälter und Sekunden je Glas annehmen, je Gericht Vollkosten und Preis heute und neu. Feste Preise bleiben.
 Die Vorschau zeigt den gespeicherten Stand für 100 Portionen. Fehlende Mengen
 werden als unvollständige Berechnung angezeigt. Vor-Ort-Zeit und Service-Grundlohn
 werden separat gezeigt. Der Auftrag rechnet den Service mit dem allgemeinen

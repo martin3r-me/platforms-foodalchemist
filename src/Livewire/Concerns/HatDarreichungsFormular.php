@@ -64,7 +64,7 @@ trait HatDarreichungsFormular
         if (count($teile) === 3 && isset($this->darZeitForm[$teile[0]][$teile[1]])) {
             unset($this->darZeitForm[$teile[0]][$teile[1]]['quelle'], $this->darZeitForm[$teile[0]][$teile[1]]['confidence']);
             if ($teile[2] === 'use_case') {
-                $basis = ['abfuellen' => 'einheit', 'anrichten_teller' => 'portion', 'portionieren_platte' => 'behaelter', 'stueck' => 'stueck', 'pauschale' => 'auftragszeile'][$value] ?? null;
+                $basis = ['abfuellen' => 'einheit', 'packen' => 'transportbehaelter', 'anrichten_teller' => 'portion', 'portionieren_platte' => 'behaelter', 'stueck' => 'stueck', 'pauschale' => 'auftragszeile'][$value] ?? null;
                 if ($basis !== null && $this->darZeitForm[$teile[0]][$teile[1]]['basis'] !== $basis) {
                     $this->darZeitForm[$teile[0]][$teile[1]]['basis'] = $basis;
                     $this->darZeitForm[$teile[0]][$teile[1]]['wert'] = '';

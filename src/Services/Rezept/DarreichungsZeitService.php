@@ -19,6 +19,7 @@ class DarreichungsZeitService
     public const TAETIGKEITEN = [
         'anrichten_teller' => 'Teller anrichten',
         'abfuellen' => 'Abfüllen',
+        'packen' => 'Packen',
         'portionieren_platte' => 'Platten vorbereiten',
         'stueck' => 'Stücke fertigstellen',
         'pauschale' => 'Vorbereitung / Zusatzarbeit',
@@ -29,6 +30,7 @@ class DarreichungsZeitService
         'einheit' => 'Glas / Einheit (s)',
         'stueck' => 'Stück (s)',
         'behaelter' => 'Ausgabeplatte / Behälter (min)',
+        'transportbehaelter' => 'Transportbehälter (min)',
         'kg' => 'Kilogramm (min)',
         'auftragszeile' => 'Auftrag je Darreichung (min)',
     ];
@@ -43,6 +45,13 @@ class DarreichungsZeitService
                 || ! isset(self::TAETIGKEITEN[$z['use_case'] ?? ''])
                 || ! isset(self::BASIS[$z['basis'] ?? '']) || ! in_array($z['ort'] ?? null, ['kueche', 'vor_ort'], true)) {
                 throw new \RuntimeException('Tätigkeit, Bezugsmenge oder Arbeitsort ungültig.');
+            }
+            // Die Küche geht bis zur Rampe (Dominique 01.01.2027): Packen ist Küchenlohn, nie Service vor Ort.
+            if ($z['use_case'] === 'packen' && $z['ort'] !== 'kueche') {
+                throw new \RuntimeException('Packen ist Küchenarbeit: Arbeitsort Küche wählen.');
+            }
+            if ($z['basis'] === 'transportbehaelter' && $z['use_case'] !== 'packen') {
+                throw new \RuntimeException('Die Bezugsmenge Transportbehälter gilt nur für die Tätigkeit Packen.');
             }
             $wert = str_replace(',', '.', trim((string) ($z['wert'] ?? '')));
             if (! is_numeric($wert) || ! is_finite((float) $wert) || (float) $wert < 0 || (float) $wert > 100000) {
@@ -115,6 +124,7 @@ class DarreichungsZeitService
                 'auftragszeile' => $portionen > 0 ? 1.0 : 0.0,
                 'einheit', 'stueck' => $dar->unit_count !== null && $dar->unit_count > 0 ? $portionen * $dar->unit_count : null,
                 'behaelter' => $this->platten($team, $gericht, $dar, $portionen) ?? $this->plattenStandard($team, $portionen, $warnungen),
+                'transportbehaelter' => $this->transportBehaelter($team, $gericht, $dar, $portionen, $warnungen),
                 'kg' => ($gramm = app(DarreichungService::class)->grammJeEinheit($dar, $gericht)) !== null && $dar->unit_count > 0
                     ? $portionen * $gramm * $dar->unit_count / 1000 : null,
             };
@@ -143,6 +153,23 @@ class DarreichungsZeitService
         $warnungen[] = "Ausgabeplatten geschätzt: keine Ausgabe-Behälter am Gericht, Team-Standard {$je} Portionen je Platte.";
 
         return (float) ceil($portionen / $je);
+    }
+
+    /** Transportbehälter aller Komponenten; fehlt einer oder ist er nicht berechenbar, bleibt die Menge offen (Lücke, keine Null). */
+    private function transportBehaelter(Team $team, FoodAlchemistRecipe $gericht, FoodAlchemistRecipeDarreichung $dar, float $portionen, array &$warnungen): ?float
+    {
+        if ($portionen <= 0) {
+            return 0.0;
+        }
+        $anteil = app(DarreichungService::class)->produktionsAnteil($gericht, $dar, $portionen, $team);
+        $b = app(\Platform\FoodAlchemist\Services\Produktion\BehaelterBedarfService::class)->transportBehaelter($team, $gericht, $anteil['ansaetze']);
+        if ($b['nicht_berechenbar'] !== []) {
+            $warnungen[] = 'Packen: Transportbehälter fehlt oder ist nicht berechenbar bei '.implode(', ', $b['nicht_berechenbar']).'.';
+
+            return null;
+        }
+
+        return $b['anzahl'] > 0 ? (float) $b['anzahl'] : null;
     }
 
     private function platten(Team $team, FoodAlchemistRecipe $gericht, FoodAlchemistRecipeDarreichung $dar, float $portionen): ?float

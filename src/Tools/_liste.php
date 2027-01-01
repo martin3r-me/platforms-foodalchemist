@@ -405,6 +405,7 @@ return [
     \Platform\FoodAlchemist\Tools\OutletSettingsPutTool::class,
     \Platform\FoodAlchemist\Tools\OutletsGetTool::class,
     \Platform\FoodAlchemist\Tools\OutletsSetActiveTool::class,
+    \Platform\FoodAlchemist\Tools\PackzeitPreisePreviewTool::class,
     \Platform\FoodAlchemist\Tools\PairingInspirationGetTool::class,
     \Platform\FoodAlchemist\Tools\PairingsGetTool::class,
     \Platform\FoodAlchemist\Tools\PairingsSuggestTool::class,
@@ -766,6 +767,7 @@ return [
     \Platform\FoodAlchemist\Tools\WettbewerberPostTool::class,
     \Platform\FoodAlchemist\Tools\WettbewerberPutTool::class,
     \Platform\FoodAlchemist\Tools\WettbewerberZuordnenTool::class,
+    \Platform\FoodAlchemist\Tools\ZeitenLueckenGetTool::class,
     \Platform\FoodAlchemist\Tools\ZielgruppenGetTool::class,
     \Platform\FoodAlchemist\Tools\ZielgruppenPostTool::class,
 ];

@@ -184,7 +184,7 @@ class OrderCostingService
             ['key' => 'fek', 'label' => $serviceLohnImPreis > 0.0 ? 'Lohn Küche und Service (FEK)' : 'Lohn Küche (FEK)', 'amount' => $fek, 'stage' => 'cost'],
         ];
         // „davon"-Zeilen (stage detail, NICHT aufsummieren): Lohn je Block, Summe = FEK
-        foreach (['produktion' => 'davon Produktion (Basisrezepte)', 'abfuellen' => 'davon Abfüllen (Küche, Gericht)',
+        foreach (['produktion' => 'davon Produktion (Basisrezepte)', 'abfuellen' => 'davon Abfüllen (Küche, Gericht)', 'packen' => 'davon Packen (Küche, Gericht)',
             'regenerieren' => 'davon Regenerieren', 'anrichten' => 'davon Anrichten'] as $k => $label) {
             if ($fekTeile[$k] > 0.0) {
                 $costBreakdown[] = ['key' => 'fek_'.$k, 'label' => $label, 'amount' => $fekTeile[$k], 'stage' => 'detail', 'parent' => 'fek'];
@@ -446,7 +446,7 @@ class OrderCostingService
         $timeQuantitiesComplete = true;
         $fek = 0.0;
         // Spec 83 B3c/B3j: Lohn getrennt — Produktion (Basisrezepte) und je Gerichts-Block (Regenerieren, Anrichten)
-        $fekTeile = ['produktion' => 0.0, 'regenerieren' => 0.0, 'abfuellen' => 0.0, 'anrichten' => 0.0];
+        $fekTeile = ['produktion' => 0.0, 'regenerieren' => 0.0, 'abfuellen' => 0.0, 'packen' => 0.0, 'anrichten' => 0.0];
         $direct = 0.0;
         $stationLoad = [];
         $warnings = [];
@@ -523,7 +523,7 @@ class OrderCostingService
             $lastJePosten = [];
             if (($time['bloecke'] ?? null) !== null) {
                 $ohnePosten = 0;
-                foreach (['regenerieren', 'abfuellen', 'anrichten'] as $b) {
+                foreach (['regenerieren', 'abfuellen', 'packen', 'anrichten'] as $b) {
                     foreach ($time['bloecke'][$b]['aufteilung'] ?? [] as $teil) {
                         $sid = $teil['station_id'];
                         $st = $sid !== null ? ($stations->get($sid) ?? FoodAlchemistProductionStation::find($sid)) : null;
@@ -533,10 +533,10 @@ class OrderCostingService
                         $r = $st !== null ? $this->laborRates->rate($team, $st, $outlet)
                             : ['hourly_rate' => $this->settings->stundensatz($team, $outlet), 'source' => 'nicht_zugeteilt', 'warnings' => []];
                         $teilEur = (float) $teil['minuten'] / 60 * $r['hourly_rate'];
-                        $rollen = $b === 'abfuellen' ? ($time['bloecke'][$b]['rollen'] ?? []) : [];
+                        $rollen = in_array($b, ['abfuellen', 'packen'], true) ? ($time['bloecke'][$b]['rollen'] ?? []) : [];
                         $blockMin = (float) ($time['bloecke'][$b]['minuten'] ?? 0);
                         if ($rollen !== [] && $blockMin > 0 && collect($rollen)->contains(fn ($x) => $x['rolle_id'] !== null)) {
-                            // Abfüllen je Rolle (z. B. Küchenhilfe), anteilig wie der Posten-Anteil an der Abfüll-Zeit
+                            // Abfüllen und Packen je Rolle (z. B. Küchenhilfe), anteilig wie der Posten-Anteil an der Zeit des Blocks
                             $f = (float) $teil['minuten'] / $blockMin;
                             $teilEur = app(\Platform\FoodAlchemist\Services\Produktion\LohnRollenService::class)->bewerten($team,
                                 array_map(fn ($x) => ['rolle_id' => $x['rolle_id'], 'minuten' => $x['minuten'] * $f, 'art' => 'arbeit'], $rollen),

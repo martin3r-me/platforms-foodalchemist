@@ -196,7 +196,7 @@
                                         <x-fa::input size="sm" inputmode="decimal" class="w-20" wire:model.blur="zeiten.{{ $s->id }}.kg" placeholder="0" aria-label="Minuten je kg" :disabled="! $schreibbar" data-step-zeit-kg />
                                         <span class="fa-t-muted">min/kg</span>
                                     @endif
-                                    @if($z['quelle'] === 'ki')<x-fa::badge tone="info">KI</x-fa::badge>@endif
+                                    @if($z['quelle'] === 'ki')<x-fa::badge tone="info">KI</x-fa::badge>@elseif($z['quelle'] === 'gemessen')<x-fa::badge tone="ok">gemessen</x-fa::badge>@endif
                                 @else
                                     <span class="fa-t-muted">keine Zeit</span>
                                 @endif

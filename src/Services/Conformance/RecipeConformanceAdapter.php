@@ -805,7 +805,8 @@ class RecipeConformanceAdapter implements ConformanceAdapter
                 'description_ai_confidence' => $conf,
             ]);
         }
-        if (is_string($werte['preparation'] ?? null) && trim($werte['preparation']) !== '' && $frisch->preparation_source !== 'manual') {
+        if (is_string($werte['preparation'] ?? null) && trim($werte['preparation']) !== '' && $frisch->preparation_source !== 'manual'
+            && ! app(RecipeStepService::class)->hatGeschuetzteZeiten($frisch)) {
             $frisch->update(['preparation_source' => 'ki', 'preparation_ai_confidence' => $conf]);
             app(RecipeStepService::class)->ausMarkdown($frisch, $werte['preparation'], ueberschreiben: true);
         }

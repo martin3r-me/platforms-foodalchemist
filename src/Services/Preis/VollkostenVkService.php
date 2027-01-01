@@ -16,7 +16,7 @@ use Platform\FoodAlchemist\Services\TeamSettingsService;
  *
  *   Ware = EK der Darreichung ohne Einweg-Gefäß und -Zubehör
  *   HK2  = dieselbe Zuschlagsrechnung wie kalkulation.GET ({@see KalkulationService::berechne}) mit dem Lohn der Darreichung
- *          (Produktion, Abfüllen, Regenerieren, Anrichten in der Küche; Lohn vor Ort nur bei Preisklasse mit Service inklusive)
+ *          (Produktion, Abfüllen, Packen, Regenerieren, Anrichten in der Küche; Lohn vor Ort nur bei Preisklasse mit Service inklusive)
  *   VK   = HK2 × (1 + Marge) × Klassenfaktor + Einweg × (1 + Verpackungszuschlag)
  *
  * Fehlen Zeiten am Gericht oder an einem Basisrezept (Zukauf ausgenommen), ist der Weg nicht möglich: der Aufrufer bleibt beim
@@ -25,7 +25,7 @@ use Platform\FoodAlchemist\Services\TeamSettingsService;
 class VollkostenVkService implements VollkostenQuelle
 {
     /** Lohn-Teile in der Küche (immer im VK); `service` = vor Ort, nur mit Service inklusive. */
-    public const KUECHE = ['produktion', 'regenerieren', 'abfuellen', 'anrichten'];
+    public const KUECHE = ['produktion', 'regenerieren', 'abfuellen', 'packen', 'anrichten'];
 
     public function __construct(private TeamSettingsService $settings) {}
 

@@ -199,20 +199,23 @@ class ProductionTimeService
             $anteile = $this->postenAnteile($recipe, $team);
             // Dominique 19.12.2026: Abfüllen (Schraubglas & Co.) ist Küchenarbeit in der Produktion, nicht Anrichten am Einsatztag —
             // es bleibt am Gericht und im Lohn, steht aber als eigener Block.
-            $abfuellen = (float) collect($a['formen'] ?? [])->flatMap(fn ($f) => $f['posten'] ?? [])
-                ->filter(fn ($p) => ($p['use_case'] ?? null) === 'abfuellen' && ($p['ort'] ?? null) === 'kueche')->sum('minuten');
-            $abfuellen = min($abfuellen, $variable);
-            // Lohn nach Küchenrolle: Abfüllen-Minuten je Rolle des Darreichungs-Zeitpostens (rolle_id leer = Rückfall-Kette am Posten)
-            $abfuellenRollen = collect($a['formen'] ?? [])->flatMap(fn ($f) => $f['posten'] ?? [])
-                ->filter(fn ($p) => ($p['use_case'] ?? null) === 'abfuellen' && ($p['ort'] ?? null) === 'kueche' && (float) ($p['minuten'] ?? 0) > 0)
+            // Packen bis zur Rampe (Dominique 01.01.2027) ebenso: direkte Produktionskosten am Gericht, eigener Block.
+            $posten = collect($a['formen'] ?? [])->flatMap(fn ($f) => $f['posten'] ?? [])->filter(fn ($p) => ($p['ort'] ?? null) === 'kueche');
+            $minuten = fn (string $art) => (float) $posten->where('use_case', $art)->sum('minuten');
+            // Lohn nach Küchenrolle: Minuten je Rolle des Darreichungs-Zeitpostens (rolle_id leer = Rückfall-Kette am Posten)
+            $rollen = fn (string $art) => $posten->filter(fn ($p) => ($p['use_case'] ?? null) === $art && (float) ($p['minuten'] ?? 0) > 0)
                 ->groupBy(fn ($p) => (string) ($p['rolle_id'] ?? ''))
                 ->map(fn ($g, $rid) => ['rolle_id' => $rid === '' ? null : (int) $rid, 'minuten' => (float) $g->sum('minuten')])->values()->all();
+            $abfuellen = min($minuten('abfuellen'), $variable);
+            $packen = min($minuten('packen'), $variable - $abfuellen);
+            $anrichten = $variable - $abfuellen - $packen;
             $bloecke = [
                 'regenerieren' => ['minuten' => round($regen, 3)] + $r + ['aufteilung' => $this->verteile($anteile, $regen)],
-                'abfuellen' => ['minuten' => round($abfuellen, 3), 'rollen' => $abfuellenRollen, 'aufteilung' => $this->verteile($anteile, $abfuellen)],
-                'anrichten' => ['minuten' => round($variable - $abfuellen, 3), 'quelle' => $quelle,
+                'abfuellen' => ['minuten' => round($abfuellen, 3), 'rollen' => $rollen('abfuellen'), 'aufteilung' => $this->verteile($anteile, $abfuellen)],
+                'packen' => ['minuten' => round($packen, 3), 'rollen' => $rollen('packen'), 'aufteilung' => $this->verteile($anteile, $packen)],
+                'anrichten' => ['minuten' => round($anrichten, 3), 'quelle' => $quelle,
                     'komponenten' => $zeitJeMenge['komponenten'] ?? $this->tellerKomponenten($recipe)] + $a
-                    + ['aufteilung' => $this->verteile($anteile, $variable - $abfuellen)],
+                    + ['aufteilung' => $this->verteile($anteile, $anrichten)],
             ];
         }
         // Lohn nach Küchenrolle (19.12.2026): Lohn-Teile je Rolle; Personen je Schritt vervielfachen die Personenminuten, nicht die Uhrzeit.

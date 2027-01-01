@@ -735,6 +735,10 @@ Route::get('/speisekarten/{id}/report', function (int $id, \Platform\FoodAlchemi
 Route::get('/produktion/tagesplan', \Platform\FoodAlchemist\Livewire\Produktion\Tagesplan::class)
     ->name('foodalchemist.produktion.tagesplan');
 
+// Lückenbericht Zeiten und Behälter (01.01.2027): Arbeitsliste zum Nachtragen, nur lesend.
+Route::get('/produktion/zeiten-luecken', \Platform\FoodAlchemist\Livewire\Produktion\ZeitenLuecken::class)
+    ->name('foodalchemist.produktion.zeiten-luecken');
+
 Route::get('/produktion/tagesplan/editor', \Platform\FoodAlchemist\Livewire\Produktion\Tagesplan::class)
     ->name('foodalchemist.produktion.tagesplan.editor');
 

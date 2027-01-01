@@ -38,7 +38,7 @@ class RecipeStepsPutTool extends FoodAlchemistTool implements ToolContract, Tool
             . 'Produktions-GN) | passiv (Schmoren, Garen, Abkühlen — kein Lohn), dazu zeit_fix_min und zeit_je_kg_min. Passiv mit belegt_geraet: true = belegt das Gerät (Schmoren im Kipper, zählt im Durchlauf je Durchgang), false = läuft parallel (Kühlen, Ruhen, Durchziehen: einmal je Lauf); ohne Angabe aus dem Text abgeleitet. Gerät reinigen ist KEIN Schritt: das rechnet der Gerätezuschlag je Durchgang am Gerätetyp. Abfüllen meint '
             . 'nur Produktions-GN; das Abfüllen in Ausgabe- oder Kundenbehälter gehört zur Darreichung. Nur Zeiten ändern, ohne die Liste zu '
             . 'ersetzen: `zeiten` [{id, zeit_art, zeit_fix_min, zeit_je_kg_min, rolle_id, personen, aufsicht_pct, aufsicht_rolle_id}] (Teil-Update je Schritt-id, auch bei freigegebenen Rezepten; '
-            . 'dry_run=true zeigt nur die neuen Summen). Danach rechnet das Rezept Rüstzeit, Zeit je kg, Zeit je Durchgang und Standzeit '
+            . 'dry_run=true zeigt nur die neuen Summen). Mit der Uhr gemessen: zeit_quelle=gemessen neben zeiten (sonst manual); beides überschreibt die KI nie. Danach rechnet das Rezept Rüstzeit, Zeit je kg, Zeit je Durchgang und Standzeit '
             . 'aus den Schritten (außer zeiten_quelle=manuell). '
             . 'LOHN NACH ROLLE: je Produktionsschritt rolle_id (Küchenrolle, Satz aus kuechenrollen) und personen (Standard 1); Lohn = Zeit × '
             . 'Personen × Satz. Ohne Rolle gilt die Standardrolle des Postens, sonst der Team-Satz. Passive Schritte: aufsicht_pct (0–100) mit '
@@ -91,6 +91,7 @@ class RecipeStepsPutTool extends FoodAlchemistTool implements ToolContract, Tool
                         'aufsicht_rolle_id' => ['type' => 'integer', 'description' => 'nur passiv: Rolle der Aufsicht; leer = Rückfall-Kette'],
                     ], 'required' => ['id']],
                 ],
+                'zeit_quelle' => ['type' => 'string', 'enum' => ['manual', 'gemessen'], 'description' => 'Nur mit zeiten: gemessen = mit der Uhr gemessen, sonst manual'],
                 'dry_run' => ['type' => 'boolean', 'description' => 'Nur mit zeiten: nichts speichern, nur die neuen Summen zeigen'],
             ],
             'required' => ['recipe_id'],
@@ -113,7 +114,8 @@ class RecipeStepsPutTool extends FoodAlchemistTool implements ToolContract, Tool
         }
         // Spec Geräte/Ansatz §10a: Zeiten-Teil-Update — operative Daten, kein Rezeptinhalt; darum auch an freigegebenen Rezepten.
         if (is_array($arguments['zeiten'] ?? null) && ! isset($arguments['steps']) && ! isset($arguments['preparation_markdown'])) {
-            return $this->zeitenSetzen($recipe, $arguments['zeiten'], (bool) ($arguments['dry_run'] ?? false));
+            return $this->zeitenSetzen($recipe, $arguments['zeiten'], (bool) ($arguments['dry_run'] ?? false),
+                ($arguments['zeit_quelle'] ?? null) === FoodAlchemistRecipeStep::QUELLE_GEMESSEN ? FoodAlchemistRecipeStep::QUELLE_GEMESSEN : FoodAlchemistRecipeStep::QUELLE_MANUAL);
         }
         // … und Draft-Quarantäne wie bei recipes.PUT
         if (($sperre = $this->kiEditGesperrt($recipe)) !== null) {
@@ -179,7 +181,7 @@ class RecipeStepsPutTool extends FoodAlchemistTool implements ToolContract, Tool
         ]);
     }
 
-    private function zeitenSetzen(FoodAlchemistRecipe $recipe, array $zeilen, bool $dryRun): ToolResult
+    private function zeitenSetzen(FoodAlchemistRecipe $recipe, array $zeilen, bool $dryRun, string $quelle = FoodAlchemistRecipeStep::QUELLE_MANUAL): ToolResult
     {
         if ($recipe->is_sales_recipe) {
             return ToolResult::error('Schrittzeiten gibt es nur an Basisrezepten (die Zeit eines Gerichts steht an seiner Darreichung).', 'VALIDATION_ERROR');
@@ -187,7 +189,7 @@ class RecipeStepsPutTool extends FoodAlchemistTool implements ToolContract, Tool
         $svc = app(\Platform\FoodAlchemist\Services\Produktion\RezeptZeitenService::class);
         try {
             \Illuminate\Support\Facades\DB::beginTransaction();
-            $r = $svc->setzeSchrittZeiten($recipe, array_values(array_filter($zeilen, 'is_array')), 'manual');
+            $r = $svc->setzeSchrittZeiten($recipe, array_values(array_filter($zeilen, 'is_array')), $quelle);
             $stand = $this->zeitenStand($recipe->fresh());
             $dryRun ? \Illuminate\Support\Facades\DB::rollBack() : \Illuminate\Support\Facades\DB::commit();
         } catch (\InvalidArgumentException $e) {

@@ -232,11 +232,18 @@ class RecipeStepService
             $raus['belegt_geraet'] = $row['belegt_geraet'] === null || $row['belegt_geraet'] === '' ? null : (bool) $row['belegt_geraet'];
         }
         if ($raus !== []) {
-            $raus['zeit_quelle'] = in_array($row['zeit_quelle'] ?? null, ['ki', 'manual'], true) ? $row['zeit_quelle'] : 'manual';
+            $raus['zeit_quelle'] = in_array($row['zeit_quelle'] ?? null, FoodAlchemistRecipeStep::QUELLEN, true) ? $row['zeit_quelle'] : 'manual';
         }
         $raus += \Platform\FoodAlchemist\Services\Produktion\RezeptZeitenService::rollenFelder($row);   // Lohn nach Küchenrolle
 
         return $raus;
+    }
+
+    /** Trägt ein Produktionsschritt eine von Hand gepflegte oder gemessene Zeit? Dann ersetzt kein automatischer KI-Lauf die Schritte. */
+    public function hatGeschuetzteZeiten(FoodAlchemistRecipe $recipe): bool
+    {
+        return FoodAlchemistRecipeStep::where('recipe_id', $recipe->id)->ebene(FoodAlchemistRecipeStep::EBENE_PRODUKTION)
+            ->whereNotNull('zeit_art')->whereIn('zeit_quelle', FoodAlchemistRecipeStep::QUELLEN_GESCHUETZT)->exists();
     }
 
     /**

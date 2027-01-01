@@ -69,6 +69,7 @@ class StepEditor extends Component
     /** Spec Geräte/Ansatz §5: Zeiten je Produktionsschritt, step_id → {art, fix, kg}. Persistiert im updated-Hook. */
     public array $zeiten = [];
 
+
     /** Schritt, in den der Foto-Pool gerade verlinkt (null = Pool zu). */
     public ?int $aktiverSchritt = null;
 

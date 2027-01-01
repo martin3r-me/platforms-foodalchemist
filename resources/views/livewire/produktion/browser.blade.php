@@ -120,6 +120,7 @@
         <x-fa::page-header title="Produktion"
             :subtitle="number_format($gesamtCount, 0, ',', '.') . ($gesamtCount === 1 ? ' Auftrag' : ' Aufträge') . ($filterAktiv ? ' im Ausschnitt' : '')">
             <x-slot:actions>
+                <x-fa::button variant="ghost" icon="heroicon-o-clock" :href="route('foodalchemist.produktion.zeiten-luecken')">Zeiten nachtragen</x-fa::button>
                 <x-fa::button variant="secondary" icon="heroicon-o-calendar-days" :href="route('foodalchemist.produktion.tagesplan')">Tagesplan öffnen</x-fa::button>
                 <x-fa::button variant="primary" icon="heroicon-m-plus" wire:click="neuerAuftrag" data-produktion-anlegen>Neuer Produktionsauftrag</x-fa::button>
             </x-slot:actions>
