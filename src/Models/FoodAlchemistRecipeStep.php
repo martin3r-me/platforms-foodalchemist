@@ -43,6 +43,9 @@ class FoodAlchemistRecipeStep extends Model
         'personen' => 'float',
         'aufsicht_pct' => 'integer',
         'aufsicht_rolle_id' => 'integer',
+        'equipment_id' => 'integer',
+        'geraet_zwingend' => 'boolean',
+        'haengt_ab_von' => 'integer',
     ];
 
     /**
@@ -70,6 +73,12 @@ class FoodAlchemistRecipeStep extends Model
             'aufsicht_pct' => $this->zeit_art === self::ZEIT_PASSIV ? (int) ($this->aufsicht_pct ?? 0) : null,
             'aufsicht_rolle_id' => $this->zeit_art === self::ZEIT_PASSIV ? $this->aufsicht_rolle_id : null,
         ];
+    }
+
+    /** Gerät und Reihenfolge des Schritts für die Tool-Ausgaben (01.01.2027). @return array<string, mixed> */
+    public function geraeteFelder(): array
+    {
+        return ['equipment_id' => $this->equipment_id, 'geraet_zwingend' => $this->geraet_zwingend, 'haengt_ab_von' => $this->haengt_ab_von];
     }
 
     public const ZEIT_EINMAL = 'einmal';

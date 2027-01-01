@@ -69,6 +69,8 @@ class StepEditor extends Component
     /** Spec Geräte/Ansatz §5: Zeiten je Produktionsschritt, step_id → {art, fix, kg}. Persistiert im updated-Hook. */
     public array $zeiten = [];
 
+    /** Eingabe einer Messung je Schritt-id: menge, einheit, minuten, personen. @var array<int, array<string, mixed>> */
+    public array $messung = [];
 
     /** Schritt, in den der Foto-Pool gerade verlinkt (null = Pool zu). */
     public ?int $aktiverSchritt = null;
@@ -232,6 +234,41 @@ class StepEditor extends Component
         try {
             app(\Platform\FoodAlchemist\Services\Produktion\RezeptZeitenService::class)->setzeSchrittZeiten($r, [['id' => $stepId] + $felder], 'manual');
         } catch (\InvalidArgumentException $e) {
+            $this->fehler = $e->getMessage();
+        }
+        $this->hydrierePuffer();
+        $this->dispatch('schritte-gespeichert', recipeId: (int) $r->id);
+    }
+
+    /** Messung mit der Uhr speichern. Ändert das Rezept nicht; ab drei Messungen erscheint ein Vorschlag. */
+    public function messungSpeichern(int $stepId): void
+    {
+        $r = $this->schreibbaresRezept();
+        if ($r === null) {
+            return;
+        }
+        $this->fehler = null;
+        $f = $this->messung[$stepId] ?? [];
+        try {
+            app(\Platform\FoodAlchemist\Services\Produktion\ZeitMessungService::class)->erfassen(Auth::user()->currentTeamRelation, (int) $r->id,
+                ['step_id' => $stepId, 'menge' => $f['menge'] ?? null, 'einheit' => ($f['einheit'] ?? '') ?: 'kg', 'minuten' => $f['minuten'] ?? null, 'personen' => $f['personen'] ?? null], Auth::id());
+            $this->messung[$stepId] = ['einheit' => ($f['einheit'] ?? '') ?: 'kg'];
+        } catch (\RuntimeException $e) {
+            $this->fehler = $e->getMessage();
+        }
+    }
+
+    /** Vorschlag aus den Messungen übernehmen (Klick eines Menschen); die Zeit trägt danach die Quelle „gemessen“. */
+    public function messungUebernehmen(int $stepId, string $einheit): void
+    {
+        $r = $this->schreibbaresRezept();
+        if ($r === null) {
+            return;
+        }
+        $this->fehler = null;
+        try {
+            app(\Platform\FoodAlchemist\Services\Produktion\ZeitMessungService::class)->uebernehmen(Auth::user()->currentTeamRelation, (int) $r->id, $stepId, $einheit);
+        } catch (\RuntimeException $e) {
             $this->fehler = $e->getMessage();
         }
         $this->hydrierePuffer();
@@ -749,6 +786,9 @@ class StepEditor extends Component
             'schreibbar' => $r !== null && (int) $r->team_id === (int) (Auth::user()?->currentTeamRelation?->id ?? 0),
             // Zeiten je Schritt nur in der Produktion eines Basisrezepts (Gerichte haben keinen Geräte-Ansatz).
             'zeitenAn' => $r !== null && $this->ebene === FoodAlchemistRecipeStep::EBENE_PRODUKTION && ! (bool) $r->is_sales_recipe,
+            'messwerte' => $r !== null && $this->ebene === FoodAlchemistRecipeStep::EBENE_PRODUKTION && ! (bool) $r->is_sales_recipe
+                ? collect(app(\Platform\FoodAlchemist\Services\Produktion\ZeitMessungService::class)->auswertung(Auth::user()->currentTeamRelation, (int) $r->id))->groupBy('step_id')
+                : collect(),
             ...$this->kiBeschriftung($r),
         ]);
     }

@@ -192,9 +192,15 @@ class RezeptZeitenService
                     $update['belegt_geraet'] = $z['belegt_geraet'] === null || $z['belegt_geraet'] === '' ? null : (bool) $z['belegt_geraet'];
                 }
                 $update += self::rollenFelder($z);
+                $geraet = $this->geraeteFelder($recipe, $step, $z);
+                if ($update === [] && $geraet !== []) {
+                    $step->update($geraet);   // Gerät und Reihenfolge sind keine Zeit: die Herkunft der Zeit bleibt
+                    $gesetzt++;
+                }
                 if ($update === []) {
                     continue;
                 }
+                $update += $geraet;
                 if (($update['zeit_art'] ?? $step->zeit_art) === FoodAlchemistRecipeStep::ZEIT_PASSIV) {
                     $update['zeit_je_kg_min'] = null;   // passive Zeit wächst nicht mit den kg und ist kein Lohn
                 }
@@ -206,6 +212,43 @@ class RezeptZeitenService
         $this->aktualisiere($recipe->fresh() ?? $recipe);
 
         return ['gesetzt' => $gesetzt, 'geschuetzt' => $geschuetzt, 'unbekannt' => $unbekannt];
+    }
+
+    /**
+     * Gerät und Reihenfolge eines Schritts prüfen (nur übergebene Schlüssel): equipment_id, geraet_zwingend, haengt_ab_von.
+     *
+     * @return array<string, int|bool|null>
+     */
+    private function geraeteFelder(FoodAlchemistRecipe $recipe, FoodAlchemistRecipeStep $step, array $z): array
+    {
+        $raus = [];
+        $leer = fn ($v) => $v === null || $v === '' || $v === 0 || $v === '0';
+        if (array_key_exists('equipment_id', $z)) {
+            $v = $z['equipment_id'];
+            $team = \Platform\Core\Models\Team::find($recipe->team_id);
+            if (! $leer($v) && ! \Platform\FoodAlchemist\Models\FoodAlchemistVocabKochequipment::visibleToTeam($team)->whereKey((int) $v)->exists()) {
+                throw new \InvalidArgumentException("equipment_id: unbekanntes Küchengerät {$v}.");
+            }
+            $raus['equipment_id'] = $leer($v) ? null : (int) $v;
+        }
+        if (array_key_exists('geraet_zwingend', $z)) {
+            $raus['geraet_zwingend'] = $z['geraet_zwingend'] === null || $z['geraet_zwingend'] === '' ? null : (bool) $z['geraet_zwingend'];
+        }
+        if (array_key_exists('haengt_ab_von', $z)) {
+            $v = $leer($z['haengt_ab_von']) ? null : (int) $z['haengt_ab_von'];
+            $kette = FoodAlchemistRecipeStep::where('recipe_id', $recipe->id)->ebene(FoodAlchemistRecipeStep::EBENE_PRODUKTION)->pluck('haengt_ab_von', 'id');
+            if ($v !== null && ! $kette->has($v)) {
+                throw new \InvalidArgumentException('haengt_ab_von: Produktionsschritt desselben Rezepts angeben.');
+            }
+            for ($id = $v, $n = 0; $id !== null && $n <= $kette->count(); $id = $kette->get($id), $n++) {
+                if ((int) $id === (int) $step->id) {
+                    throw new \InvalidArgumentException('haengt_ab_von: die Schritte würden im Kreis aufeinander warten.');
+                }
+            }
+            $raus['haengt_ab_von'] = $v;
+        }
+
+        return $raus;
     }
 
     /**

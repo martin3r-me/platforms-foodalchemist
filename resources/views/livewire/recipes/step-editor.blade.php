@@ -201,6 +201,32 @@
                                     <span class="fa-t-muted">keine Zeit</span>
                                 @endif
                             </div>
+                            {{-- Messungen ändern nichts von selbst: ab drei Messungen ein Vorschlag, den ein Mensch übernimmt. --}}
+                            <details class="fa-t-muted" wire:key="messung-{{ $s->id }}" wire:ignore.self data-step-messung="{{ $s->id }}">
+                                <summary class="cursor-pointer">Zeit messen{{ ($messwerte[$s->id] ?? null) ? ' ('.$messwerte[$s->id]->sum('messungen').')' : '' }}</summary>
+                                @if($schreibbar)
+                                    <div class="flex flex-wrap items-center gap-1.5 pt-1.5">
+                                        <x-fa::input size="sm" inputmode="decimal" class="w-20" wire:model="messung.{{ $s->id }}.menge" placeholder="Menge" aria-label="Gemessene Menge" />
+                                        <span class="w-32"><x-fa::select id="messung-einheit-{{ $s->id }}" size="sm" wire:model="messung.{{ $s->id }}.einheit" aria-label="Einheit">
+                                            <option value="kg">kg</option><option value="durchgang">Durchgänge</option><option value="auftrag">Aufträge</option>
+                                        </x-fa::select></span>
+                                        <x-fa::input size="sm" inputmode="decimal" class="w-20" wire:model="messung.{{ $s->id }}.minuten" placeholder="Minuten" aria-label="Gestoppte Minuten" />
+                                        <x-fa::input size="sm" inputmode="decimal" class="w-20" wire:model="messung.{{ $s->id }}.personen" placeholder="Pers. (1)" aria-label="Personen gleichzeitig" />
+                                        <x-fa::button size="sm" variant="secondary" wire:click="messungSpeichern({{ $s->id }})" data-messung-speichern>Messung speichern</x-fa::button>
+                                    </div>
+                                @endif
+                                @foreach($messwerte[$s->id] ?? [] as $mw)
+                                    <div class="flex flex-wrap items-center gap-1.5 pt-1.5">
+                                        <span>{{ $mw['messungen'] }} Messung(en), Mitte {{ str_replace('.', ',', (string) $mw['personenminuten_je_einheit']) }} Personenminuten je {{ ['kg' => 'kg', 'durchgang' => 'Durchgang', 'auftrag' => 'Auftrag'][$mw['einheit']] ?? $mw['einheit'] }}.</span>
+                                        @if($mw['vorschlag'])
+                                            <span>Vorschlag {{ str_replace('.', ',', (string) $mw['vorschlag']['wert']) }} min{{ $mw['einheit'] === 'kg' ? '/kg' : ' fest' }}.</span>
+                                            @if($schreibbar)<x-fa::button size="sm" variant="secondary" wire:click="messungUebernehmen({{ $s->id }}, '{{ $mw['einheit'] }}')" data-messung-uebernehmen>Übernehmen</x-fa::button>@endif
+                                        @else
+                                            <span>{{ $mw['hinweis'] ?? '' }}</span>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </details>
                         @endif
 
                         @if($s->photos->isNotEmpty())

@@ -63,11 +63,17 @@ mehr Einkauf. 10 % Puffer sind der Unterschied zwischen „reicht genau" und „
 
 ---
 
-### Zeiten nachtragen
+### Zeiten nachtragen und messen
 
 **Lücken finden:** Produktion → „Zeiten nachtragen“ zählt über alle eigenen Rezepte, wo Schrittzeiten, Regeneration, Behälter oder Packzeit fehlen, und führt zum Rezept. Die Seite ändert nichts. Per MCP: `zeiten_luecken.GET`, auch nur für ein Konzept.
 
+**Messen:** Am Schritt unter „Zeit messen“ Menge, gestoppte Minuten und Personen eintragen. Eine Messung ändert das Rezept nicht. Ab drei Messungen derselben Einheit erscheint der Median als Vorschlag, den du übernimmst oder stehen lässt. Per MCP: `zeitmessungen.GET`, `.POST`, `.DELETE`. Packen, Abfüllen und Anrichten werden am Gericht gemessen, derzeit nur per MCP.
+
 **Herkunft:** `ki` = geschätzt, `manual` = von Hand, `gemessen` = mit der Uhr. Automatische KI-Läufe überschreiben `manual` und `gemessen` nie und ersetzen auch keine Schrittliste, die solche Zeiten trägt. Ersetzt du die Schritte im Editor selbst durch einen KI-Vorschlag oder Import, beginnen die Zeiten neu.
+
+**Durchlaufzeit** aus Aufträgen (Start bis fertig) enthält Pausen und ist keine Arbeitszeit. Sie wird nur angezeigt.
+
+**Gerät und Reihenfolge:** Je Schritt lassen sich Gerät, „nur mit diesem Gerät“ und der vorher nötige Schritt hinterlegen (`recipe_steps.PUT`, Feld `zeiten`). Die Planung rechnet damit noch nicht.
 
 ## Die Zeilen sind dein Arbeitsdokument
 

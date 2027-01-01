@@ -37,7 +37,7 @@ class RecipeStepsPutTool extends FoodAlchemistTool implements ToolContract, Tool
             . 'den kg: Schneiden, Schälen, Abwiegen) | je_durchgang (in jedem Geräte-Durchgang: Anbraten, Ablöschen, Abfüllen in '
             . 'Produktions-GN) | passiv (Schmoren, Garen, Abkühlen — kein Lohn), dazu zeit_fix_min und zeit_je_kg_min. Passiv mit belegt_geraet: true = belegt das Gerät (Schmoren im Kipper, zählt im Durchlauf je Durchgang), false = läuft parallel (Kühlen, Ruhen, Durchziehen: einmal je Lauf); ohne Angabe aus dem Text abgeleitet. Gerät reinigen ist KEIN Schritt: das rechnet der Gerätezuschlag je Durchgang am Gerätetyp. Abfüllen meint '
             . 'nur Produktions-GN; das Abfüllen in Ausgabe- oder Kundenbehälter gehört zur Darreichung. Nur Zeiten ändern, ohne die Liste zu '
-            . 'ersetzen: `zeiten` [{id, zeit_art, zeit_fix_min, zeit_je_kg_min, rolle_id, personen, aufsicht_pct, aufsicht_rolle_id}] (Teil-Update je Schritt-id, auch bei freigegebenen Rezepten; '
+            . 'ersetzen: `zeiten` [{id, zeit_art, zeit_fix_min, zeit_je_kg_min, rolle_id, personen, aufsicht_pct, aufsicht_rolle_id, equipment_id, geraet_zwingend, haengt_ab_von}] (Teil-Update je Schritt-id, auch bei freigegebenen Rezepten; '
             . 'dry_run=true zeigt nur die neuen Summen). Mit der Uhr gemessen: zeit_quelle=gemessen neben zeiten (sonst manual); beides überschreibt die KI nie. Danach rechnet das Rezept Rüstzeit, Zeit je kg, Zeit je Durchgang und Standzeit '
             . 'aus den Schritten (außer zeiten_quelle=manuell). '
             . 'LOHN NACH ROLLE: je Produktionsschritt rolle_id (Küchenrolle, Satz aus kuechenrollen) und personen (Standard 1); Lohn = Zeit × '
@@ -89,6 +89,9 @@ class RecipeStepsPutTool extends FoodAlchemistTool implements ToolContract, Tool
                         'personen' => ['type' => 'number', 'description' => 'Personen gleichzeitig (Standard 1): Lohn = Zeit × Personen × Satz'],
                         'aufsicht_pct' => ['type' => 'integer', 'description' => 'nur passiv: Anteil der passiven Zeit mit Aufsicht, 0–100 (Standard 0)'],
                         'aufsicht_rolle_id' => ['type' => 'integer', 'description' => 'nur passiv: Rolle der Aufsicht; leer = Rückfall-Kette'],
+                        'equipment_id' => ['type' => 'integer', 'description' => 'Küchengerät des Schritts; 0 = leeren'],
+                        'geraet_zwingend' => ['type' => 'boolean', 'description' => 'true = nur mit diesem Gerät'],
+                        'haengt_ab_von' => ['type' => 'integer', 'description' => 'Schritt-id desselben Rezepts, der vorher fertig sein muss; 0 = leeren'],
                     ], 'required' => ['id']],
                 ],
                 'zeit_quelle' => ['type' => 'string', 'enum' => ['manual', 'gemessen'], 'description' => 'Nur mit zeiten: gemessen = mit der Uhr gemessen, sonst manual'],
@@ -174,7 +177,7 @@ class RecipeStepsPutTool extends FoodAlchemistTool implements ToolContract, Tool
                 'id' => $s->id, 'position' => (int) $s->position, 'phase' => $s->phase, 'text' => $s->text,
                 'zeit_art' => $s->zeit_art, 'zeit_fix_min' => $s->zeit_fix_min, 'zeit_je_kg_min' => $s->zeit_je_kg_min, 'zeit_quelle' => $s->zeit_quelle,
                 'belegt_geraet' => $s->zeit_art === FoodAlchemistRecipeStep::ZEIT_PASSIV ? $s->belegtGeraet() : null,
-            ] + ($ebene === FoodAlchemistRecipeStep::EBENE_PRODUKTION ? $s->lohnFelder() : []))->values()->all(),
+            ] + ($ebene === FoodAlchemistRecipeStep::EBENE_PRODUKTION ? $s->lohnFelder() + $s->geraeteFelder() : []))->values()->all(),
             'zeiten' => $this->zeitenStand($recipe->fresh()),
             // Der gerenderte Spiegel — das ist, was Produktionsdruck und Suche sehen.
             'preparation' => $recipe->fresh()->preparation,

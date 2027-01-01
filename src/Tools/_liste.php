@@ -768,6 +768,9 @@ return [
     \Platform\FoodAlchemist\Tools\WettbewerberPutTool::class,
     \Platform\FoodAlchemist\Tools\WettbewerberZuordnenTool::class,
     \Platform\FoodAlchemist\Tools\ZeitenLueckenGetTool::class,
+    \Platform\FoodAlchemist\Tools\ZeitMessungenDeleteTool::class,
+    \Platform\FoodAlchemist\Tools\ZeitMessungenGetTool::class,
+    \Platform\FoodAlchemist\Tools\ZeitMessungenPostTool::class,
     \Platform\FoodAlchemist\Tools\ZielgruppenGetTool::class,
     \Platform\FoodAlchemist\Tools\ZielgruppenPostTool::class,
 ];
